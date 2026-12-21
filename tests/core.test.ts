@@ -1,8 +1,9 @@
-import { existsSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ASSETS, getPendingFlowAssets } from '../src/data/assets';
 import { BOFUR_LINES, POSE_ASSET_MAP, type BofurPose } from '../src/data/bofurVoice';
+import { PUCK_CLIPS, puckClipUrl, resolvePuckClipSequence } from '../src/data/puckCatalog';
 import {
   ALPHABET_ORDER,
   DEFAULT_TRACE_WORDS,
@@ -324,7 +325,51 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
     for (const [id, line] of Object.entries(BOFUR_LINES)) {
       expect(line.id).toBe(id);
       expect(line.text.trim().length).toBeGreaterThan(0);
-      expect(line.audioPath).toMatch(/^assets\/audio\/bofur\/.+\.ogg$/);
+      expect(line.audioPath).toMatch(/^assets\/audio\/bofur\/.+\.mp3$/);
+      expect(line.audioReady).toBe(true);
+    }
+  });
+
+  it('resolves static and dynamic Bofur utterances across all 6 worlds to offline Puck MP3 clips on disk', () => {
+    const ids = new Set(PUCK_CLIPS.map((c) => c.id));
+    expect(ids.size).toBe(PUCK_CLIPS.length);
+
+    for (const clip of PUCK_CLIPS) {
+      const diskPath = join(process.cwd(), 'public', puckClipUrl(clip.id));
+      expect(existsSync(diskPath), `missing Puck clip on disk: ${diskPath}`).toBe(true);
+      expect(statSync(diskPath).size, `Puck clip too small: ${diskPath}`).toBeGreaterThanOrEqual(500);
+    }
+
+    const dynamicChecks: Array<[string, string?]> = [
+      ['Woof! Hi friend! Pick a planet and let’s explore!', 'home.hello'],
+      ['Slow and clear voice is on!'],
+      ['Woof-hoo! Beautiful big Z and little z!'],
+      ['That’s A. Listen for sss!'],
+      ['Woof-hoo! You read it: cat! The cat says meow.'],
+      ['Woof-hoo! 3 and 2 make 5!'],
+      ['There are 5 moons altogether! We see 2. How many are hiding behind the question mark?'],
+      ['Start on 3 and hop forward 2 stones! Where do we land?'],
+      ['10 ones make a ten! Now it’s thirty!'],
+      ['Woof-hoo! You made three hundred forty seven!'],
+      ['Saturn! With giant sparkling rings made of ice and rock! You won a rocket for your Space Station!'],
+      ['Yes! Tonight the Moon is a crescent banana Moon!'],
+      ['Woof! Red and Yellow make Orange!'],
+      ['Woof! Red, Yellow, and Blue make Brown!'],
+      ['Woof-hoo! You matched Lime Green! Tap New Colour for another!'],
+      ['Colour the rocket!'],
+      ['A hexagon has 6 corners and 6 straight sides!'],
+      ['That’s the rocket. Find the circle ABOVE the rocket!'],
+      ['Big A, ah! Find its match!'],
+      ['Woof-hoo! You matched 3 dots!'],
+    ];
+
+    for (const [phrase, lineId] of dynamicChecks) {
+      const seq = resolvePuckClipSequence(phrase, lineId);
+      expect(seq, `failed to resolve Puck clip sequence for "${phrase}"`).not.toBeNull();
+      expect(seq!.length).toBeGreaterThan(0);
+      for (const cid of seq!) {
+        expect(ids.has(cid), `unknown clip id ${cid} for "${phrase}"`).toBe(true);
+      }
     }
   });
 });

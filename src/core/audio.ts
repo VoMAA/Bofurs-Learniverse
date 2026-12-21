@@ -16,6 +16,7 @@ import {
   type BofurLineId,
   type BofurPose,
 } from '../data/bofurVoice';
+import { PUCK_CLIPS, puckClipUrl, resolvePuckClipSequence } from '../data/puckCatalog';
 import { storage } from './storage';
 
 type SpeechListener = (line: BofurLine) => void;
@@ -24,8 +25,12 @@ type MuteListener = (muted: boolean) => void;
 const CHIME_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 const COLOUR_SCALE = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 1046.5];
 
+const SENTENCE_END_CLIPS = new Set<string>(
+  PUCK_CLIPS.filter((c) => /[.!?]$/.test(c.spoken.trim())).map((c) => c.id),
+);
+
 /**
- * Normalize text for offline Canadian/US TTS:
+ * Normalize text for offline Canadian/US TTS fallback:
  * - Pronounce standalone letter Z/z as "zee" (never "zed" under en-CA)
  * - Pronounce "+1", "+10", "+100" as "plus 1", "plus 10", "plus 100"
  */
@@ -44,6 +49,9 @@ class AudioEngine {
   private speechListeners = new Set<SpeechListener>();
   private muteListeners = new Set<MuteListener>();
   private activeAudio: HTMLAudioElement | null = null;
+  private activeSources: AudioBufferSourceNode[] = [];
+  private bufferCache = new Map<string, AudioBuffer>();
+  private inflightBuffers = new Map<string, Promise<AudioBuffer | null>>();
   private missingClips = new Set<string>();
   private speakSeq = 0;
 
@@ -173,8 +181,7 @@ class AudioEngine {
     this.playNote(f * 2, 0.18, 0.05, 'sine', 0.08);
   }
 
-  public stopSpeech(): void {
-    this.speakSeq += 1;
+  private stopActiveClipPlayback(): void {
     if (this.activeAudio) {
       try {
         this.activeAudio.pause();
@@ -184,6 +191,22 @@ class AudioEngine {
       }
       this.activeAudio = null;
     }
+    if (this.activeSources.length) {
+      for (const src of this.activeSources) {
+        try {
+          src.stop();
+          src.disconnect();
+        } catch {
+          // ignore
+        }
+      }
+      this.activeSources = [];
+    }
+  }
+
+  public stopSpeech(): void {
+    this.speakSeq += 1;
+    this.stopActiveClipPlayback();
     if (Capacitor.isNativePlatform()) {
       void TextToSpeech.stop().catch(() => {});
     }
@@ -223,50 +246,164 @@ class AudioEngine {
     if (this.muted || opts?.silentBubbleOnly) return;
 
     const seq = ++this.speakSeq;
+    this.stopActiveClipPlayback();
     const spokenText = (line.spoken ?? line.text)
       .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/gu, '')
       .replace(/\s+/g, ' ')
       .trim();
     if (!spokenText) return;
 
-    // 1. Try pre-recorded Bofur clip only when flagged ready in bofurVoice.ts
-    if (line.audioReady && line.audioPath && !this.missingClips.has(line.audioPath)) {
-      this.tryPlayClip(line.audioPath, seq).then((played) => {
-        if (!played && seq === this.speakSeq && !this.muted) {
+    // 1. Primary voice: pre-rendered offline Google Flow "Puck" clips (static & dynamic sequences)
+    const clipIds = resolvePuckClipSequence(spokenText, line.id);
+    if (clipIds && clipIds.length > 0 && clipIds.every((id) => !this.missingClips.has(id))) {
+      void this.playPuckSequence(clipIds, seq).then((status) => {
+        // Only fall back to OS TTS if an audio clip genuinely failed to load (never on browser autoplay block)
+        if (status === 'missing' && seq === this.speakSeq && !this.muted) {
           this.speakTTS(spokenText);
         }
       });
       return;
     }
 
-    // 2. Fallback to offline TTS (Android native or browser Web Speech)
+    // 2. Fallback to offline TTS ONLY for arbitrary user-typed custom tracing names
     this.speakTTS(spokenText);
   }
 
-  private tryPlayClip(path: string, seq: number): Promise<boolean> {
+  private async loadAudioBuffer(clipId: string, ctx: AudioContext): Promise<AudioBuffer | null> {
+    const cached = this.bufferCache.get(clipId);
+    if (cached) return cached;
+    if (this.missingClips.has(clipId)) return null;
+
+    let inflight = this.inflightBuffers.get(clipId);
+    if (!inflight) {
+      inflight = (async () => {
+        try {
+          const resp = await fetch(puckClipUrl(clipId));
+          if (!resp.ok) {
+            this.missingClips.add(clipId);
+            return null;
+          }
+          const ab = await resp.arrayBuffer();
+          const buf = await ctx.decodeAudioData(ab.slice(0));
+          this.bufferCache.set(clipId, buf);
+          return buf;
+        } catch {
+          return null;
+        } finally {
+          this.inflightBuffers.delete(clipId);
+        }
+      })();
+      this.inflightBuffers.set(clipId, inflight);
+    }
+    return inflight;
+  }
+
+  private async playPuckSequence(clipIds: string[], seq: number): Promise<'played' | 'blocked' | 'missing'> {
+    // Single clip: prefer HTMLAudioElement with pitch-preserving playbackRate for exact Puck timbre
+    if (clipIds.length === 1) {
+      const single = await this.tryPlayHtmlClip(clipIds[0], seq);
+      if (single !== 'missing') return single;
+    }
+
+    // Multi-clip (or single-clip fallback): schedule gaplessly through WebAudio AudioContext
+    const ctx = this.ensureAudio();
+    if (ctx) {
+      const buffers = await Promise.all(clipIds.map((id) => this.loadAudioBuffer(id, ctx)));
+      if (seq !== this.speakSeq || this.muted) return 'played';
+      if (buffers.every((b): b is AudioBuffer => b !== null)) {
+        if (ctx.state === 'suspended') {
+          try {
+            await ctx.resume();
+          } catch {
+            // Fall through to HTMLAudio chain if autoplay-locked
+          }
+        }
+        if (ctx.state === 'running') {
+          const rate = storage.getVoiceSpeed() === 'normal' ? 1.0 : 0.95;
+          let when = ctx.currentTime + 0.015;
+          const sources: AudioBufferSourceNode[] = [];
+          for (let i = 0; i < buffers.length; i++) {
+            const src = ctx.createBufferSource();
+            src.buffer = buffers[i];
+            src.playbackRate.value = rate;
+            src.connect(ctx.destination);
+            src.start(when);
+            sources.push(src);
+            const gap = SENTENCE_END_CLIPS.has(clipIds[i]) ? 0.085 : 0.012;
+            when += buffers[i].duration / rate + gap;
+          }
+          this.activeSources = sources;
+          return 'played';
+        }
+      }
+    }
+
+    // Chained HTMLAudio fallback (preserves pitch cleanly even if WebAudio is suspended)
+    for (const id of clipIds) {
+      if (seq !== this.speakSeq || this.muted) return 'played';
+      const st = await this.tryPlayHtmlClip(id, seq, true);
+      if (st !== 'played') return st;
+    }
+    return 'played';
+  }
+
+  private tryPlayHtmlClip(
+    clipId: string,
+    seq: number,
+    waitForEnd = false,
+  ): Promise<'played' | 'blocked' | 'missing'> {
     return new Promise((resolve) => {
+      const url = puckClipUrl(clipId);
       try {
-        const audio = new Audio(path);
+        const el = new Audio(url);
+        el.preload = 'auto';
+        const rate = this.getSpeechRate();
+        el.playbackRate = rate;
+        const pitchEl = el as HTMLAudioElement & {
+          preservesPitch?: boolean;
+          webkitPreservesPitch?: boolean;
+        };
+        if ('preservesPitch' in pitchEl) pitchEl.preservesPitch = true;
+        if ('webkitPreservesPitch' in pitchEl) pitchEl.webkitPreservesPitch = true;
+
         let settled = false;
-        const finish = (ok: boolean) => {
+        const finish = (status: 'played' | 'blocked' | 'missing') => {
           if (settled) return;
           settled = true;
-          if (!ok) this.missingClips.add(path);
-          resolve(ok);
+          if (status === 'missing') this.missingClips.add(clipId);
+          resolve(status);
         };
-        audio.addEventListener('canplaythrough', () => {
+
+        el.addEventListener('error', () => finish('missing'), { once: true });
+        if (waitForEnd) {
+          el.addEventListener('ended', () => finish('played'), { once: true });
+        }
+
+        const startPlay = () => {
           if (seq !== this.speakSeq || this.muted) {
-            finish(true);
+            finish('played');
             return;
           }
-          this.activeAudio = audio;
-          audio.play().then(() => finish(true)).catch(() => finish(false));
-        }, { once: true });
-        audio.addEventListener('error', () => finish(false), { once: true });
-        audio.load();
+          this.activeAudio = el;
+          el.play()
+            .then(() => {
+              if (!waitForEnd) finish('played');
+            })
+            .catch((err: unknown) => {
+              const name = (err as { name?: string })?.name ?? '';
+              if (name === 'NotAllowedError' || name === 'AbortError') {
+                finish('blocked');
+              } else {
+                finish('missing');
+              }
+            });
+        };
+
+        el.addEventListener('canplaythrough', startPlay, { once: true });
+        el.load();
       } catch {
-        this.missingClips.add(path);
-        resolve(false);
+        this.missingClips.add(clipId);
+        resolve('missing');
       }
     });
   }

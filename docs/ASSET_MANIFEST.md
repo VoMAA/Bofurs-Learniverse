@@ -383,14 +383,14 @@ To keep **every** illustration feeling like one cohesive, hand-crafted space-adv
 
 ---
 
-# PART C — Optional Bofur Voice Audio Pack (Zero Blocker for Launch!)
+# PART C — Bofur Offline Google Flow `"Puck"` Voice Pack (**100% Complete — 716 / 716 Clips Live!**)
 
-Because **offline Text-to-Speech (TTS)** is already active on Android (`@capacitor-community/text-to-speech`) and Linux/desktop (Web Speech API), **you do not need to record any audio clips to launch**.
+Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Space**, **Colours**, **Shapes**, **Memory**, and **Grown-Ups** now uses his authentic **Google Flow `"Puck"`** voice, pre-synthesized offline at build time (**zero runtime API calls**, **zero API keys shipped**, **100% offline-ready for Google Play Store**):
 
-Whenever you later want to replace TTS with custom recorded voice lines (for example, a warm family voice or voice actor):
-- Format: **Ogg Vorbis (`.ogg`)**, mono, 24 kHz–44.1 kHz, ~64 kbps (~10–25 KB per line).
-- Save folder: `public/assets/audio/bofur/<line-id>.ogg` (using hyphens in place of dots — e.g. `home-hello.ogg`, `phonics-welcome.ogg`; full catalog lives in `src/data/bofurVoice.ts`).
-- Flip `audioReady: true` on those lines in `src/data/bofurVoice.ts` and the app automatically plays the recorded clip while keeping offline TTS as fallback for any remaining lines.
+- **Catalog & Composer:** [`src/data/puckCatalog.ts`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/data/puckCatalog.ts) (`716` clips covering all static [`BOFUR_LINES`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/data/bofurVoice.ts), all 26 letter names, 26 isolated phonemes, 48 CVC words + hints, numbers, planets, 71 OKLab colour names, 2D/3D shapes, and dynamic templates — `1,530 / 1,530` runtime utterances resolved with `0` misses).
+- **Gapless Playback Engine:** [`src/core/audio.ts`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/core/audio.ts) plays single clips via `HTMLAudioElement` (`preservesPitch = true` for Slow-Friendly `0.9×` vs Normal `1.0×`) and stitches multi-clip dynamic sentences gaplessly via decoded WebAudio `AudioBufferSourceNode` scheduling (with offline OS TTS kept solely as a fallback for custom user-typed tracing names).
+- **Format & Footprint:** `public/assets/audio/bofur/*.mp3` — **716 MP3 clips** (`24 kHz` mono, `32 kbps`, `-16 LUFS` loudnorm mastered, `-35 dB` trimmed, `31.3 min` total speech, **`7.33 MB`** payload / `8.7 MB` on disk).
+- **Regeneration Script:** `npm run generate-voice` ([`scripts/generate-puck-voice.mjs`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/scripts/generate-puck-voice.mjs)).
 
 ---
 
@@ -398,9 +398,10 @@ Whenever you later want to replace TTS with custom recorded voice lines (for exa
 
 > Added after live review so **Space Hub** has its own dedicated 6 storybook illustrations (matching Phonics, Counting, Colours, Shapes, and Memory 1-to-1) and **Colours** gets custom smiling storybook props inside Mix Paints, Rainbow, and Draw & Colour.
 > - **Quota Maximization Rule (Mandatory):** During every art wave, never stop at a guessed batch cap (e.g. 10). Keep generating queued assets until `generate_image` actually returns `Quota exceeded`, then immediately cut out, ingest, inspect, sync Android, commit, push, and deploy everything produced in that window!
-> - **Final Wave 5 Complete (`100%` — `84 / 84` assets live, `0` remaining):**
->   - All 79 in-app assets live under `public/assets/` (`ready: true` in `src/data/assets.ts`, verified on disk by `tests/core.test.ts`).
+> - **Final Wave 5 Complete (`100%` — `84 / 84` visual assets + `716 / 716` Puck voice clips live, `0` remaining):**
+>   - All 79 in-app visual assets live under `public/assets/` (`ready: true` in `src/data/assets.ts`, verified on disk by `tests/core.test.ts`).
 >   - All 5 Google Play Store & Android launch PNGs live under `store-assets/` and wired into `android/app/src/main/res/` via `npm run android:icons`.
+>   - All 716 offline Google Flow `"Puck"` voice MP3 clips live under `public/assets/audio/bofur/` and verified on disk by `tests/core.test.ts`.
 >   - Unused legacy raw folders (`counting/`, `phonics/`, `shapes/`, `space/`, `generated_images/`, legacy root `assets/`) removed (~101 MB bloat eliminated).
 
 | Asset ID | Final Path | Size | Appears In | Description |
@@ -430,5 +431,6 @@ Whenever you later want to replace TTS with custom recorded voice lines (for exa
 | Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 |
 | Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 |
 | Part B — Play Store & Android Launch Art | 5 | `store-assets/` + `android/.../res/` | 5 | 0 |
+| Part C — Bofur Offline Google Flow `"Puck"` Voice Pack | 716 | `public/assets/audio/bofur/` | 716 | 0 |
 | Part D — Bonus Polish Wave (6 Space Hub + 6 Colours Props) | 12 | `public/assets/{hubs,colours}/` | 12 | 0 |
-| **Grand Total — 100% Complete!** | **84** | — | **84 live** | **0 remaining** |
+| **Grand Total — 100% Complete!** | **800** | — | **800 live** | **0 remaining** |

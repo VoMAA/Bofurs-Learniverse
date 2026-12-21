@@ -11,6 +11,7 @@
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "ingest-assets": "node scripts/ingest-flow-assets.mjs",
+    "generate-voice": "node scripts/generate-puck-voice.mjs",
     "android:icons": "node scripts/build-android-icons.mjs",
     "android:sync": "npm run build && npx cap sync android",
     "android:open": "npx cap open android"

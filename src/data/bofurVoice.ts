@@ -35,8 +35,8 @@ function line(id: string, text: string, pose: BofurPose = 'idle', spoken?: strin
     text,
     spoken: spoken ?? text,
     pose,
-    audioPath: `assets/audio/bofur/${id.replace(/\./g, '-')}.ogg`,
-    audioReady: false,
+    audioPath: `assets/audio/bofur/${id.replace(/\./g, '-')}.mp3`,
+    audioReady: true,
   };
 }
 
@@ -180,6 +180,6 @@ export function makeDynamicLine(
     text,
     spoken: spoken ?? text,
     pose,
-    audioPath: `assets/audio/bofur/${id.replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}.ogg`,
+    audioPath: `assets/audio/bofur/${id.replace(/[^a-z0-9-]+/gi, '-').toLowerCase()}.mp3`,
   };
 }

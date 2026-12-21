@@ -1,8 +1,8 @@
 # Bofur's Learniverse — Five-Pass Quality Assurance Report
 
-**Branch:** `rebuild/unified-learniverse`  
+**Branch:** `main` (synced with `rebuild/unified-learniverse`)  
 **Platform Target:** Free, 100% ad-free, offline-friendly Android App (Google Play Store · Designed for Families, Ages 5 & under) + Linux desktop testing  
-**Baseline Verification:** `npm run typecheck` (0 errors), `npm test` (`22/22` passed), `npm run android:sync` (clean in 1.63s + 0.23s Capacitor sync, `5.4 MB` total bundle)
+**Baseline Verification:** `npm run typecheck` (0 errors), `npm test` (`23/23` passed — including 716/716 Puck MP3 disk verification & dynamic template resolution), `npm run android:sync` (clean in 1.57s + 0.49s Capacitor sync, `15 MB` total offline bundle including `7.33 MB` Puck voice pack)
 
 ---
 
@@ -11,10 +11,10 @@
 | Pass | Scope | Status | Summary |
 | :--- | :--- | :--- | :--- |
 | **Pass 1** | Tracing & Drag-and-Drop Perfection | **PASS** | 13 touch, pointer-capture, hit-testing, finger-occlusion, magnetic-snap, and mobile drag-scroll defects fixed + post-critique Capital `T` stroke order fix, Bofur's Basket caret/selection lock (`caret-color: transparent`), and zero-reading `MAKE 5!` redesign verified on tablet (`1280×800`) and mobile (`390×844`). |
-| **Pass 2** | Bofur's Voice & Clarity | **PASS** | 10 voice, TTS pronunciation (`Z/z → zee`, `+N → plus N`), pluralization, article grammar, double-name stutter, and phonics decoding pedagogy fixes applied + verified across all 6 worlds + Grown-Ups (including OKLab perceptual colour naming with `0/729` neutral/green misfires and zero legacy pond/log copy in Make 5). |
-| **Pass 3** | Assets & References Integrity | **PASS** | All **84 / 84** assets (`79` in-app WebP/MP4 + `5` Play Store/Android PNGs) generated, chroma-key cut out cleanly, visually inspected on dark space navy, and wired with **0 pending placeholders** and **0 broken images**. Automated test verifies every asset on disk; `flipReadyInSource` cross-entry regex bug fixed; ~101 MB of unused legacy Muse folders purged. |
+| **Pass 2** | Bofur's Voice & Clarity | **PASS** | All **716 / 716** clips synthesized in Bofur's authentic offline **Google Flow `"Puck"`** voice (`public/assets/audio/bofur/*.mp3`, `-16 LUFS`, `0` suspects after full `ffprobe` + 1-clip-per-request verbatim audit), gapless WebAudio sequence composer verified (`1,530 / 1,530` live utterances resolved, `0` misses), plus all 10 TTS clarity & pedagogy fixes across all 6 worlds + Grown-Ups. |
+| **Pass 3** | Assets & References Integrity | **PASS** | All **84 / 84** visual assets (`79` in-app WebP/MP4 + `5` Play Store/Android PNGs) + **716 / 716** Puck audio clips (`800 / 800` total) verified on disk by `tests/core.test.ts` with **0 pending placeholders** and **0 broken images**; ~101 MB of unused legacy Muse folders purged. |
 | **Pass 4** | Unified Design Consistency | **PASS** | Full Storybook Glow-Up + Waves 1–5 art verified across Home, all 6 World Hubs (100% custom storybook art on every tile), Memory full-bleed star card back, Colours cauldron/clouds/4 custom Draw tools, OKLab expanded palettes & glowing RGB sliders, and zero-reading Make 5 on both `1280×800` tablet and `390×844` mobile portrait with 0 overflow. |
-| **Pass 5** | Final Excellence & Play Store Readiness | **PASS** | Full multi-world smoke playthrough passed with **0 console errors**, **0 broken images**, and **0 overflow**. Android Capacitor project (`com.bofurslearniverse.app`, `targetSdkVersion 35`) hardened for Designed for Families (`AD_ID` removed, zero sensitive permissions, zero outbound network/ad/analytics SDKs, `5.4 MB` offline bundle), with real adaptive launcher icons, legacy/round fallbacks, Android 12+ splash icon, and portrait/landscape splash drawables wired into `android/app/src/main/res/`. |
+| **Pass 5** | Final Excellence & Play Store Readiness | **PASS** | Full multi-world smoke playthrough + Puck audio routing check passed with **0 JS errors** and **0 missing `.mp3`s** (every triggered clip verified `HTTP 200 audio/mpeg`). Android Capacitor project (`com.bofurslearniverse.app`, `targetSdkVersion 35`) hardened for Designed for Families (`AD_ID` removed, zero sensitive permissions, zero outbound network calls or API keys in `src/` or `dist/`, `15 MB` offline bundle), with real adaptive launcher icons, splash drawables, and full offline Puck voice pack wired into `android/app/src/main/`. |
 
 ---
 
