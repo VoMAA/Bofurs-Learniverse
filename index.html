@@ -1,0 +1,56 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <meta name="theme-color" content="#141B3D">
+  <meta name="description" content="Bofur's Learniverse — free, ad-free space-adventure learning app for ages 4–5.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Bofur's Learniverse</title>
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="icon" type="image/png" href="./icons/icon-192.png">
+  <link rel="apple-touch-icon" href="./icons/icon-512.png">
+  <link rel="preload" as="font" type="font/woff2" href="./fonts/Baloo2-Bold.woff2" crossorigin>
+  <link rel="preload" as="image" href="./assets/bg/space-scene.webp">
+  <link rel="preload" as="image" href="./assets/bofur/astronaut.webp">
+  <style>
+    @font-face {
+      font-family: "Baloo 2";
+      src: url("./fonts/Baloo2-Bold.woff2") format("woff2");
+      font-weight: 700;
+      font-style: normal;
+      font-display: swap;
+    }
+    @font-face {
+      font-family: "Baloo 2";
+      src: url("./fonts/Baloo2-Bold.woff2") format("woff2");
+      font-weight: 800;
+      font-style: normal;
+      font-display: swap;
+    }
+    :root {
+      --bg-space-url: url("./assets/bg/space-scene.webp");
+      --bg-city-url: url("./assets/shapes/city-bg.webp");
+    }
+  </style>
+  <script type="module" crossorigin src="./chunks/index-6Ar9BG7W.js"></script>
+  <link rel="stylesheet" crossorigin href="./chunks/index-3iqyA4Z5.css">
+</head>
+<body class="space-screen" data-world="home">
+  <div id="cosmic-scene" class="cosmic-scene" aria-hidden="true">
+    <svg class="cosmic-trails" viewBox="0 0 1440 900" preserveAspectRatio="none">
+      <path class="cosmic-trail cosmic-trail--a" d="M -40 240 C 260 440, 560 90, 960 290 C 1180 400, 1340 180, 1490 220" />
+      <path class="cosmic-trail cosmic-trail--b" d="M -30 720 C 310 560, 740 820, 1140 620 C 1300 540, 1400 580, 1490 520" />
+    </svg>
+    <div class="cosmic-nebula"></div>
+    <div class="cosmic-horizon"></div>
+  </div>
+  <div id="twinkle-layer" class="twinkle-layer" aria-hidden="true"></div>
+  <div id="burst-layer" class="burst-layer" aria-hidden="true"></div>
+  <div id="app-root" data-world="home" data-view="hub"></div>
+  <div id="save-warning" role="status" aria-live="polite" hidden>
+    Progress cannot be saved in private browsing mode.
+  </div>
+</body>
+</html>
