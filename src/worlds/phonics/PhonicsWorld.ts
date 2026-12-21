@@ -325,9 +325,11 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   watchBtn.addEventListener('click', () => { popElement(watchBtn); tracer.demo(); }, { signal });
   againBtn.addEventListener('click', () => { popElement(againBtn); Object.keys(tracedMap).forEach((k) => delete tracedMap[k]); tracer.reset(); }, { signal });
 
+  let advancing = false;
   learnedBtn.addEventListener(
     'click',
     () => {
+      if (advancing) return;
       audio.ensureAudio();
       popElement(learnedBtn);
       storage.markLetterTaught(ch);
@@ -339,6 +341,7 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
         audio.sayId('phonics.allLearned');
         spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 26);
       } else {
+        advancing = true;
         audio.sayText(`You learned ${ch.toUpperCase()}! Next up is ${next.toUpperCase()}!`, 'happy');
         window.setTimeout(() => {
           if (!signal.aborted) router.go('phonics', 'letter', next);
@@ -372,8 +375,11 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
   let sweepPos = 0;
   let activePointerId: number | null = null;
   let done = false;
+  let blendNextTimer = 0;
+  signal.addEventListener('abort', () => window.clearTimeout(blendNextTimer), { once: true });
 
   const drawRound = () => {
+    window.clearTimeout(blendNextTimer);
     main.innerHTML = '';
     said = [false, false, false];
     crossed = [false, false, false];
@@ -444,7 +450,8 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       audio.celebrateChime();
       burstElement(boxesRow, 20);
       audio.sayText(`Woof-hoo! You read it: ${w.word}! ${w.hint}`, 'happy');
-      window.setTimeout(() => {
+      window.clearTimeout(blendNextTimer);
+      blendNextTimer = window.setTimeout(() => {
         if (!signal.aborted) {
           currentWord = pick(getWordPool());
           drawRound();
@@ -615,8 +622,13 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
       slotEls.push(slot);
     });
 
+    let spellTimer = 0;
+    let spellLocked = false;
+    roundSignal.addEventListener('abort', () => window.clearTimeout(spellTimer), { once: true });
+
     const checkSpell = () => {
-      if (placed.length < 3) return;
+      if (roundSignal.aborted || spellLocked || placed.length < 3) return;
+      spellLocked = true;
       const got = placed.map((p) => p.letter).join('');
       if (got === w.word) {
         slotEls.forEach((b) => b.classList.add('is-right'));
@@ -640,12 +652,13 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
             b.textContent = '?';
             b.classList.add('is-empty');
           });
+          spellLocked = false;
         }, prefersReducedMotion() ? 450 : 1300);
       }
     };
 
     const placeTile = (tile: HTMLButtonElement, s: string) => {
-      if (placed.length >= 3 || tile.classList.contains('is-used')) return;
+      if (spellLocked || placed.length >= 3 || tile.classList.contains('is-used')) return;
       popElement(tile);
       audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening');
       placed.push({ letter: s, tile });
@@ -653,7 +666,10 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
       const slot = slotEls[placed.length - 1];
       slot.textContent = s;
       slot.classList.remove('is-empty');
-      if (placed.length === 3) window.setTimeout(checkSpell, 420);
+      if (placed.length === 3) {
+        window.clearTimeout(spellTimer);
+        spellTimer = window.setTimeout(checkSpell, 420);
+      }
     };
 
     const taught = storage.getPhonics().taught;
@@ -681,7 +697,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
 
       attachGhostDrag({
         handle: t,
-        canDrag: () => !t.classList.contains('is-used') && placed.length < 3,
+        canDrag: () => !spellLocked && !t.classList.contains('is-used') && placed.length < 3,
         createGhost: () => {
           const g = document.createElement('div');
           g.className = 'sound-box';
@@ -711,6 +727,8 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
     undoBtn.className = 'toy-pill toy-pill--grape toy-pill--action';
     undoBtn.textContent = '↩ UNDO';
     undoBtn.addEventListener('click', () => {
+      if (spellLocked) return;
+      window.clearTimeout(spellTimer);
       popElement(undoBtn);
       const last = placed.pop();
       if (!last) return;

@@ -86,15 +86,21 @@ function highlightNumChoice(host: HTMLElement, n: number): void {
   });
 }
 
+let countSeqGen = 0;
+
 function countAloudSequence(
   els: HTMLElement[],
   startAt: number,
   signal: AbortSignal,
   done: () => void,
 ): void {
+  const gen = ++countSeqGen;
   let i = 0;
   const step = () => {
-    if (signal.aborted) return;
+    if (signal.aborted || gen !== countSeqGen) {
+      els.forEach((e) => e.classList.remove('is-counting'));
+      return;
+    }
     if (i > 0 && els[i - 1]) els[i - 1].classList.remove('is-counting');
     if (i >= els.length) { done(); return; }
     const el = els[i];
@@ -928,7 +934,9 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
       nextRow.appendChild(nextBtn);
 
+      let hopping = false;
       const animateHop = (onFinish: () => void) => {
+        hopping = true;
         const seq: number[] = [];
         let cur = start;
         const dir = backward ? -1 : 1;
@@ -936,7 +944,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         let idx = 0;
         const step = () => {
           if (sSig.aborted) return;
-          if (idx >= seq.length) { onFinish(); return; }
+          if (idx >= seq.length) { hopping = false; onFinish(); return; }
           const n = seq[idx++];
           at = n;
           const st = stones[n - 1];
@@ -950,7 +958,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       };
 
       const onStonePick = (btn: HTMLButtonElement, num: number) => {
-        if (done) return;
+        if (done || hopping) return;
         if (num === land) {
           done = true;
           btn.classList.add('is-correct');
@@ -1026,7 +1034,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       };
 
       bofur.addEventListener('pointerdown', (ev: PointerEvent) => {
-        if (done || dragPid !== null) return;
+        if (done || hopping || dragPid !== null) return;
         ev.preventDefault();
         audio.ensureAudio();
         dragPid = ev.pointerId;
@@ -1085,6 +1093,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
 
       let recorded = false;
       let done = false;
+      let checking = false;
 
       const layout = document.createElement('div');
       layout.className = 'compare-layout';
@@ -1132,7 +1141,8 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       nextRow.appendChild(nextBtn);
 
       const answer = (side: 'LEFT' | 'RIGHT' | 'SAME', el: HTMLElement) => {
-        if (done) return;
+        if (done || checking) return;
+        checking = true;
         popElement(el);
         const correctSide = a === b ? 'SAME' : q === 'MORE' ? (a > b ? 'LEFT' : 'RIGHT') : (a < b ? 'LEFT' : 'RIGHT');
         const ok = side === correctSide;
@@ -1154,6 +1164,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
           for (let y = pairs; y < b; y++) right.imgs[y].classList.add('is-extra');
           window.setTimeout(() => {
             if (sSig.aborted) return;
+            checking = false;
             if (ok) {
               done = true;
               audio.celebrateChime();

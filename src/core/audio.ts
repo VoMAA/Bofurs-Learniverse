@@ -280,7 +280,7 @@ class AudioEngine {
         try {
           const resp = await fetch(puckClipUrl(clipId));
           if (!resp.ok) {
-            this.missingClips.add(clipId);
+            if (resp.status === 404) this.missingClips.add(clipId);
             return null;
           }
           const ab = await resp.arrayBuffer();
@@ -353,6 +353,10 @@ class AudioEngine {
     waitForEnd = false,
   ): Promise<'played' | 'blocked' | 'missing'> {
     return new Promise((resolve) => {
+      if (seq !== this.speakSeq || this.muted) {
+        resolve('played');
+        return;
+      }
       const url = puckClipUrl(clipId);
       try {
         const el = new Audio(url);
@@ -370,39 +374,32 @@ class AudioEngine {
         const finish = (status: 'played' | 'blocked' | 'missing') => {
           if (settled) return;
           settled = true;
-          if (status === 'missing') this.missingClips.add(clipId);
           resolve(status);
         };
 
         el.addEventListener('error', () => finish('missing'), { once: true });
         if (waitForEnd) {
           el.addEventListener('ended', () => finish('played'), { once: true });
+          el.addEventListener('pause', () => {
+            if (seq !== this.speakSeq || this.muted) finish('played');
+          });
         }
 
-        const startPlay = () => {
-          if (seq !== this.speakSeq || this.muted) {
-            finish('played');
-            return;
-          }
-          this.activeAudio = el;
-          el.play()
-            .then(() => {
-              if (!waitForEnd) finish('played');
-            })
-            .catch((err: unknown) => {
-              const name = (err as { name?: string })?.name ?? '';
-              if (name === 'NotAllowedError' || name === 'AbortError') {
-                finish('blocked');
-              } else {
-                finish('missing');
-              }
-            });
-        };
-
-        el.addEventListener('canplaythrough', startPlay, { once: true });
-        el.load();
+        // Start playback synchronously to preserve mobile Chrome / Android WebView user-gesture activation
+        this.activeAudio = el;
+        el.play()
+          .then(() => {
+            if (!waitForEnd) finish('played');
+          })
+          .catch((err: unknown) => {
+            const name = (err as { name?: string })?.name ?? '';
+            if (name === 'NotAllowedError' || name === 'AbortError') {
+              finish('blocked');
+            } else {
+              finish('missing');
+            }
+          });
       } catch {
-        this.missingClips.add(clipId);
         resolve('missing');
       }
     });

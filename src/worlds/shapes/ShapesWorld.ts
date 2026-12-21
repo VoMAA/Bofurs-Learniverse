@@ -712,14 +712,14 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
 
       const labBox = document.createElement('div'); labBox.className = 'space-panel lab-stage';
       const drawRoll = (anim: boolean) => {
-        labBox.innerHTML = `<svg viewBox="0 0 640 360"><polygon points="90,290 560,290 560,170" fill="#4EA8FF" stroke="#141B3D" stroke-width="7" stroke-linejoin="round"/><rect x="470" y="238" width="90" height="52" fill="#4ECDC4" stroke="#141B3D" stroke-width="6"/><g id="roll-solid" class="lab-moving" transform="translate(200 190)"><g id="roll-spin">${solidSVG(kind)}</g></g></svg>`;
+        labBox.innerHTML = `<svg viewBox="0 0 640 360"><polygon points="90,290 560,290 560,170" fill="#4EA8FF" stroke="#141B3D" stroke-width="7" stroke-linejoin="round"/><rect x="470" y="238" width="90" height="52" fill="#4ECDC4" stroke="#141B3D" stroke-width="6"/><g transform="translate(200 190)"><g id="roll-solid" class="lab-moving"><g id="roll-spin">${solidSVG(kind)}</g></g></g></svg>`;
         if (anim) {
           requestAnimationFrame(() => {
             const g = labBox.querySelector<SVGGElement>('#roll-solid')!;
             const spin = labBox.querySelector<SVGGElement>('#roll-spin')!;
             if (spec.behaviour === 'ROLL') { g.style.transform = 'translate(215px, 58px)'; spin.style.transition = 'transform 1.05s ease'; spin.style.transform = 'rotate(260deg)'; }
             else if (spec.behaviour === 'SLIDE') { g.style.transform = 'translate(215px, 58px)'; }
-            else { g.style.transform = 'translate(315px, -32px)'; }
+            else { g.style.transform = 'translate(315px, -24px)'; }
           });
         }
       };
@@ -779,7 +779,7 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
             : st.face === 'square'
               ? `<rect x="-62" y="-62" width="124" height="124" fill="${st.colour}" stroke="#141B3D" stroke-width="7"/>`
               : `<rect x="-84" y="-48" width="168" height="96" fill="${st.colour}" stroke="#141B3D" stroke-width="7"/>`;
-        labBox.innerHTML = `<svg viewBox="0 0 640 360"><g id="stamp-solid" class="lab-moving" style="cursor:grab" transform="translate(150 165)">${solidSVG(st.solid)}</g><rect class="stamp-paper" x="330" y="70" width="250" height="230" rx="18"/>${revealed ? `<g transform="translate(455 185)">${mark}</g>` : ''}</svg>`;
+        labBox.innerHTML = `<svg viewBox="0 0 640 360"><rect class="stamp-paper" x="330" y="70" width="250" height="230" rx="18"/>${revealed ? `<g transform="translate(455 185)">${mark}</g>` : ''}<g transform="translate(150 165)"><g id="stamp-solid" class="lab-moving" style="cursor:grab">${solidSVG(st.solid)}</g></g></svg>`;
         if (!revealed) {
           const solidEl = labBox.querySelector<SVGElement>('#stamp-solid');
           const paperEl = labBox.querySelector<SVGElement>('.stamp-paper');
@@ -809,7 +809,7 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
         stamped = true;
         stampBtn.hidden = true;
         const g = labBox.querySelector<SVGGElement>('#stamp-solid');
-        if (g) g.style.transform = 'translate(150px, 0px)';
+        if (g) g.style.transform = 'translate(305px, 20px)';
         window.setTimeout(() => {
           if (sSig.aborted) return;
           drawStamp(true);
@@ -868,17 +868,17 @@ function renderSpotter(stage: HTMLElement, signal: AbortSignal): void {
   stage.append(scene, nextRow);
 
   const items = [
-    { id: 'sun', label: 'circle', x: 24, y: 6, w: 92, html: shapeSVG('circle', SHAPE_FILLS.sunny, { face: true }) },
-    { id: 'moon', label: 'circle', x: 86, y: 6, w: 96, html: `<img src="${getAsset('home-moon').path}" alt="">` },
-    { id: 'star', label: 'star', x: 73, y: 8, w: 80, html: '<svg viewBox="0 0 200 200"><polygon points="100,18 124,76 186,80 138,120 154,182 100,148 46,182 62,120 14,80 76,76" fill="#FFC93C" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/></svg>' },
-    { id: 'rocket', label: 'rocket', x: 24, y: 34, w: 112, html: `<img src="${getAsset('home-rocket').path}" alt="">` },
-    { id: 'bofur', label: 'Bofur', x: 9, y: 54, w: 118, html: `<img src="${getAsset('bofur-astronaut').path}" alt="">` },
-    { id: 'roof', label: 'triangle', x: 60, y: 23, w: 132, html: shapeSVG('triangle', SHAPE_FILLS.coral) },
-    { id: 'house', label: 'square', x: 60, y: 46, w: 118, html: shapeSVG('square', SHAPE_FILLS.sky) },
-    { id: 'door', label: 'rectangle', x: 60, y: 54, w: 42, html: shapeSVG('rectangle', SHAPE_FILLS.grape, { sy: 1.35 }) },
-    { id: 'ball', label: 'circle', x: 24, y: 70, w: 78, html: shapeSVG('circle', SHAPE_FILLS.coral, { face: true }) },
-    { id: 'planet', label: 'circle', x: 86, y: 50, w: 122, html: `<img src="${getAsset('planet-counting').path}" alt="">` },
-    { id: 'box', label: 'square', x: 40, y: 46, w: 82, html: shapeSVG('square', SHAPE_FILLS.mint) },
+    { id: 'sun', label: 'circle', x: 25, y: 6, w: 88, html: shapeSVG('circle', SHAPE_FILLS.sunny, { face: true }) },
+    { id: 'moon', label: 'circle', x: 85, y: 6, w: 90, html: `<img src="${getAsset('home-moon').path}" alt="">` },
+    { id: 'star', label: 'star', x: 64, y: 8, w: 76, html: '<svg viewBox="0 0 200 200"><polygon points="100,18 124,76 186,80 138,120 154,182 100,148 46,182 62,120 14,80 76,76" fill="#FFC93C" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/></svg>' },
+    { id: 'rocket', label: 'rocket', x: 25, y: 34, w: 104, html: `<img src="${getAsset('home-rocket').path}" alt="">` },
+    { id: 'bofur', label: 'Bofur', x: 13, y: 58, w: 96, html: `<img src="${getAsset('bofur-astronaut').path}" alt="">` },
+    { id: 'roof', label: 'triangle', x: 63, y: 22, w: 126, html: shapeSVG('triangle', SHAPE_FILLS.coral) },
+    { id: 'house', label: 'square', x: 63, y: 45, w: 118, html: shapeSVG('square', SHAPE_FILLS.sky) },
+    { id: 'door', label: 'rectangle', x: 63, y: 58, w: 48, html: shapeSVG('rectangle', SHAPE_FILLS.grape, { sy: 1.35 }) },
+    { id: 'ball', label: 'circle', x: 27, y: 70, w: 74, html: shapeSVG('circle', SHAPE_FILLS.coral, { face: true }) },
+    { id: 'planet', label: 'circle', x: 86, y: 50, w: 108, html: `<img src="${getAsset('planet-counting').path}" alt="">` },
+    { id: 'box', label: 'square', x: 42, y: 47, w: 76, html: shapeSVG('square', SHAPE_FILLS.mint) },
   ];
 
   const startRound = () => {
@@ -891,7 +891,7 @@ function renderSpotter(stage: HTMLElement, signal: AbortSignal): void {
     items.forEach((item) => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = 'spot-scene-item';
+      b.className = `spot-scene-item${item.id === 'door' ? ' spot-scene-item--door' : ''}`;
       b.dataset.id = item.id;
       b.style.left = `${item.x}%`;
       b.style.top = `${item.y}%`;

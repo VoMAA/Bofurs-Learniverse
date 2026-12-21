@@ -619,7 +619,7 @@
 
 .up-board {
   display: grid;
-  grid-template-columns: 1.15fr 1fr 0.85fr;
+  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.85fr);
   gap: 14px;
   padding: 14px;
   flex: 1 1 auto;
@@ -631,10 +631,12 @@
   flex-direction: column;
   align-items: center;
   gap: 8px;
+  min-width: 0;
   border-radius: 26px;
   border: 3px solid rgba(255, 246, 229, 0.14);
   background: rgba(20, 27, 61, 0.36);
   padding: 10px 8px;
+  overflow-x: hidden;
   overflow-y: auto;
 }
 
@@ -694,9 +696,17 @@
 }
 
 @media (max-width: 900px) {
-  .give-layout { grid-template-columns: 1fr; }
-  .compare-layout { grid-template-columns: 1fr; }
-  .compare-mid { flex-direction: row; }
+  .give-layout { grid-template-columns: minmax(0, 1fr); }
+  .compare-layout { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .compare-side { min-width: 0; padding: 10px; gap: 6px; }
+  .compare-side img { width: 48px; height: 48px; }
+  .compare-mid { flex-direction: row; flex-wrap: wrap; justify-content: center; gap: 8px; }
+  .compare-mid .toy-pill { min-width: 0; max-width: 100%; min-height: 46px; padding: 6px 14px; font-size: 17px; }
+
+  .up-board { gap: 8px; padding: 8px; }
+  .up-zone { padding: 8px 4px; gap: 6px; }
+  .up-zone .toy-pill--sm { min-width: 0; min-height: 44px; padding: 4px 10px; font-size: 16px; }
+  .up-btn { width: 104px; height: 62px; font-size: 24px; }
 
   .bonds-body { gap: 12px; }
   .bond-equation { flex-wrap: wrap; gap: 10px 8px; }

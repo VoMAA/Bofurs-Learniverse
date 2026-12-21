@@ -607,7 +607,7 @@
   }
   .trace-letter-btn { flex: 0 0 52px; min-height: 44px; font-size: 19px; }
   .trace-names { gap: 6px; }
-  .trace-names .toy-pill--sm { min-height: 40px; min-width: 0; padding: 4px 12px; font-size: 16px; }
+  .trace-names .toy-pill--sm { min-height: 44px; min-width: 0; padding: 6px 12px; font-size: 16px; }
   .trace-main { padding: 10px; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
   .crayon { width: 46px; height: 46px; min-width: 46px; }
 }

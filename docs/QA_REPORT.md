@@ -104,13 +104,28 @@
 ## Pass 5 — Final Pass for Excellence & Play Store Readiness (`PASS`)
 
 ### End-to-End Verification Results
-- **Typecheck & Unit Tests:** `npm run typecheck` (`0` errors) · `npm test` (`22 / 22` passed across Phonics/Tracing, OKLab 729-point RGB cube sweep, Router/Parental Gate/Storage, Asset Disk Completeness & Play Store Graphics, Touch Hit-Testing, and Bofur Voice Clarity).
-- **Live Browser End-to-End Smoke Check (`1280×800` tablet & `390×844` mobile portrait):**
-  - Verified `#home`, all 6 World Hubs (`#phonics`, `#counting`, `#space`, `#colours`, `#shapes`, `#memory`), `#colours/draw` (all 4 custom tool icons + interactive fill & brush stroke), `#colours/mix`, `#colours/rainbow`, `#memory/space`, and `#counting/bonds/cave`.
-  - **0 console/JS errors**, **0 broken images**, **0 pending placeholders**, **0 viewport overflow**.
+- **Typecheck & Unit Tests:** `npm run typecheck` (`0` errors) · `npm test` (`23 / 23` passed across Phonics/Tracing, OKLab 729-point RGB cube sweep, Router/Parental Gate/Storage, Asset Disk Completeness & Play Store Graphics, 716/716 Puck MP3 disk + dynamic template verification, Touch Hit-Testing, and Bofur Voice Clarity).
+- **Full 42-Route Live Browser QA Sweep (`1280×800` tablet & `390×844` mobile portrait):**
+  - Verified Intro Video (`?intro=1#home`) + `PLAY!` dismiss, Parental Gate multiplication challenge + `#grownups` toggles, all 6 World Hubs, and every single activity & sub-tab across all 6 worlds (**16 / 16 interactive smoke tests passing**).
+  - **0 uncaught JS errors**, **0 broken images**, **0 pending placeholders**, **0 viewport overflow** at both `1280×800` and `390×844`.
 - **Google Play Store & Designed for Families Compliance Audit:**
-  - **App ID & SDK Targets:** `com.bofurslearniverse.app`, `versionCode 1`, `versionName "1.0.0"`, `minSdkVersion 23`, `compileSdkVersion 35`, `targetSdkVersion 35`.
-  - **Zero Ads / Zero Tracking / Zero Outbound Network Calls:** Verified via source scan (`0` `fetch()`, `0` `XMLHttpRequest`, `0` ad/analytics SDKs). `com.google.android.gms.permission.AD_ID` explicitly stripped via `tools:node="remove"` in `AndroidManifest.xml`.
-  - **Minimal Permissions & Offline First:** Only 3 offline Capacitor plugins (`@capacitor-community/text-to-speech`, `@capacitor/app`, `@capacitor/status-bar`), `allowBackup="false"`, `usesCleartextTraffic="false"`, Android 11+ `TTS_SERVICE` query. Total synced Android web bundle (`android/app/src/main/assets/public/`) is just **`5.4 MB`**.
+  - **App ID & SDK Targets:** `com.bofurslearniverse.app`, `versionCode 1`, `versionName "1.0.0"`, `minSdkVersion 23`, `compileSdkVersion 36`, `targetSdkVersion 36` (Android 15/16 edge-to-edge compliant with `values-v35/styles.xml` and `WindowInsetsControllerCompat`).
+  - **Zero Ads / Zero Tracking / Zero Outbound Network Calls:** Verified via source scan (`0` external URLs, `0` API keys, `0` ad/analytics SDKs). `com.google.android.gms.permission.AD_ID` explicitly stripped via `tools:node="remove"` in `AndroidManifest.xml`.
+  - **Minimal Permissions & Offline First:** Only 3 offline Capacitor plugins (`@capacitor-community/text-to-speech`, `@capacitor/app`, `@capacitor/status-bar`), `allowBackup="false"`, `usesCleartextTraffic="false"`, Android 11+ `TTS_SERVICE` query, automatic speech/video pause on app background (`visibilitychange` + `appStateChange`), and unmuted WebView intro autoplay (`setMediaPlaybackRequiresUserGesture(false)`).
   - **Store Assets & Legal Ready:** Privacy policy live at `https://vomaa.github.io/Bofurs-Learniverse/privacy.html`; store listing copy ready in [`docs/PLAY_STORE_LISTING.md`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/docs/PLAY_STORE_LISTING.md); all 5 Play Store & Android graphics ready in `store-assets/` and wired into `android/app/src/main/res/`.
+
+---
+
+## Deep Pre-Launch Automated QA Sweep (Dec 21, 2026 — `PASS`)
+
+| # | Area | Defect Found | Fix & Verification |
+| :-: | :--- | :--- | :--- |
+| 1 | Puck Audio Mastering (`public/assets/audio/bofur/`) | 124 MP3s had `0.65s–1.21s` dead leading silence and 92 had `0.85s–1.77s` dead trailing silence, causing choppy gaps during multi-clip stitching. | Ran loudness-verified 10ms PCM boundary trimming (`650 / 716` trimmed, `612.2s` dead silence removed, peak & mean dB verified preserved on every clip; `23/23` unit tests pass). |
+| 2 | Mobile / WebView Audio (`src/core/audio.ts`) | `tryPlayHtmlClip()` waited asynchronously for `canplaythrough` before `el.play()`, risking dropped user-gesture activation on mobile Chrome / Android WebView; transient fetch errors permanently blacklisted clips. | Switched `el.play()` to synchronous invocation inside user gesture, added clean `pause` cleanup on interrupted `waitForEnd` chains, and restricted `missingClips` blacklisting to HTTP `404`. |
+| 3 | App Background Lifecycle (`src/main.ts`) | Audio and intro video could keep playing when switching apps or locking an Android device. | Added `visibilitychange` + Capacitor `App.addListener('appStateChange')` hooks to stop speech and pause any active `<video>`. |
+| 4 | Timer & Double-Tap Hardening | Rapid taps or mid-round exits could double-navigate or overlap animations in `HomeView.ts`, `HubLayout.ts`, `ColoursWorld.ts` (RGB debounce), `PhonicsWorld.ts` (Learned / Blend / Spell), and `CountingWorld.ts` (Number Hop / Compare / `countAloudSequence`). | Added `navigating` / `advancing` / `hopping` / `checking` / `spellLocked` guards, generation tokens in `countAloudSequence`, abort `clearTimeout` cleanup, and intro video pause on abort. |
+| 5 | 100% Puck Voice Routing | Audited all 1,600+ real runtime strings across all 6 worlds, Home, and Grown-Ups (including ternary and dynamic templates). | **0 misses** (`100%` Puck MP3 resolution); expanded regression assertions in `tests/core.test.ts`. |
+| 6 | Phone Portrait Layouts (`390×844`) | Live sweep flagged horizontal clipping on `#space/station`, `#space/sort`, `#space/spin`, `#counting/hop/compare`, `#colours/draw`, `#shapes/spotter`; vertical clipping on `#space/detective`, `#space/watch`; stray scrollbar on `#counting/up`; and `< 44×44px` targets on `#colours/draw`, `#colours/rgb`, `#phonics/trace`, `#shapes/spotter`. | Fixed `minmax(0, 1fr)` grid sizing, wrapped mobile controls cleanly, switched Draw mobile tools to a 3×2 grid + 2-row `44×44px` colour ribbon, raised all mobile/desktop touch targets to `>= 44×44px`, and re-verified all routes live (`0` overflows, `0` clipped controls). |
+| 7 | Shapes 3D Solids Lab (`ShapesWorld.ts`) | Inline CSS `style.transform` overrode SVG `transform="translate(200 190)"` on `#roll-solid` and `#stamp-solid`, causing stacked cubes and stamps to jump toward the top border. | Wrapped animated solids in static parent `<g transform="...">` anchor groups so `ROLL`, `SLIDE`, `STACK`, and `STAMP` compose cleanly inside the stage; visually verified via screenshots at `1280×800`. |
+
 

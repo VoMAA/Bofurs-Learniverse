@@ -1055,11 +1055,15 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     if (announce && !justMatched) audio.sayText(`${name}!`, 'happy');
   };
 
+  signal.addEventListener('abort', () => window.clearTimeout(sayTimer), { once: true });
+
   [rRow, gRow, bRow].forEach((row) => {
     row.input.addEventListener('input', () => {
       update(false);
       window.clearTimeout(sayTimer);
-      sayTimer = window.setTimeout(() => audio.sayText(`${nearestColourName(currentRgb())}!`, 'happy'), 600);
+      sayTimer = window.setTimeout(() => {
+        if (!signal.aborted) audio.sayText(`${nearestColourName(currentRgb())}!`, 'happy');
+      }, 600);
     }, { signal });
   });
 
@@ -1068,6 +1072,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     btn.type = 'button'; btn.className = 'rgb-preset'; btn.style.background = rgbCss(rgb);
     btn.setAttribute('aria-label', nearestColourName(rgb));
     btn.addEventListener('click', () => {
+      window.clearTimeout(sayTimer);
       rRow.input.value = String(rgb[0]);
       gRow.input.value = String(rgb[1]);
       bRow.input.value = String(rgb[2]);
@@ -1080,6 +1085,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
   });
 
   const pickNewTarget = (announce: boolean) => {
+    window.clearTimeout(sayTimer);
     const cur = currentRgb();
     const candidates = RGB_TARGETS.filter(
       (t) =>

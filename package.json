@@ -14,7 +14,9 @@
     "generate-voice": "node scripts/generate-puck-voice.mjs",
     "android:icons": "node scripts/build-android-icons.mjs",
     "android:sync": "npm run build && npx cap sync android",
-    "android:open": "npx cap open android"
+    "android:open": "npx cap open android",
+    "android:apk": "npm run android:sync && ./android/gradlew -p android assembleDebug",
+    "android:aab": "npm run android:sync && ./android/gradlew -p android bundleRelease"
   },
   "dependencies": {
     "@capacitor-community/text-to-speech": "^6.0.0",

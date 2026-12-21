@@ -514,11 +514,45 @@
   .tray-planet::before { width: 62px; height: 62px; }
   .tray-planet img { width: 54px; height: 54px; }
   .tray-planet span { font-size: 16px; padding: 2px 8px; margin-top: -4px; }
-  .spin-layout { flex-wrap: wrap; }
-  .spin-sun { width: 84px; }
-  .spin-earth-wrap { width: min(260px, 60vw); }
-  .sky-window { flex-direction: row; width: auto; padding: 10px 14px; }
-  .sky-window img { width: 64px; }
-  .station-layout { grid-template-columns: 1fr; grid-template-rows: minmax(0, 1fr) 150px; }
-  .station-items { flex-direction: row; overflow-x: auto; overflow-y: hidden; }
+
+  /* Day & Night Spin — keep Sun, Earth, and Sky Window cleanly inside 390px */
+  .spin-layout { flex-wrap: wrap; align-content: center; gap: 10px 12px; max-width: 100%; }
+  .spin-sun { width: 76px; }
+  .spin-earth-wrap { width: min(224px, 56vw); }
+  .sky-window { flex-direction: row; flex-wrap: wrap; justify-content: center; width: 100%; max-width: 100%; padding: 10px 12px; gap: 8px 10px; }
+  .sky-window img { width: 50px; }
+  .sky-window .toy-pill--sm { min-width: 0; min-height: 44px; padding: 6px 14px; font-size: 18px; }
+  .sky-window .toy-pill--action { min-width: 0; min-height: 52px; padding: 8px 18px; font-size: 19px; }
+
+  /* Planet Detective — fit all 3 planets cleanly inside 844px phone height */
+  .det-clue { font-size: 18px; padding: 8px 14px; max-width: 100%; }
+  .det-choices { gap: 8px 14px; align-content: center; }
+  .det-planet { gap: 4px; padding: 2px; }
+  .det-planet img { width: 96px; height: 96px; }
+  .det-planet .toy-pill { min-width: 0; min-height: 44px; padding: 6px 14px; font-size: 18px; }
+
+  /* Sort & Size — keep both bins strictly inside 390px */
+  .big-planet { width: 104px; height: 104px; }
+  .space-sort-bins { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 8px; }
+  .space-sort-bin { min-width: 0; padding: 10px 8px; gap: 6px; }
+  .space-sort-bin .bin-head img { width: 38px; height: 38px; }
+  .space-sort-bin .toy-pill { min-width: 0; max-width: 100%; white-space: normal; text-align: center; line-height: 1.1; min-height: 44px; padding: 6px 10px; font-size: 15px; }
+  .bin-items img { width: 38px; height: 38px; }
+
+  /* Moon Watch — fit sky stage and all 3 moon cards cleanly inside 844px */
+  .moon-stage { height: min(23dvh, 186px); width: 100%; padding: 8px; }
+  .moon-stage svg, .moon-stage img { max-height: 100%; width: auto; }
+  .moon-choices { gap: 8px; }
+  .moon-card { min-width: 104px; min-height: 106px; padding: 8px 10px; gap: 4px; font-size: 15px; border-radius: 24px; }
+  .moon-card svg, .moon-card img { width: 64px; height: 64px; }
+
+  /* Space Station — prevent flex tray from stretching grid column past viewport */
+  .station-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: minmax(0, 1fr) 154px; gap: 10px; }
+  .station-tray { min-width: 0; max-width: 100%; padding: 8px 10px; gap: 6px; overflow: hidden; }
+  .station-items { flex-direction: row; overflow-x: auto; overflow-y: hidden; min-width: 0; max-width: 100%; scrollbar-width: none; }
+  .station-items::-webkit-scrollbar { display: none; }
+  .station-item { flex: 0 0 auto; min-height: 58px; padding: 6px 10px; }
+  .station-item img { width: 44px; height: 44px; }
+  .station-item span { font-size: 17px; white-space: nowrap; }
+  .station-tray .toy-pill--sm { width: 100%; min-width: 0; min-height: 44px; padding: 6px 14px; font-size: 17px; }
 }

@@ -97,6 +97,7 @@ export function createWorldHub(opts: WorldHubOptions): HTMLElement {
   grid.className = `hub-grid${variant === '4' ? ' hub-grid--4' : variant === '5' ? ' hub-grid--5' : ''}`;
   grid.setAttribute('aria-label', `${opts.title} activities`);
 
+  let navigating = false;
   opts.destinations.forEach((d, idx) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -130,11 +131,15 @@ export function createWorldHub(opts: WorldHubOptions): HTMLElement {
     btn.addEventListener(
       'click',
       () => {
+        if (navigating) return;
+        navigating = true;
         audio.ensureAudio();
         popElement(btn);
         burstElement(btn, 12);
         audio.happyChime();
-        window.setTimeout(d.onSelect, prefersReducedMotion() ? 60 : 150);
+        window.setTimeout(() => {
+          if (!opts.signal.aborted) d.onSelect();
+        }, prefersReducedMotion() ? 60 : 150);
       },
       { signal: opts.signal },
     );

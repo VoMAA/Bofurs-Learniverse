@@ -257,6 +257,13 @@
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.26);
 }
 
+.spot-scene-item--door {
+  min-width: 48px;
+  min-height: 54px;
+}
+
 @media (max-width: 900px) {
-  .shape-sort-layout { grid-template-columns: 1fr; overflow-y: auto; }
+  .shape-sort-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
+  .spot-scene-item { transform: translateX(-50%) scale(0.76) !important; transform-origin: top center; }
+  .spot-scene-item--door { transform: translateX(-50%) scale(0.94) !important; }
 }

@@ -9,6 +9,7 @@ import './ui/styles/tokens.css';
 import './ui/styles/balloon-title.css';
 import './ui/styles/components.css';
 
+import { App as CapApp } from '@capacitor/app';
 import { Capacitor } from '@capacitor/core';
 import { StatusBar, Style } from '@capacitor/status-bar';
 
@@ -93,10 +94,24 @@ function mountRoute(root: HTMLElement, route: Route): void {
 }
 
 function configureNativeShell(): void {
+  const pauseMedia = () => {
+    audio.stopSpeech();
+    document.querySelectorAll('video').forEach((v) => {
+      try { v.pause(); } catch { /* ignore */ }
+    });
+  };
+
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible') pauseMedia();
+  });
+
   if (!Capacitor.isNativePlatform()) return;
   void StatusBar.setBackgroundColor({ color: '#141B3D' }).catch(() => {});
   void StatusBar.setStyle({ style: Style.Dark }).catch(() => {});
   void StatusBar.hide().catch(() => {});
+  void CapApp.addListener('appStateChange', ({ isActive }) => {
+    if (!isActive) pauseMedia();
+  }).catch(() => {});
 }
 
 function unlockAudioOnFirstGesture(): void {

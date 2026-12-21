@@ -114,6 +114,7 @@ export function mountHome(container: HTMLElement, signal: AbortSignal): void {
   nav.className = 'planets-stage';
   nav.setAttribute('aria-label', 'Learning Worlds');
 
+  let navigating = false;
   HOME_PLANETS.forEach((p) => {
     const btn = document.createElement('button');
     btn.type = 'button';
@@ -131,11 +132,15 @@ export function mountHome(container: HTMLElement, signal: AbortSignal): void {
     btn.addEventListener(
       'click',
       () => {
+        if (navigating) return;
+        navigating = true;
         audio.ensureAudio();
         popElement(btn);
         burstElement(btn, 14);
         audio.happyChime();
-        window.setTimeout(() => router.go(p.world, 'hub'), prefersReducedMotion() ? 70 : 170);
+        window.setTimeout(() => {
+          if (!signal.aborted) router.go(p.world, 'hub');
+        }, prefersReducedMotion() ? 70 : 170);
       },
       { signal },
     );
@@ -209,6 +214,7 @@ function maybeMountIntro(container: HTMLElement, signal: AbortSignal): void {
 
   signal.addEventListener('abort', () => {
     window.clearTimeout(safetyTimer);
+    try { video.pause(); } catch { /* ignore */ }
     overlay.remove();
   });
 
