@@ -175,8 +175,8 @@
 .hub-head {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: clamp(12px, 2.2vw, 28px);
+  justify-content: center;
+  gap: clamp(20px, 3.5vw, 48px);
   flex-shrink: 0;
 }
 
@@ -246,9 +246,9 @@
 
 .bofur-avatar-btn {
   position: relative;
-  width: clamp(92px, 10.5vw, 136px);
-  height: clamp(102px, 11.5vw, 150px);
-  min-width: 88px;
+  width: clamp(128px, 13.5vw, 172px);
+  height: clamp(142px, 15vw, 190px);
+  min-width: 108px;
   padding: 0;
   border: none;
   background: transparent;
@@ -259,9 +259,9 @@
 }
 
 .bofur-buddy--compact .bofur-avatar-btn {
-  width: clamp(78px, 8.2vw, 108px);
-  height: clamp(86px, 9vw, 118px);
-  min-width: 78px;
+  width: clamp(92px, 9.5vw, 122px);
+  height: clamp(102px, 10.5vw, 134px);
+  min-width: 88px;
 }
 
 .bofur-halo {
@@ -286,31 +286,6 @@
   outline: 4px solid var(--sunny);
   outline-offset: 4px;
 }
-
-.bofur-pose-badge {
-  position: absolute;
-  z-index: 2;
-  bottom: 2px;
-  right: 2px;
-  width: 32px;
-  height: 32px;
-  border-radius: 50%;
-  border: 3px solid var(--space);
-  background: var(--sunny);
-  color: var(--space);
-  font-size: 16px;
-  font-weight: 800;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  box-shadow: inset 0 3px 0 rgba(255, 246, 229, 0.55), 0 4px 0 rgba(0, 0, 0, 0.28);
-  pointer-events: none;
-}
-
-.bofur-avatar-btn[data-pose="happy"] .bofur-pose-badge { background: var(--mint); }
-.bofur-avatar-btn[data-pose="try-again"] .bofur-pose-badge { background: var(--coral); color: var(--starlight); }
-.bofur-avatar-btn[data-pose="thinking"] .bofur-pose-badge { background: var(--grape); color: var(--starlight); }
-.bofur-avatar-btn[data-pose="listening"] .bofur-pose-badge { background: var(--sky); }
 
 .bofur-bubble {
   margin: 0;

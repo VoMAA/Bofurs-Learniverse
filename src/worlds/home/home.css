@@ -149,12 +149,12 @@
   outline-offset: 8px;
 }
 
-.planet-dest--phonics { transform: translateY(-6px) rotate(-1.5deg); }
-.planet-dest--counting { transform: translateY(8px) rotate(1deg); }
-.planet-dest--space { transform: translateY(-4px) rotate(1.5deg); }
-.planet-dest--colours { transform: translateY(4px) rotate(-1deg); }
-.planet-dest--shapes { transform: translateY(-6px) rotate(1.5deg); }
-.planet-dest--memory { transform: translateY(6px) rotate(-1.5deg); }
+.planet-dest--phonics { transform: translateY(-10px) rotate(-2deg) scale(1.06); }
+.planet-dest--counting { transform: translateY(10px) rotate(1.5deg) scale(0.96); }
+.planet-dest--space { transform: translateY(-8px) rotate(1.8deg) scale(1.05); }
+.planet-dest--colours { transform: translateY(6px) rotate(-1.6deg) scale(1.04); }
+.planet-dest--shapes { transform: translateY(-8px) rotate(2deg) scale(0.95); }
+.planet-dest--memory { transform: translateY(9px) rotate(-1.8deg) scale(1.02); }
 
 .planet-bob {
   display: flex;
@@ -164,23 +164,28 @@
   width: 100%;
 }
 
-.planet-dest--phonics .planet-bob { animation: float-planet-a 5.6s ease-in-out infinite; }
-.planet-dest--counting .planet-bob { animation: float-planet-b 6.8s ease-in-out infinite; }
-.planet-dest--space .planet-bob { animation: float-planet-a 6.3s ease-in-out -1.4s infinite; }
-.planet-dest--colours .planet-bob { animation: float-planet-b 5.8s ease-in-out -2.2s infinite; }
-.planet-dest--shapes .planet-bob { animation: float-planet-c 6.6s ease-in-out -0.9s infinite; }
-.planet-dest--memory .planet-bob { animation: float-planet-a 6.0s ease-in-out -3.1s infinite; }
+.planet-dest--phonics .planet-bob { animation: float-planet-a 5.4s ease-in-out infinite; }
+.planet-dest--counting .planet-bob { animation: float-planet-b 7.1s ease-in-out infinite; }
+.planet-dest--space .planet-bob { animation: float-planet-a 6.4s ease-in-out -1.4s infinite; }
+.planet-dest--colours .planet-bob { animation: float-planet-b 5.7s ease-in-out -2.2s infinite; }
+.planet-dest--shapes .planet-bob { animation: float-planet-c 6.9s ease-in-out -0.9s infinite; }
+.planet-dest--memory .planet-bob { animation: float-planet-a 6.1s ease-in-out -3.1s infinite; }
 
 .planet-art-wrap {
   position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(170px, 16.5vw, 240px);
-  height: clamp(144px, 20vh, 202px);
+  width: clamp(176px, 17vw, 248px);
+  height: clamp(146px, 20vh, 204px);
 }
 
 .planet-dest--counting .planet-art-wrap,
+.planet-dest--shapes .planet-art-wrap {
+  width: clamp(168px, 16.5vw, 236px);
+  height: clamp(140px, 19vh, 194px);
+}
+
 .planet-dest--space .planet-art-wrap,
 .planet-dest--colours .planet-art-wrap,
 .planet-dest--memory .planet-art-wrap {
@@ -292,25 +297,25 @@
 
   .home-top {
     min-height: auto;
-    padding-top: 156px;
-    padding-bottom: 4px;
+    padding-top: 122px;
+    padding-bottom: 2px;
   }
 
   .hero-cluster {
     left: 6px;
-    top: 62px;
+    top: 52px;
   }
 
   .rocket-btn { width: 72px; height: 72px; margin-top: 10px; margin-right: -12px; min-width: 64px; min-height: 64px; }
   .bofur-btn { width: 84px; height: 96px; min-width: 76px; min-height: 76px; }
-  .moon-btn { width: 72px; height: 72px; right: 10px; top: 68px; min-width: 64px; min-height: 64px; }
+  .moon-btn { width: 70px; height: 70px; right: 10px; top: 56px; min-width: 64px; min-height: 64px; }
   .learniverse-title { font-size: clamp(36px, 9vw, 58px); }
 
   .planets-stage {
     grid-template-columns: repeat(2, minmax(0, 1fr));
     grid-template-rows: repeat(3, minmax(0, 1fr));
-    gap: 10px 12px;
-    padding: 4px 4px 10px;
+    gap: 6px 10px;
+    padding: 2px 4px 8px;
   }
 
   .planet-dest { transform: none !important; min-width: 88px; min-height: 88px; }
@@ -318,17 +323,18 @@
   .planet-dest--counting .planet-art-wrap,
   .planet-dest--space .planet-art-wrap,
   .planet-dest--colours .planet-art-wrap,
+  .planet-dest--shapes .planet-art-wrap,
   .planet-dest--memory .planet-art-wrap {
     width: clamp(124px, 34vw, 198px);
-    height: clamp(98px, 13.5vh, 156px);
+    height: clamp(86px, 12.2vh, 144px);
   }
 
   .planet-banner {
     min-width: 136px;
-    min-height: 50px;
-    margin-top: -14px;
-    font-size: 20px;
-    padding: 6px 18px;
+    min-height: 46px;
+    margin-top: -12px;
+    font-size: 19px;
+    padding: 6px 16px;
   }
 }
 

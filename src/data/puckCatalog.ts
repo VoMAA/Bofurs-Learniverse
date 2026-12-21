@@ -6,10 +6,10 @@
  * offline `.mp3` clips rendered in Google's official "Puck" voice (`gemini-3.8-flash-tts`).
  */
 import { BOFUR_LINES } from './bofurVoice';
-import { COLOUR_TEMPLATES, DRAW_PALETTE, PAINTS, RAINBOW_BANDS } from './coloursData';
+import { COLOURING_PAGES, DRAW_PALETTE, PAINTS, RAINBOW_BANDS } from './coloursData';
 import { ALPHABET_ORDER, DEFAULT_TRACE_WORDS, PHONICS_LETTERS, PHONICS_WORDS } from './phonicsData';
-import { CITY_PIECES, ROLL_SOLIDS, SHAPE_DEFS, SHAPE_PUZZLES, SPOT_PROMPTS } from './shapesData';
-import { MOON_PHASES, SPACE_PLANETS, SPOT_OBJECTS, STATION_TREASURES } from './spaceData';
+import { CITY_PIECES, ROLL_SOLIDS, SHAPE_DEFS, SHAPE_PUZZLES } from './shapesData';
+import { SPACE_PLANETS, STATION_TREASURES } from './spaceData';
 
 export interface PuckClipSpec {
   id: string;
@@ -154,7 +154,7 @@ function buildCatalog(): PuckClipSpec[] {
     add(`cnt-${w}`, w, STYLE_CLEAR);
   }
 
-  // 6. Space: 8 planets (name, fact, clue, trait, orderWord), moon phases, spot objects, treasures
+  // 6. Space: 8 planets (name, fact, clue, trait, orderWord), treasures
   for (const p of SPACE_PLANETS) {
     add(`sp-name-${p.id}`, p.name, STYLE_CLEAR, [`${p.name}!`]);
     add(`sp-fact-${p.id}`, p.fact, STYLE_CHEERFUL);
@@ -162,32 +162,22 @@ function buildCatalog(): PuckClipSpec[] {
     add(`sp-trait-${p.id}`, p.trait, STYLE_CLEAR);
     add(`sp-ord-${p.id}`, p.orderWord, STYLE_CLEAR);
   }
-  for (const ph of MOON_PHASES) {
-    add(`sp-moon-${ph.id}`, ph.sayName, STYLE_CLEAR);
-  }
-  for (const obj of SPOT_OBJECTS) {
-    add(`sp-spot-fact-${obj.id}`, obj.fact, STYLE_CHEERFUL);
-    add(`sp-spot-clue-${obj.id}`, obj.clue, STYLE_CURIOUS);
-  }
   for (const tr of STATION_TREASURES) {
     add(`sp-tr-${tr.id}`, tr.name, STYLE_CLEAR, [`${tr.name}!`]);
   }
-  add('sp-lbl-asteroid', 'an asteroid', STYLE_CLEAR);
-  add('sp-lbl-comet', 'a comet', STYLE_CLEAR);
-  add('sp-lbl-star', 'a star', STYLE_CLEAR);
 
-  // 7. Colours: all 71 colour names, 24 Draw templates, 6 Draw tools
+  // 7. Colours: all colour names, 12 colouring pages, 3 draw tools
   for (const col of ALL_COLOUR_NAMES) {
     add(`col-${slug(col)}`, col, STYLE_CHEERFUL, [`${col}!`]);
   }
-  for (const tpl of COLOUR_TEMPLATES) {
-    add(`tpl-${slug(tpl.name)}`, tpl.name.toLowerCase(), STYLE_CHEERFUL, [tpl.name]);
+  for (const page of COLOURING_PAGES) {
+    add(`page-${slug(page.id)}`, page.name.toLowerCase(), STYLE_CHEERFUL, [page.name]);
   }
-  for (const tool of ['Fill', 'Brush', 'Crayon', 'Heart', 'Erase']) {
+  for (const tool of ['Fill', 'Draw', 'Erase']) {
     add(`tool-${slug(tool)}`, `${tool}!`, STYLE_CHEERFUL, [tool]);
   }
 
-  // 8. Shapes: 2D shapes, puzzles, 3D solids, spot prompts, city pieces
+  // 8. Shapes: 2D shapes, puzzles, 3D solids, city pieces
   for (const [kind, def] of Object.entries(SHAPE_DEFS)) {
     add(`sh-name-${kind}`, def.name, STYLE_CLEAR, [`${def.name}!`]);
   }
@@ -198,9 +188,6 @@ function buildCatalog(): PuckClipSpec[] {
     add(`sh-solid-${solidId}`, spec.name, STYLE_CLEAR);
     add(`sh-why-${solidId}`, spec.why, STYLE_CHEERFUL);
   }
-  SPOT_PROMPTS.forEach((sp, i) => {
-    add(`sh-spot-${i}`, sp.say, STYLE_CURIOUS);
-  });
   for (const piece of CITY_PIECES) {
     add(`sh-city-${piece.id}`, piece.name, STYLE_CLEAR);
   }
@@ -211,7 +198,7 @@ function buildCatalog(): PuckClipSpec[] {
     add(`mem-dot-${n}`, `${n} dots`, STYLE_CLEAR, [`${n} dots!`]);
   }
 
-  // 10. Shared connectors & expressive stems covering EVERY dynamic template cleanly
+  // 10. Shared connectors & expressive stems covering every dynamic template cleanly
   const stems: Array<[string, string, string]> = [
     // Shared glue words
     ['w-and', 'and', STYLE_CLEAR],
@@ -222,7 +209,8 @@ function buildCatalog(): PuckClipSpec[] {
     ['w-a', 'A', STYLE_CLEAR],
     ['w-is', 'is', STYLE_CLEAR],
     ['st-woof', 'Woof!', STYLE_EXCITED],
-    ['st-woof-hoo', 'Woof-hoo!', STYLE_EXCITED],
+    ['st-yay', 'Yay!', STYLE_EXCITED],
+    ['st-hooray', 'Hooray!', STYLE_EXCITED],
     ['st-yes', 'Yes!', STYLE_EXCITED],
     ['st-thats', 'That’s', STYLE_GENTLE],
     ['st-that-is', 'That is', STYLE_CLEAR],
@@ -234,16 +222,16 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-now-trace-little', 'Now trace little', STYLE_CHEERFUL],
     ['st-now-trace-big', 'Now trace big', STYLE_CHEERFUL],
     ['st-beside-it', 'beside it!', STYLE_CHEERFUL],
-    ['st-woof-hoo-beautiful-big', 'Woof-hoo! Beautiful big', STYLE_EXCITED],
+    ['st-way-to-go-beautiful-big', 'Way to go! Beautiful big', STYLE_EXCITED],
     ['st-and-little', 'and little', STYLE_CHEERFUL],
     ['st-you-learned', 'You learned', STYLE_EXCITED],
     ['st-next-up-is', 'Next up is', STYLE_CHEERFUL],
     ['st-you-know-this-one', 'You know this one!', STYLE_EXCITED],
     ['st-this-is-the-letter', 'This is the letter', STYLE_CHEERFUL],
     ['st-tap-planet-hear', 'Tap the planet to hear it!', STYLE_CHEERFUL],
-    ['st-woof-hoo-read-it', 'Woof-hoo! You read it:', STYLE_EXCITED],
+    ['st-yay-read-it', 'Yay! You read it:', STYLE_EXCITED],
     ['st-now-slide-star', 'Now slide the sunny star all the way across!', STYLE_EXCITED],
-    ['st-woof-hoo-spelled', 'Woof-hoo! You spelled', STYLE_EXCITED],
+    ['st-awesome-spelled', 'Awesome! You spelled', STYLE_EXCITED],
     ['st-nice-try-sounds-in', 'Nice try! Listen to the sounds in', STYLE_GENTLE],
     ['st-spell', 'Spell', STYLE_CLEAR],
     ['st-great-big', 'Great big', STYLE_EXCITED],
@@ -251,11 +239,11 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-now-little', 'Now little', STYLE_CHEERFUL],
     ['st-now-big', 'Now big', STYLE_CHEERFUL],
     ['st-next-is', 'Next is', STYLE_CHEERFUL],
-    ['st-woof-hoo-wrote', 'Woof-hoo! You wrote', STYLE_EXCITED],
+    ['st-yay-wrote', 'Yay! You wrote', STYLE_EXCITED],
     ['st-beautiful-big', 'Beautiful! Big', STYLE_EXCITED],
     ['st-lets-write', 'Let’s write', STYLE_CHEERFUL],
     ['st-start-with', 'Start with', STYLE_CHEERFUL],
-    ['st-woof-hoo-popped', 'Woof-hoo! You popped', STYLE_EXCITED],
+    ['st-yay-popped', 'Yay! You popped', STYLE_EXCITED],
     ['st-listen-for', 'Listen for', STYLE_GENTLE],
     ['st-pop-the-sound', 'Pop the sound:', STYLE_CLEAR],
     ['st-starts-with', 'starts with', STYLE_EXCITED],
@@ -282,7 +270,7 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-back-out-to-make', 'back out to make', STYLE_GENTLE],
     ['st-i-want', 'I want', STYLE_CHEERFUL],
     ['st-drag-into-basket', 'Drag or tap them into my basket, then tap Done!', STYLE_CHEERFUL],
-    ['st-fast-space-eyes', 'Wow, fast space eyes! It was', STYLE_EXCITED],
+    ['st-awesome-space-eyes', 'Awesome space eyes! It was', STYLE_EXCITED],
     ['st-it-was', 'It was', STYLE_CLEAR],
     ['st-in-red-box-now-how-many', 'in the red box! Now how many', STYLE_CURIOUS],
     ['st-in-glowing-blue-box', 'are in the glowing blue box?', STYLE_CURIOUS],
@@ -294,7 +282,7 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-we-see', 'We see', STYLE_CLEAR],
     ['st-altogether-there-are', 'and altogether there are', STYLE_CURIOUS],
     ['st-how-many-hiding', 'How many are hiding?', STYLE_CURIOUS],
-    ['st-woof-hoo-landed', 'Woof-hoo! You landed right on', STYLE_EXCITED],
+    ['st-yay-landed', 'Yay! You landed right on', STYLE_EXCITED],
     ['st-we-landed-on', 'We landed on', STYLE_CLEAR],
     ['st-start-on', 'Start on', STYLE_CHEERFUL],
     ['st-hop-back', 'and hop back', STYLE_CHEERFUL],
@@ -304,17 +292,16 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-exact-same', 'Woof! They are the exact same!', STYLE_EXCITED],
     ['st-side-more', 'Yes! That side has more!', STYLE_EXCITED],
     ['st-side-fewer', 'Yes! That side has fewer!', STYLE_EXCITED],
-    ['st-perfect-counting', 'Perfect counting! One number for each one:', STYLE_EXCITED],
     ['st-can-you-get-to', 'Can you get to', STYLE_CURIOUS],
-    ['st-tap-plus-100-10-1', 'Tap plus 100, plus 10, and plus 1!', STYLE_CHEERFUL],
-    ['st-woof-hoo-you-made', 'Woof-hoo! You made', STYLE_EXCITED],
+    ['st-tap-plus-100-10-5-1', 'Tap plus 100, plus 10, plus 5, and plus 1!', STYLE_CHEERFUL],
+    ['st-yay-you-made', 'Yay! You made', STYLE_EXCITED],
     ['st-regroup-10', '10 ones make a ten!', STYLE_EXCITED],
     ['st-regroup-100', '10 tens make a hundred!', STYLE_EXCITED],
     ['st-regroup-both', '10 ones make a ten, and 10 tens make a hundred!', STYLE_EXCITED],
     ['st-now-its', 'Now it’s', STYLE_CHEERFUL],
 
     // Space stems & full lines
-    ['sp-built-solar', 'Woof-hoo! You built the solar system!', STYLE_EXCITED],
+    ['sp-built-solar', 'Yay! You built the whole solar system!', STYLE_EXCITED],
     ['sp-place-moon', 'Now place the Moon right beside Earth!', STYLE_CHEERFUL],
     ['sp-moon-travels', 'The Moon! It travels around Earth, again and again!', STYLE_CHEERFUL],
     ['sp-moon-orbits', 'The Moon! It orbits Earth!', STYLE_CHEERFUL],
@@ -344,17 +331,13 @@ function buildCatalog(): PuckClipSpec[] {
     ['sp-line-up-prompt', 'Line them up from smallest to biggest!', STYLE_CURIOUS],
     ['sp-tap-biggest', 'Tap the BIGGEST planet!', STYLE_CURIOUS],
     ['sp-tap-smallest', 'Tap the SMALLEST planet!', STYLE_CURIOUS],
-    ['sp-yes-tonight-moon', 'Yes! Tonight the Moon is', STYLE_EXCITED],
-    ['sp-that-card-is', 'That card is', STYLE_GENTLE],
-    ['sp-look-moon-again', 'Look at the Moon in the sky again!', STYLE_GENTLE],
     ['sp-tap-sky-place', 'Tap the sky to place it!', STYLE_CHEERFUL],
 
     // Colours stems
-    ['col-pick-another', 'Pick another paint to mix!', STYLE_CHEERFUL],
+    ['col-pick-one-more', 'Pick one more paint to mix!', STYLE_CHEERFUL],
     ['col-already-bowl', 'is already in the bowl!', STYLE_GENTLE],
-    ['col-whole-pic', 'Wow! You coloured the whole', STYLE_EXCITED],
     ['col-colour-the', 'Colour the', STYLE_CHEERFUL],
-    ['col-woof-matched', 'Woof-hoo! You matched', STYLE_EXCITED],
+    ['col-yay-matched', 'Yay! You matched', STYLE_EXCITED],
     ['col-tap-new-colour', 'Tap New Colour for another!', STYLE_CHEERFUL],
     ['col-copy-this', 'Copy this colour! It’s', STYLE_CURIOUS],
     ['col-copy-me', 'Copy me! I am', STYLE_CURIOUS],
@@ -370,20 +353,18 @@ function buildCatalog(): PuckClipSpec[] {
     ['sh-corners-its-a', 'corners! It’s a', STYLE_EXCITED],
     ['sh-thats-a', 'That’s a', STYLE_GENTLE],
     ['sh-look-closely-has', 'Look closely — this shape has', STYLE_GENTLE],
-    ['sh-woof-built-a', 'Woof-hoo! You built a', STYLE_EXCITED],
+    ['sh-yay-built-a', 'Yay! You built a', STYLE_EXCITED],
     ['sh-sides-and', 'sides and', STYLE_CLEAR],
     ['sh-corners', 'corners!', STYLE_CLEAR],
     ['sh-build-a', 'Build a', STYLE_CHEERFUL],
     ['sh-tap-glowing-lines', 'Tap the glowing lines to put sticks in!', STYLE_CHEERFUL],
-    ['sh-woof-built-the', 'Woof-hoo! You built the', STYLE_EXCITED],
-    ['sh-drag-build-the', 'Drag the pieces to build the', STYLE_CHEERFUL],
-    ['sh-tap-turn-it', 'Tap Turn It to spin a piece!', STYLE_CHEERFUL],
+    ['sh-yay-built-the', 'Yay! You built the', STYLE_EXCITED],
+    ['sh-drag-into-the', 'Drag each piece into the', STYLE_CHEERFUL],
     ['sh-you-guessed-it', 'You guessed it!', STYLE_EXCITED],
     ['sh-watch', 'Watch!', STYLE_CURIOUS],
     ['sh-heres-a', 'Here’s a', STYLE_CURIOUS],
     ['sh-roll-stack-slide', 'Will it roll, stack, or slide?', STYLE_CURIOUS],
     ['sh-yes-stamping', 'Yes! Stamping it makes a', STYLE_EXCITED],
-    ['sh-thats-the', 'That’s the', STYLE_GENTLE],
     ['sh-no-more', 'No more', STYLE_GENTLE],
     ['sh-pieces-left', 'pieces left!', STYLE_GENTLE],
     ['sh-pieces-left-put-back', 'pieces left! Tap one on the city to put it back!', STYLE_GENTLE],
@@ -522,10 +503,10 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
   let m: RegExpMatchArray | null;
 
   // ---- Colours templates ----
-  if ((m = trimmed.match(/^Woof! (.+?) make (.+?)!$/i))) {
+  if ((m = trimmed.match(/^Yay! (.+?) make (.+?)!$/i))) {
     const lhs = m[1].replace(/,\s+and\s+/i, ', ').replace(/\s+and\s+/i, ', ');
     const parts = lhs.split(/,\s*/).map((s) => s.trim()).filter(Boolean);
-    const out: string[] = ['st-woof'];
+    const out: string[] = ['st-yay'];
     for (let i = 0; i < parts.length; i++) {
       const c = resolveWordOrToken(parts[i]);
       if (!c) return null;
@@ -537,25 +518,21 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     out.push('w-make', ...res);
     return out;
   }
-  if ((m = trimmed.match(/^(.+?)! Pick another paint to mix!$/i))) {
+  if ((m = trimmed.match(/^(.+?)! Pick one more paint to mix!$/i))) {
     const c = resolveWordOrToken(m[1]);
-    return c ? [...c, 'col-pick-another'] : null;
+    return c ? [...c, 'col-pick-one-more'] : null;
   }
   if ((m = trimmed.match(/^(.+?) is already in the bowl!$/i))) {
     const c = resolveWordOrToken(m[1]);
     return c ? [...c, 'col-already-bowl'] : null;
   }
-  if ((m = trimmed.match(/^Wow! You coloured the whole (.+?)!$/i))) {
-    const t = resolveWordOrToken(m[1]);
-    return t ? ['col-whole-pic', ...t] : null;
-  }
   if ((m = trimmed.match(/^Colour the (.+?)!$/i))) {
     const t = resolveWordOrToken(m[1]);
     return t ? ['col-colour-the', ...t] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You matched (.+?)! Tap New Colour for another!$/i))) {
+  if ((m = trimmed.match(/^Yay! You matched (.+?)! Tap New Colour for another!$/i))) {
     const c = resolveWordOrToken(m[1]);
-    return c ? ['col-woof-matched', ...c, 'col-tap-new-colour'] : null;
+    return c ? ['col-yay-matched', ...c, 'col-tap-new-colour'] : null;
   }
   if ((m = trimmed.match(/^Copy this colour! It's (.+?)!$/i))) {
     const c = resolveWordOrToken(m[1]);
@@ -577,13 +554,13 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const c = resolveWordOrToken(m[1]);
     return c ? [...c, 'mem-find-match'] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You matched letter ([a-z])!$/i))) {
+  if ((m = trimmed.match(/^Yay! You matched letter ([a-z])!$/i))) {
     const ltr = resolveLetterClip(m[1]);
-    return ltr ? ['col-woof-matched', 'w-letter', ltr] : null;
+    return ltr ? ['col-yay-matched', 'w-letter', ltr] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You matched (.+?)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You matched (.+?)!$/i))) {
     const c = resolveWordOrToken(m[1]);
-    return c ? ['col-woof-matched', ...c] : null;
+    return c ? ['col-yay-matched', ...c] : null;
   }
 
   // ---- Phonics templates ----
@@ -600,10 +577,10 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
         ]
       : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! Beautiful big ([a-z]) and little ([a-z])!$/i))) {
+  if ((m = trimmed.match(/^Way to go! Beautiful big ([a-z]) and little ([a-z])!$/i))) {
     const a = resolveLetterClip(m[1]);
     const b = resolveLetterClip(m[2]);
-    return a && b ? ['st-woof-hoo-beautiful-big', a, 'st-and-little', b] : null;
+    return a && b ? ['st-way-to-go-beautiful-big', a, 'st-and-little', b] : null;
   }
   if ((m = trimmed.match(/^You learned ([a-z])! Next up is ([a-z])!$/i))) {
     const a = resolveLetterClip(m[1]);
@@ -618,18 +595,18 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const a = resolveLetterClip(m[1]);
     return a ? ['st-this-is-the-letter', a, 'st-tap-planet-hear'] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You read it: ([a-z]+)! (.+)$/i))) {
+  if ((m = trimmed.match(/^Yay! You read it: ([a-z]+)! (.+)$/i))) {
     const w = resolveWordOrToken(m[1]);
     const h = resolveWordOrToken(m[2]);
-    return w && h ? ['st-woof-hoo-read-it', ...w, ...h] : null;
+    return w && h ? ['st-yay-read-it', ...w, ...h] : null;
   }
   if ((m = trimmed.match(/^([a-z]+)! Now slide the sunny star all the way across!$/i))) {
     const s = resolveWordOrToken(m[1]);
     return s ? [...s, 'st-now-slide-star'] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You spelled ([a-z]+)!$/i))) {
+  if ((m = trimmed.match(/^Awesome! You spelled ([a-z]+)!$/i))) {
     const w = resolveWordOrToken(m[1]);
-    return w ? ['st-woof-hoo-spelled', ...w] : null;
+    return w ? ['st-awesome-spelled', ...w] : null;
   }
   if ((m = trimmed.match(/^Nice try! Listen to the sounds in ([a-z]+)\. (.+)$/i))) {
     const w = resolveWordOrToken(m[1]);
@@ -662,9 +639,9 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const a = resolveLetterClip(m[1]);
     return a ? ['st-next-is', a] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You wrote (.+?)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You wrote (.+?)!$/i))) {
     const w = resolveWordOrToken(m[1]);
-    return w ? ['st-woof-hoo-wrote', ...w] : null;
+    return w ? ['st-yay-wrote', ...w] : null;
   }
   if ((m = trimmed.match(/^Beautiful! Big ([a-z]) and little ([a-z])!$/i))) {
     const a = resolveLetterClip(m[1]);
@@ -676,10 +653,10 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const a = resolveLetterClip(m[2]);
     return w && a ? ['st-lets-write', ...w, 'st-start-with', a] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You popped ([a-z])\s*[—-]\s*(.+?)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You popped ([a-z])\s*[—-]\s*(.+?)!$/i))) {
     const a = resolveLetterClip(m[1]);
     const s = resolveWordOrToken(m[2]);
-    return a && s ? ['st-woof-hoo-popped', a, ...s] : null;
+    return a && s ? ['st-yay-popped', a, ...s] : null;
   }
   if ((m = trimmed.match(/^That's ([a-z])\. Listen for (.+?)!$/i))) {
     const a = resolveLetterClip(m[1]);
@@ -722,9 +699,9 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
   }
 
   // ---- Counting templates ----
-  if ((m = trimmed.match(/^Woof-hoo! (\d+)! The last number tells how many!$/i))) {
+  if ((m = trimmed.match(/^Yay! (\d+)! The last number tells how many!$/i))) {
     const n = numberToClipIds(Number(m[1]));
-    return n ? ['st-woof-hoo', ...n, 'st-last-number-how-many'] : null;
+    return n ? ['st-yay', ...n, 'st-last-number-how-many'] : null;
   }
   if ((m = trimmed.match(/^There are (\d+)\. Tap (\d+)!$/i))) {
     const n = numberToClipIds(Number(m[1]));
@@ -762,9 +739,9 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const w = resolveWordOrToken(m[2]);
     return n && w ? ['st-i-want', ...n, ...w, 'st-drag-into-basket'] : null;
   }
-  if ((m = trimmed.match(/^Wow, fast space eyes! It was (\d+)!$/i))) {
+  if ((m = trimmed.match(/^Awesome space eyes! It was (\d+)!$/i))) {
     const n = numberToClipIds(Number(m[1]));
-    return n ? ['st-fast-space-eyes', ...n] : null;
+    return n ? ['st-awesome-space-eyes', ...n] : null;
   }
   if ((m = trimmed.match(/^It was (\d+)\. Tap (\d+)!$/i))) {
     const a = numberToClipIds(Number(m[1]));
@@ -776,11 +753,12 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const w = resolveWordOrToken(m[2]);
     return a && w ? [...a, 'st-in-red-box-now-how-many', ...w, 'st-in-glowing-blue-box'] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! (\d+) and (\d+) make (\d+)!$/i))) {
-    const a = numberToClipIds(Number(m[1]));
-    const b = numberToClipIds(Number(m[2]));
-    const c = numberToClipIds(Number(m[3]));
-    return a && b && c ? ['st-woof-hoo', ...a, 'w-and', ...b, 'w-make', ...c] : null;
+  if ((m = trimmed.match(/^(Hooray|Yay)! (\d+) and (\d+) make (\d+)!$/i))) {
+    const lead = m[1].toLowerCase() === 'hooray' ? 'st-hooray' : 'st-yay';
+    const a = numberToClipIds(Number(m[2]));
+    const b = numberToClipIds(Number(m[3]));
+    const c = numberToClipIds(Number(m[4]));
+    return a && b && c ? [lead, ...a, 'w-and', ...b, 'w-make', ...c] : null;
   }
   if ((m = trimmed.match(/^That is (\d+)\. Tap (\d+)!$/i))) {
     const a = numberToClipIds(Number(m[1]));
@@ -803,9 +781,9 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const b = numberToClipIds(Number(m[2]));
     return a && b ? ['st-we-see', ...a, 'st-altogether-there-are', ...b, 'st-how-many-hiding'] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You landed right on (\d+)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You landed right on (\d+)!$/i))) {
     const n = numberToClipIds(Number(m[1]));
-    return n ? ['st-woof-hoo-landed', ...n] : null;
+    return n ? ['st-yay-landed', ...n] : null;
   }
   if ((m = trimmed.match(/^We landed on (\d+)\. Tap (\d+)!$/i))) {
     const a = numberToClipIds(Number(m[1]));
@@ -825,17 +803,13 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
         ]
       : null;
   }
-  if ((m = trimmed.match(/^Perfect counting! One number for each one\s*[—-]\s*(\d+)!$/i))) {
+  if ((m = trimmed.match(/^Can you get to (\d+)\? Tap \+100, \+10, \+5, and \+1!$/i))) {
     const n = numberToClipIds(Number(m[1]));
-    return n ? ['st-perfect-counting', ...n] : null;
+    return n ? ['st-can-you-get-to', ...n, 'st-tap-plus-100-10-5-1'] : null;
   }
-  if ((m = trimmed.match(/^Can you get to (\d+)\? Tap \+100, \+10, and \+1!$/i))) {
-    const n = numberToClipIds(Number(m[1]));
-    return n ? ['st-can-you-get-to', ...n, 'st-tap-plus-100-10-1'] : null;
-  }
-  if ((m = trimmed.match(/^Woof-hoo! You made (.+?)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You made (.+?)!$/i))) {
     const n = parseNumberPhraseToClips(m[1]);
-    return n ? ['st-woof-hoo-you-made', ...n] : null;
+    return n ? ['st-yay-you-made', ...n] : null;
   }
   if ((m = trimmed.match(/^(10 ones make a ten, and 10 tens make a hundred!|10 ones make a ten!|10 tens make a hundred!)\s+(Now it's )?(.+?)!$/i))) {
     const why = EXACT_KEY_MAP.get(normalizePhraseKey(m[1]));
@@ -853,14 +827,6 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const o = resolveWordOrToken(m[2]);
     const dir = EXACT_KEY_MAP.get(normalizePhraseKey(m[3]));
     return p && o && dir ? [...p, 'w-is', ...o, 'sp-from-the-sun', dir] : null;
-  }
-  if ((m = trimmed.match(/^Yes! Tonight the Moon is (.+?)!$/i))) {
-    const ph = resolveWordOrToken(m[1]);
-    return ph ? ['sp-yes-tonight-moon', ...ph] : null;
-  }
-  if ((m = trimmed.match(/^That card is (.+?)\. Look at the Moon in the sky again!$/i))) {
-    const ph = resolveWordOrToken(m[1]);
-    return ph ? ['sp-that-card-is', ...ph, 'sp-look-moon-again'] : null;
   }
   if ((m = trimmed.match(/^Yes! (.+)$/i))) {
     const rest = resolveWordOrToken(m[1]);
@@ -936,21 +902,21 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const n = numberToClipIds(Number(m[2]));
     return s && n ? ['sh-thats-a', ...s, 'sh-look-closely-has', ...n] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You built a ([a-z]+)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You built a ([a-z]+)!$/i))) {
     const s = resolveWordOrToken(m[1]);
-    return s ? ['sh-woof-built-a', ...s] : null;
+    return s ? ['sh-yay-built-a', ...s] : null;
   }
   if ((m = trimmed.match(/^Build a ([a-z]+)! Tap the glowing lines to put sticks in!$/i))) {
     const s = resolveWordOrToken(m[1]);
     return s ? ['sh-build-a', ...s, 'sh-tap-glowing-lines'] : null;
   }
-  if ((m = trimmed.match(/^Woof-hoo! You built the ([a-z]+)!$/i))) {
+  if ((m = trimmed.match(/^Yay! You built the ([a-z]+)!$/i))) {
     const s = resolveWordOrToken(m[1]);
-    return s ? ['sh-woof-built-the', ...s] : null;
+    return s ? ['sh-yay-built-the', ...s] : null;
   }
-  if ((m = trimmed.match(/^Drag the pieces to build the ([a-z]+)! Tap Turn It to spin a piece!$/i))) {
+  if ((m = trimmed.match(/^Drag each piece into the ([a-z]+)!$/i))) {
     const s = resolveWordOrToken(m[1]);
-    return s ? ['sh-drag-build-the', ...s, 'sh-tap-turn-it'] : null;
+    return s ? ['sh-drag-into-the', ...s] : null;
   }
   if ((m = trimmed.match(/^(You guessed it!|Watch!)\s+(.+)$/i))) {
     const head = EXACT_KEY_MAP.get(normalizePhraseKey(m[1]));
@@ -964,11 +930,6 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
   if ((m = trimmed.match(/^Yes! Stamping it makes a ([a-z]+)!$/i))) {
     const s = resolveWordOrToken(m[1]);
     return s ? ['sh-yes-stamping', ...s] : null;
-  }
-  if ((m = trimmed.match(/^That's the ([a-z]+)\. (.+)$/i))) {
-    const lbl = resolveWordOrToken(m[1]);
-    const pr = resolveWordOrToken(m[2]);
-    return lbl && pr ? ['sh-thats-the', ...lbl, ...pr] : null;
   }
   if ((m = trimmed.match(/^No more ([a-z]+) pieces left! Tap one on the city to put it back!$/i))) {
     const p = resolveWordOrToken(m[1]);

@@ -327,7 +327,7 @@ function drawTraceGuide(
     ctx.lineWidth = 5;
     ctx.strokeStyle = '#141B3D';
     ctx.stroke();
-    ctx.font = '800 33px "Baloo 2", "Comic Sans MS", sans-serif';
+    ctx.font = '800 33px "Fredoka", "Comic Sans MS", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#141B3D';

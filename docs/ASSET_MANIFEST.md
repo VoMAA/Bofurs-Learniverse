@@ -421,16 +421,55 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 
 ---
 
+# PART E — Quality Overhaul Wave 1 Updates
+
+## Removed Assets (6 Deleted — Modes Retired)
+| Asset ID | Previous Path | Reason |
+|---|---|---|
+| `hub-counting-silly` | `public/assets/hubs/counting-silly.webp` | *Catch Bofur* removed per user feedback |
+| `hub-space-watch` | `public/assets/hubs/space-watch.webp` | *Moon & Comets* removed per user feedback |
+| `space-moon-full` | `public/assets/space/moon-phase-full.webp` | Moon phases removed per user feedback |
+| `space-moon-half` | `public/assets/space/moon-phase-half.webp` | Moon phases removed per user feedback |
+| `space-moon-crescent` | `public/assets/space/moon-phase-crescent.webp` | Moon phases removed per user feedback |
+| `hub-shapes-spotter` | `public/assets/hubs/shapes-spotter.webp` | *Find the Shape* removed per user feedback |
+
+## Bundled Draw & Colour Lineart Pages (12 MIT-Licensed Illustrations)
+- **Source Repository:** `https://github.com/tobob/pastelki-assets`
+- **License:** **MIT License** — `Copyright (c) 2026 Pastelki (pastelki.club)`
+- **Processing:** Converted from raw vector SVGs to `1000×750` transparent-background solid `#141B3D` ink alpha PNGs (all `<g fill>` / blush / shine attributes normalized for closed white fillable regions and crisp `alpha=255` flood-fill barriers). Drop-in ready to swap with Flow pages (`docs/FLOW_OVERHAUL_PROMPTS.md`).
+
+| Page ID | Display Title | Local Asset Path | Upstream SVG |
+|---|---|---|---|
+| `astronaut-dog` | Space Dog | `public/assets/colouring/astronaut-dog.png` | `svg/kosmos/kosmiczny-pies-w-helmie.svg` |
+| `space-cat` | Space Cat | `public/assets/colouring/space-cat.png` | `svg/kosmos/kosmiczny-kot.svg` |
+| `rocket` | Rocket | `public/assets/colouring/rocket.png` | `svg/pojazdy/rakieta.svg` |
+| `dinosaur` | Dinosaur | `public/assets/colouring/dinosaur.png` | `svg/dinozaury/dinozaurek-z-balonikiem.svg` |
+| `unicorn` | Unicorn | `public/assets/colouring/unicorn.png` | `svg/zwierzeta/jednorozec.svg` |
+| `puppy` | Puppy | `public/assets/colouring/puppy.png` | `svg/maluchy/maly-pies-szczeniak-z-pilka.svg` |
+| `butterfly` | Butterfly | `public/assets/colouring/butterfly.png` | `svg/owady/bielinek.svg` |
+| `turtle` | Turtle | `public/assets/colouring/turtle.png` | `svg/maluchy/zolw-w-skorupie-z-kwiatkiem.svg` |
+| `dolphin` | Dolphin | `public/assets/colouring/dolphin.png` | `svg/morze/delfinek-skaczacy.svg` |
+| `elephant` | Elephant | `public/assets/colouring/elephant.png` | `svg/maluchy/mlody-slon.svg` |
+| `lion` | Lion | `public/assets/colouring/lion.png` | `svg/maluchy/maly-lew.svg` |
+| `train` | Train | `public/assets/colouring/train.png` | `svg/pojazdy/parowoz.svg` |
+
+## Pending Overhaul Art & Voice Pack
+- **Voice Design (`gemini-3.8-flash-tts`):** 3 auditioned persistent voices ready in `bofur_voice_audition.html` (`voice_quyvww95tjxw`, `voice_d1du8xp9nlr0`, `voice_1wk5x1i03exf`). Full single-model offline synthesis & intro video dub run right after user chooses A, B, or C.
+- **Flow Replacements:** Copy-paste prompts documented in [`docs/FLOW_OVERHAUL_PROMPTS.md`](./FLOW_OVERHAUL_PROMPTS.md).
+
+---
+
 ## Asset Status Tracker
 
 | Group | Count | Target Folder | Ready Now | Remaining |
 |---|---:|---|---:|---:|
-| Home, Planets, Space World & Core UI | 28 | `public/assets/` | 28 | 0 |
+| Home, Planets, Space World & Core UI | 25 | `public/assets/` | 25 | 0 *(3 moon-phase assets retired)* |
 | Batch 1 — Bofur 6 Expressive Poses | 6 | `public/assets/bofur/` | 6 | 0 |
-| Batch 2 — World Hub Icons (Phonics, Counting, Colours, Shapes, Memory) | 25 | `public/assets/hubs/` | 25 | 0 |
+| Batch 2 — World Hub Icons (Phonics, Counting, Colours, Shapes, Memory) | 23 | `public/assets/hubs/` | 23 | 0 *(2 hub icons retired)* |
 | Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 |
-| Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 |
+| Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 *(crisp 1080p Flow prompt ready)* |
 | Part B — Play Store & Android Launch Art | 5 | `store-assets/` + `android/.../res/` | 5 | 0 |
-| Part C — Bofur Offline Google Flow `"Puck"` Voice Pack | 716 | `public/assets/audio/bofur/` | 716 | 0 |
-| Part D — Bonus Polish Wave (6 Space Hub + 6 Colours Props) | 12 | `public/assets/{hubs,colours}/` | 12 | 0 |
-| **Grand Total — 100% Complete!** | **800** | — | **800 live** | **0 remaining** |
+| Part C — Bofur Offline Voice Pack | — | `public/assets/audio/bofur/` | Legacy live | Re-synth pending A/B/C pick |
+| Part D — Bonus Polish Wave (5 Space Hub + 6 Colours Props) | 11 | `public/assets/{hubs,colours}/` | 11 | 0 *(1 space hub icon retired)* |
+| Part E — MIT Colouring Book Pages (Pastelki) | 12 | `public/assets/colouring/` | 12 | 0 |
+

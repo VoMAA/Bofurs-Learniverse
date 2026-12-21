@@ -1,7 +1,7 @@
 /**
  * Shapes World Data & Educational Geometry Helpers.
- * Geometric shapes are mathematically generated so every round can rotate,
- * stretch, and vary orientations per Kindergarten geometry readiness.
+ * Geometric shapes are mathematically generated with clean, friendly proportions
+ * and zero distracting blank faces.
  */
 
 export const SHAPE_FILLS = {
@@ -13,7 +13,9 @@ export const SHAPE_FILLS = {
   starlight: '#FFF6E5',
 } as const;
 
-export type ShapeKind = 'circle' | 'square' | 'rectangle' | 'triangle' | 'hexagon' | 'trapezoid' | 'diamond';
+export type ShapeKind = 'circle' | 'square' | 'rectangle' | 'triangle' | 'star' | 'heart';
+
+export const CORE_SHAPES: readonly ShapeKind[] = ['circle', 'square', 'rectangle', 'triangle'];
 
 export interface ShapeDef {
   name: string;
@@ -27,24 +29,31 @@ export const SHAPE_DEFS: Record<ShapeKind, ShapeDef> = {
   square: { name: 'square', straight: 4, corners: 4 },
   rectangle: { name: 'rectangle', straight: 4, corners: 4 },
   triangle: { name: 'triangle', straight: 3, corners: 3 },
-  hexagon: { name: 'hexagon', straight: 6, corners: 6 },
-  trapezoid: { name: 'trapezoid', straight: 4, corners: 4 },
-  diamond: { name: 'diamond', straight: 4, corners: 4 },
+  star: { name: 'star', straight: 10, corners: 10 },
+  heart: { name: 'heart', straight: 0, corners: 1, curved: true },
 };
 
 export type Point2D = [number, number];
 
-export function basePoints(kind: ShapeKind, lean?: '' | 'right' | 'scalene'): Point2D[] {
+export function basePoints(kind: ShapeKind, lean?: '' | 'right'): Point2D[] {
   switch (kind) {
-    case 'square': return [[55, 55], [145, 55], [145, 145], [55, 145]];
-    case 'rectangle': return [[30, 65], [170, 65], [170, 135], [30, 135]];
+    case 'square': return [[52, 52], [148, 52], [148, 148], [52, 148]];
+    case 'rectangle': return [[28, 62], [172, 62], [172, 138], [28, 138]];
     case 'triangle':
-      if (lean === 'right') return [[55, 50], [150, 150], [55, 150]];
-      if (lean === 'scalene') return [[35, 145], [95, 45], [168, 145]];
-      return [[100, 40], [165, 155], [35, 155]];
-    case 'hexagon': return [[100, 35], [156, 67], [156, 133], [100, 165], [44, 133], [44, 67]];
-    case 'trapezoid': return [[60, 60], [140, 60], [170, 145], [30, 145]];
-    case 'diamond': return [[100, 30], [155, 100], [100, 170], [45, 100]];
+      if (lean === 'right') return [[54, 48], [154, 152], [54, 152]];
+      return [[100, 38], [166, 154], [34, 154]];
+    case 'star': {
+      const pts: Point2D[] = [];
+      for (let i = 0; i < 10; i++) {
+        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
+        const r = i % 2 === 0 ? 74 : 34;
+        pts.push([
+          Math.round((100 + Math.cos(ang) * r) * 10) / 10,
+          Math.round((104 + Math.sin(ang) * r) * 10) / 10,
+        ]);
+      }
+      return pts;
+    }
     default: return [];
   }
 }
@@ -67,27 +76,22 @@ export function ptsAttr(points: Point2D[]): string {
   return points.map(([x, y]) => `${x},${y}`).join(' ');
 }
 
-export function faceSVG(): string {
-  return (
-    '<circle cx="82" cy="94" r="8" fill="#141B3D"/>' +
-    '<circle cx="118" cy="94" r="8" fill="#141B3D"/>' +
-    '<path d="M82 116 Q100 132 118 116" fill="none" stroke="#141B3D" stroke-width="7" stroke-linecap="round"/>'
-  );
-}
-
 export function shapeSVG(
   kind: ShapeKind,
   fill: string,
-  opts: { rot?: number; sx?: number; sy?: number; face?: boolean; lean?: '' | 'right' | 'scalene' } = {},
+  opts: { rot?: number; lean?: '' | 'right' } = {},
 ): string {
+  const rot = opts.rot ?? 0;
   let inner: string;
   if (kind === 'circle') {
-    inner = `<ellipse cx="100" cy="100" rx="${72 * (opts.sx ?? 1)}" ry="${72 * (opts.sy ?? 1)}" fill="${fill}" stroke="#141B3D" stroke-width="8" transform="rotate(${opts.rot ?? 0} 100 100)"/>`;
+    inner = `<circle cx="100" cy="100" r="70" fill="${fill}" stroke="#141B3D" stroke-width="8"/>`;
+  } else if (kind === 'heart') {
+    inner = `<path d="M100 164 C46 126 28 84 52 54 C70 32 96 42 100 62 C104 42 130 32 148 54 C172 84 154 126 100 164 Z" fill="${fill}" stroke="#141B3D" stroke-width="8" stroke-linejoin="round" transform="rotate(${rot} 100 100)"/>`;
   } else {
-    const pts = xformPoints(basePoints(kind, opts.lean), opts.rot ?? 0, opts.sx ?? 1, opts.sy ?? 1);
+    const pts = xformPoints(basePoints(kind, opts.lean), rot, 1, 1);
     inner = `<polygon points="${ptsAttr(pts)}" fill="${fill}" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/>`;
   }
-  return `<svg viewBox="0 0 200 200" aria-hidden="true">${inner}${opts.face ? faceSVG() : ''}</svg>`;
+  return `<svg viewBox="0 0 200 200" aria-hidden="true">${inner}</svg>`;
 }
 
 export interface PuzzlePieceSpec {
@@ -110,26 +114,27 @@ export const SHAPE_PUZZLES: readonly PuzzleSpec[] = [
   {
     name: 'house',
     pieces: [
-      { id: 'base', pts: [[-58, -58], [58, -58], [58, 58], [-58, 58]], fill: SHAPE_FILLS.sky, slot: [320, 205], rot: 0, start: [115, 360], srot: 0 },
-      { id: 'roof', pts: [[-85, 42], [85, 42], [0, -62]], fill: SHAPE_FILLS.coral, slot: [320, 92], rot: 0, start: [310, 362], srot: 0 },
-      { id: 'door', pts: [[-23, -40], [23, -40], [23, 40], [-23, 40]], fill: SHAPE_FILLS.sunny, slot: [320, 222], rot: 0, start: [505, 358], srot: 90 },
+      { id: 'base', pts: [[-58, -58], [58, -58], [58, 58], [-58, 58]], fill: SHAPE_FILLS.sky, slot: [320, 205], rot: 0, start: [120, 356], srot: 0 },
+      { id: 'roof', pts: [[-85, 42], [85, 42], [0, -62]], fill: SHAPE_FILLS.coral, slot: [320, 92], rot: 0, start: [315, 360], srot: 0 },
+      { id: 'door', pts: [[-23, -40], [23, -40], [23, 40], [-23, 40]], fill: SHAPE_FILLS.sunny, slot: [320, 222], rot: 0, start: [510, 356], srot: 0 },
     ],
   },
   {
     name: 'rocket',
     pieces: [
-      { id: 'nose', pts: [[0, -58], [-50, 36], [50, 36]], fill: SHAPE_FILLS.coral, slot: [320, 72], rot: 0, start: [105, 355], srot: 45 },
-      { id: 'body', pts: [[-48, -66], [48, -66], [48, 66], [-48, 66]], fill: SHAPE_FILLS.sky, slot: [320, 178], rot: 0, start: [265, 360], srot: 0 },
-      { id: 'finL', pts: [[-6, -38], [-58, 38], [-6, 38]], fill: SHAPE_FILLS.grape, slot: [252, 240], rot: 0, start: [425, 355], srot: 0 },
-      { id: 'finR', pts: [[6, -38], [6, 38], [58, 38]], fill: SHAPE_FILLS.mint, slot: [388, 240], rot: 0, start: [545, 355], srot: 0 },
+      { id: 'nose', pts: [[0, -58], [-50, 36], [50, 36]], fill: SHAPE_FILLS.coral, slot: [320, 72], rot: 0, start: [105, 355], srot: 0 },
+      { id: 'body', pts: [[-48, -66], [48, -66], [48, 66], [-48, 66]], fill: SHAPE_FILLS.sky, slot: [320, 178], rot: 0, start: [265, 358], srot: 0 },
+      { id: 'finL', pts: [[-6, -38], [-58, 38], [-6, 38]], fill: SHAPE_FILLS.grape, slot: [252, 240], rot: 0, start: [425, 356], srot: 0 },
+      { id: 'finR', pts: [[6, -38], [6, 38], [58, 38]], fill: SHAPE_FILLS.mint, slot: [388, 240], rot: 0, start: [545, 356], srot: 0 },
       { id: 'window', circle: 24, fill: SHAPE_FILLS.starlight, slot: [320, 160], rot: 0, start: [185, 362], srot: 0 },
     ],
   },
   {
-    name: 'hexagon',
+    name: 'sailboat',
     pieces: [
-      { id: 'top', pts: [[-88, 0], [-44, -74], [44, -74], [88, 0]], fill: SHAPE_FILLS.sunny, slot: [320, 142], rot: 0, start: [150, 358], srot: 0 },
-      { id: 'bottom', pts: [[-88, 0], [-44, -74], [44, -74], [88, 0]], fill: SHAPE_FILLS.mint, slot: [320, 142], rot: 180, start: [470, 358], srot: 0 },
+      { id: 'hull', pts: [[-92, -26], [92, -26], [62, 34], [-62, 34]], fill: SHAPE_FILLS.coral, slot: [320, 228], rot: 0, start: [148, 360], srot: 0 },
+      { id: 'sailBig', pts: [[-6, -86], [-6, 46], [84, 46]], fill: SHAPE_FILLS.sunny, slot: [328, 146], rot: 0, start: [360, 356], srot: 0 },
+      { id: 'sailSmall', pts: [[6, -60], [6, 46], [-62, 46]], fill: SHAPE_FILLS.mint, slot: [306, 146], rot: 0, start: [528, 356], srot: 0 },
     ],
   },
 ];
@@ -137,40 +142,83 @@ export const SHAPE_PUZZLES: readonly PuzzleSpec[] = [
 export type SolidKind = 'sphere' | 'cube' | 'cylinder' | 'cone' | 'cuboid';
 
 export function solidSVG(kind: SolidKind): string {
-  const face =
-    '<circle cx="-14" cy="-6" r="6" fill="#141B3D"/><circle cx="14" cy="-6" r="6" fill="#141B3D"/>' +
-    '<path d="M-13 12 Q0 22 13 12" fill="none" stroke="#141B3D" stroke-width="6" stroke-linecap="round"/>';
-  if (kind === 'sphere') return `<circle class="solid-face" r="62" fill="${SHAPE_FILLS.coral}"/>${face}`;
+  if (kind === 'sphere') {
+    return (
+      `<clipPath id="sph-clip"><circle r="54"/></clipPath>` +
+      `<circle class="solid-face" r="54" fill="${SHAPE_FILLS.coral}"/>` +
+      `<g clip-path="url(#sph-clip)" pointer-events="none">` +
+      `<path d="M-58 -8 Q0 28 58 -8 L58 14 Q0 48 -58 14 Z" fill="${SHAPE_FILLS.sunny}" opacity="0.92"/>` +
+      `<circle cx="-18" cy="-22" r="14" fill="rgba(255,246,229,0.45)"/>` +
+      `</g>` +
+      `<circle r="54" fill="none" stroke="#141B3D" stroke-width="6"/>`
+    );
+  }
   if (kind === 'cube') {
     return (
-      `<polygon class="solid-face" points="0,-64 56,-32 56,34 0,66 -56,34 -56,-32" fill="${SHAPE_FILLS.sky}"/>` +
-      `<polygon class="solid-face" points="0,-64 56,-32 0,0 -56,-32" fill="${SHAPE_FILLS.mint}"/>` +
-      `<polygon class="solid-face" points="0,0 56,-32 56,34 0,66" fill="${SHAPE_FILLS.grape}"/>${face}`
+      `<polygon class="solid-face" points="0,-58 50,-29 50,29 0,58 -50,29 -50,-29" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="0,-58 50,-29 0,0 -50,-29" fill="${SHAPE_FILLS.mint}"/>` +
+      `<polygon class="solid-face" points="0,0 50,-29 50,29 0,58" fill="${SHAPE_FILLS.grape}"/>`
     );
   }
   if (kind === 'cuboid') {
     return (
-      `<polygon class="solid-face" points="-30,-58 62,-30 62,28 -30,58 -84,28 -84,-30" fill="${SHAPE_FILLS.sky}"/>` +
-      `<polygon class="solid-face" points="-30,-58 62,-30 -30,2 -84,-30" fill="${SHAPE_FILLS.sunny}"/>${face}`
+      `<polygon class="solid-face" points="-28,-52 60,-24 60,26 -28,54 -78,26 -78,-24" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="-28,-52 60,-24 -28,4 -78,-24" fill="${SHAPE_FILLS.sunny}"/>` +
+      `<polygon class="solid-face" points="-28,4 60,-24 60,26 -28,54" fill="${SHAPE_FILLS.mint}"/>`
     );
   }
   if (kind === 'cylinder') {
     return (
-      `<path class="solid-face" d="M-52 -48 L-52 48 A52 17 0 0 0 52 48 L52 -48 Z" fill="${SHAPE_FILLS.grape}"/>` +
-      `<ellipse class="solid-face" cx="0" cy="-48" rx="52" ry="17" fill="${SHAPE_FILLS.mint}"/>${face}`
+      `<path class="solid-face" d="M-48 -42 L-48 42 A48 16 0 0 0 48 42 L48 -42 Z" fill="${SHAPE_FILLS.grape}"/>` +
+      `<rect x="-46" y="-8" width="92" height="18" fill="${SHAPE_FILLS.sunny}" opacity="0.92"/>` +
+      `<ellipse class="solid-face" cx="0" cy="-42" rx="48" ry="16" fill="${SHAPE_FILLS.mint}"/>`
     );
   }
   return (
-    `<polygon class="solid-face" points="0,-70 58,44 -58,44" fill="${SHAPE_FILLS.sunny}"/>` +
-    `<ellipse class="solid-face" cx="0" cy="44" rx="58" ry="15" fill="${SHAPE_FILLS.coral}"/>${face}`
+    `<polygon class="solid-face" points="0,-64 52,38 -52,38" fill="${SHAPE_FILLS.sunny}"/>` +
+    `<polygon points="-24,-14 24,-14 34,8 -34,8" fill="${SHAPE_FILLS.sky}" opacity="0.82"/>` +
+    `<ellipse class="solid-face" cx="0" cy="38" rx="52" ry="14" fill="${SHAPE_FILLS.coral}"/>`
+  );
+}
+
+/** Side-view SVG for realistic rolling on a ramp (ball, sideways cylinder, square block, sliding cone) */
+export function rampSolidSVG(kind: 'sphere' | 'cube' | 'cylinder' | 'cone'): string {
+  if (kind === 'sphere') {
+    return (
+      `<circle r="40" fill="${SHAPE_FILLS.coral}" stroke="#141B3D" stroke-width="6"/>` +
+      `<path d="M-38 0 A38 38 0 0 0 38 0 L38 -6 A38 38 0 0 1 -38 -6 Z" fill="${SHAPE_FILLS.sunny}"/>` +
+      `<line x1="0" y1="-39" x2="0" y2="39" stroke="#141B3D" stroke-width="5"/>` +
+      `<circle cx="0" cy="0" r="10" fill="${SHAPE_FILLS.starlight}" stroke="#141B3D" stroke-width="5"/>`
+    );
+  }
+  if (kind === 'cylinder') {
+    // Round end facing viewer so rolling rotation is unmistakably clear!
+    return (
+      `<circle r="38" fill="${SHAPE_FILLS.mint}" stroke="#141B3D" stroke-width="6"/>` +
+      `<circle r="28" fill="${SHAPE_FILLS.grape}" stroke="#141B3D" stroke-width="4"/>` +
+      `<line x1="-26" y1="0" x2="26" y2="0" stroke="${SHAPE_FILLS.sunny}" stroke-width="8" stroke-linecap="round"/>` +
+      `<line x1="0" y1="-26" x2="0" y2="26" stroke="${SHAPE_FILLS.sunny}" stroke-width="8" stroke-linecap="round"/>` +
+      `<circle r="8" fill="${SHAPE_FILLS.starlight}" stroke="#141B3D" stroke-width="4"/>`
+    );
+  }
+  if (kind === 'cube') {
+    return (
+      `<rect x="-36" y="-36" width="72" height="72" rx="6" fill="${SHAPE_FILLS.sky}" stroke="#141B3D" stroke-width="6"/>` +
+      `<rect x="-22" y="-22" width="44" height="44" rx="4" fill="${SHAPE_FILLS.mint}" stroke="#141B3D" stroke-width="4"/>`
+    );
+  }
+  return (
+    `<polygon points="0,-54 42,30 -42,30" fill="${SHAPE_FILLS.sunny}" stroke="#141B3D" stroke-width="6" stroke-linejoin="round"/>` +
+    `<polygon points="-18,-14 18,-14 28,8 -28,8" fill="${SHAPE_FILLS.coral}" opacity="0.9"/>` +
+    `<ellipse cx="0" cy="30" rx="42" ry="10" fill="${SHAPE_FILLS.coral}" stroke="#141B3D" stroke-width="5"/>`
   );
 }
 
 export const ROLL_SOLIDS: Record<'sphere' | 'cube' | 'cylinder' | 'cone', { name: string; behaviour: 'ROLL' | 'STACK' | 'SLIDE'; why: string }> = {
-  sphere: { name: 'ball', behaviour: 'ROLL', why: 'A ball is round all over, so it rolls!' },
-  cube: { name: 'block', behaviour: 'STACK', why: 'A block has flat faces, so it stacks!' },
-  cylinder: { name: 'can', behaviour: 'ROLL', why: 'A can is round on its side, so it rolls!' },
-  cone: { name: 'party hat', behaviour: 'SLIDE', why: 'A party hat slides down on its side!' },
+  sphere: { name: 'ball', behaviour: 'ROLL', why: 'A ball is round all over, so it rolls right down!' },
+  cube: { name: 'block', behaviour: 'STACK', why: 'A block has flat sides, so it stacks right on top!' },
+  cylinder: { name: 'can', behaviour: 'ROLL', why: 'A can is round on its side, so it rolls right down!' },
+  cone: { name: 'party hat', behaviour: 'SLIDE', why: 'A party hat slides down on its flat base!' },
 };
 
 export const STAMP_SOLIDS: ReadonlyArray<{ solid: SolidKind; face: 'square' | 'circle' | 'rectangle'; colour: string }> = [
@@ -178,18 +226,6 @@ export const STAMP_SOLIDS: ReadonlyArray<{ solid: SolidKind; face: 'square' | 'c
   { solid: 'cylinder', face: 'circle', colour: SHAPE_FILLS.grape },
   { solid: 'cone', face: 'circle', colour: SHAPE_FILLS.sunny },
   { solid: 'cuboid', face: 'rectangle', colour: SHAPE_FILLS.mint },
-];
-
-export const SPOT_PROMPTS: ReadonlyArray<{ target: string; say: string }> = [
-  { target: 'sun', say: 'Find the circle ABOVE the rocket!' },
-  { target: 'roof', say: 'Find the triangle ABOVE the house!' },
-  { target: 'house', say: 'Find the square BELOW the triangle!' },
-  { target: 'door', say: 'Find the rectangle INSIDE the house!' },
-  { target: 'ball', say: 'Find the circle BELOW the rocket!' },
-  { target: 'planet', say: 'Find the circle BESIDE the house!' },
-  { target: 'box', say: 'Find the square BESIDE the rocket!' },
-  { target: 'star', say: 'Find the star BESIDE the moon!' },
-  { target: 'moon', say: 'Find the circle ABOVE the planet!' },
 ];
 
 export interface CityPieceDef {
@@ -205,4 +241,10 @@ export const CITY_PIECES: readonly CityPieceDef[] = [
   { id: 'arch', name: 'arch', svg: '<svg viewBox="0 0 200 200"><path d="M28 180 L28 96 A72 68 0 0 1 172 96 L172 180 L126 180 L126 108 A26 26 0 0 0 74 108 L74 180 Z" fill="#9B5DE5" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/></svg>' },
   { id: 'window', name: 'window', svg: '<svg viewBox="0 0 200 200"><rect x="38" y="38" width="124" height="124" fill="#FFC93C" stroke="#141B3D" stroke-width="8"/><line x1="100" y1="38" x2="100" y2="162" stroke="#141B3D" stroke-width="8"/><line x1="38" y1="100" x2="162" y2="100" stroke="#141B3D" stroke-width="8"/></svg>' },
   { id: 'house', name: 'house', svg: '<svg viewBox="0 0 200 200"><rect x="38" y="78" width="124" height="96" fill="#4EA8FF" stroke="#141B3D" stroke-width="8"/><polygon points="28,82 100,22 172,82" fill="#FF6B6B" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/><rect x="84" y="118" width="32" height="56" fill="#FFF6E5" stroke="#141B3D" stroke-width="6"/></svg>' },
+];
+
+export const STARTER_CITY: ReadonlyArray<{ kind: string; x: number; y: number }> = [
+  { kind: 'house', x: 16, y: 60 },
+  { kind: 'tower', x: 44, y: 58 },
+  { kind: 'dome', x: 70, y: 62 },
 ];

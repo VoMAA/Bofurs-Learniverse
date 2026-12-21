@@ -102,7 +102,6 @@ export function mountHome(container: HTMLElement, signal: AbortSignal): void {
       popElement(moonBtn);
       burstElement(moonBtn, 12);
       audio.moonChime();
-      audio.sayId('home.moonTap');
     },
     { signal },
   );
@@ -155,9 +154,11 @@ export function mountHome(container: HTMLElement, signal: AbortSignal): void {
 }
 
 function maybeMountIntro(container: HTMLElement, signal: AbortSignal): void {
-  const params = new URLSearchParams(window.location.search || '');
-  const forceIntro = params.get('intro') === '1';
-  const skipIntro = params.get('skipIntro') === '1';
+  const hashQuery = window.location.hash.includes('?') ? window.location.hash.slice(window.location.hash.indexOf('?')) : '';
+  const searchParams = new URLSearchParams(window.location.search || '');
+  const hashParams = new URLSearchParams(hashQuery);
+  const forceIntro = searchParams.get('intro') === '1' || hashParams.get('intro') === '1';
+  const skipIntro = searchParams.get('skipIntro') === '1' || hashParams.get('skipIntro') === '1';
   const introAsset = getAsset('intro-video');
   if (skipIntro || (!forceIntro && (!introAsset.ready || storage.isIntroSeen() || prefersReducedMotion()))) {
     return;

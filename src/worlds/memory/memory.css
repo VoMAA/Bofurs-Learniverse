@@ -3,16 +3,17 @@
 .memory-board-wrap {
   flex: 1 1 auto;
   min-height: 0;
+  container-type: size;
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 12px;
+  padding: 12px 16px;
   overflow: hidden;
 }
 
 .memory-grid {
   display: grid;
-  gap: clamp(10px, 1.6vh, 18px) clamp(12px, 2vw, 22px);
+  gap: clamp(10px, 2.6cqh, 18px) clamp(14px, 2.2vw, 24px);
   width: 100%;
   height: 100%;
   max-width: 980px;
@@ -22,16 +23,17 @@
   justify-items: center;
 }
 
-.memory-grid--4 { grid-template-columns: repeat(2, minmax(110px, 168px)); }
-.memory-grid--6 { grid-template-columns: repeat(3, minmax(104px, 162px)); }
-.memory-grid--12 { grid-template-columns: repeat(4, minmax(84px, 148px)); }
+.memory-grid--4 { grid-template-columns: repeat(2, auto); }
+.memory-grid--6 { grid-template-columns: repeat(3, auto); }
+.memory-grid--12 { grid-template-columns: repeat(4, auto); }
 
 .mem-card {
   position: relative;
   display: block;
-  width: 100%;
+  width: auto;
+  max-width: 100%;
   aspect-ratio: 5 / 6;
-  max-height: 21dvh;
+  height: min(40cqh, 190px);
   border: none;
   background: transparent;
   padding: 0;
@@ -44,9 +46,9 @@
 .mem-card:hover { transform: translateY(-4px) scale(1.03); }
 .mem-card:active { transform: scale(0.95); }
 
-.memory-grid--4 .mem-card { max-height: min(22dvh, 184px); }
-.memory-grid--6 .mem-card { max-height: min(21dvh, 178px); }
-.memory-grid--12 .mem-card { max-height: min(15dvh, 130px); }
+.memory-grid--4 .mem-card { height: min(43cqh, 200px); }
+.memory-grid--6 .mem-card { height: min(43cqh, 194px); }
+.memory-grid--12 .mem-card { height: min(29cqh, 146px); }
 
 .mem-card:focus-visible { outline: 4px solid var(--sunny); outline-offset: 4px; border-radius: 26px; }
 
@@ -120,7 +122,8 @@
 }
 
 .mem-back:has(img) {
-  padding: 0;
+  padding: 3px;
+  background: #141B3D;
 }
 
 .mem-back:has(img)::before {
@@ -130,7 +133,8 @@
 .mem-back img {
   width: 100%;
   height: 100%;
-  object-fit: cover;
+  object-fit: contain;
+  border-radius: 22px;
   display: block;
   pointer-events: none;
 }
@@ -206,7 +210,9 @@
 }
 
 @media (max-width: 700px) {
-  .memory-grid--12 { grid-template-columns: repeat(3, minmax(84px, 130px)); }
-  .memory-grid--12 .mem-card { max-height: 14dvh; }
+  .memory-grid--4 .mem-card { height: min(40cqh, 176px); }
+  .memory-grid--6 .mem-card { height: min(36cqh, calc(30cqw * 6 / 5), 148px); }
+  .memory-grid--12 { grid-template-columns: repeat(3, auto); }
+  .memory-grid--12 .mem-card { height: min(21cqh, calc(29cqw * 6 / 5), 118px); }
   .mem-caption { font-size: 16px; }
 }

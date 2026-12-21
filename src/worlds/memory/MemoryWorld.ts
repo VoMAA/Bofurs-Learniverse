@@ -98,9 +98,9 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
     { kind: 'circle', fill: SHAPE_FILLS.coral, name: 'Circle' },
     { kind: 'triangle', fill: SHAPE_FILLS.sunny, name: 'Triangle' },
     { kind: 'square', fill: SHAPE_FILLS.sky, name: 'Square' },
-    { kind: 'hexagon', fill: SHAPE_FILLS.mint, name: 'Hexagon' },
-    { kind: 'diamond', fill: SHAPE_FILLS.grape, name: 'Diamond' },
-    { kind: 'rectangle', fill: SHAPE_FILLS.coral, name: 'Rectangle' },
+    { kind: 'rectangle', fill: SHAPE_FILLS.mint, name: 'Rectangle' },
+    { kind: 'star', fill: SHAPE_FILLS.sunny, name: 'Star' },
+    { kind: 'heart', fill: SHAPE_FILLS.coral, name: 'Heart' },
   ];
   const picks = shuffle(pairs).slice(0, pairCount);
   const out: CardFace[] = [];
@@ -109,7 +109,7 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
       pairId: item.kind,
       spoken: `${item.name}!`,
       caption: item.name,
-      renderFront: () => `${shapeSVG(item.kind, item.fill, { face: true })}<span class="mem-caption">${item.name}</span>`,
+      renderFront: () => `${shapeSVG(item.kind, item.fill)}<span class="mem-caption">${item.name}</span>`,
     };
     out.push(card, { ...card });
   });
@@ -261,7 +261,7 @@ export function mountMemory(
             burstElement(boardWrap, 26);
             audio.sayId('memory.win');
           } else {
-            audio.sayText(`Woof-hoo! You matched ${card.caption}!`, 'happy');
+            audio.sayText(`Yay! You matched ${card.caption}!`, 'happy');
           }
         } else {
           mismatches++;

@@ -21,36 +21,47 @@
 .paint-grid {
   flex: 1 1 auto;
   display: grid;
-  grid-template-columns: repeat(4, minmax(0, 1fr));
-  gap: 10px;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 20px;
   align-content: center;
   justify-items: center;
   width: 100%;
-  max-width: 448px;
+  max-width: 340px;
   margin: 0 auto;
 }
 
 .paint-btn {
   width: 100%;
-  max-width: 96px;
+  max-width: 148px;
   aspect-ratio: 1;
-  min-width: 56px;
-  min-height: 56px;
+  min-width: 96px;
+  min-height: 96px;
   border-radius: 50% 46% 55% 48% / 52% 55% 45% 50%;
-  border: var(--border-chunky);
+  border: 5px solid var(--space);
   cursor: grab;
   touch-action: none;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: inherit;
+  font-weight: 800;
+  font-size: 24px;
   box-shadow:
-    inset 0 9px 0 rgba(255, 246, 229, 0.48),
-    inset 0 -6px 0 rgba(20, 27, 61, 0.2),
-    0 7px 0 rgba(20, 27, 61, 0.42),
-    0 10px 18px rgba(0, 0, 0, 0.3);
+    inset 0 11px 0 rgba(255, 246, 229, 0.48),
+    inset 0 -8px 0 rgba(20, 27, 61, 0.2),
+    0 9px 0 rgba(20, 27, 61, 0.42),
+    0 14px 22px rgba(0, 0, 0, 0.32);
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 
+.paint-btn-label {
+  pointer-events: none;
+  letter-spacing: 0.02em;
+}
+
 .paint-btn:hover { transform: translateY(-3px) scale(1.06); }
-.paint-btn.is-chosen { outline: 5px solid var(--starlight); outline-offset: 2px; transform: scale(1.08); box-shadow: inset 0 9px 0 rgba(255, 246, 229, 0.56), 0 0 20px rgba(255, 246, 229, 0.5), 0 7px 0 rgba(20, 27, 61, 0.42); }
-.paint-btn.is-full { opacity: 0.45; }
+.paint-btn.is-chosen { outline: 5px solid var(--starlight); outline-offset: 3px; transform: scale(1.08); box-shadow: inset 0 11px 0 rgba(255, 246, 229, 0.56), 0 0 22px rgba(255, 246, 229, 0.5), 0 9px 0 rgba(20, 27, 61, 0.42); }
+.paint-btn.is-full { opacity: 0.42; }
 
 .mix-bowl-wrap {
   display: flex;
@@ -60,18 +71,19 @@
   gap: 12px;
 }
 
-.mix-slots { display: flex; gap: 12px; align-items: center; }
+.mix-slots { display: flex; gap: 14px; align-items: center; }
+.mix-plus { font-weight: 800; font-size: 40px; color: var(--sunny); text-shadow: 0 3px 0 var(--space); }
 
 .mix-slot {
-  width: 80px;
-  height: 80px;
+  width: 88px;
+  height: 88px;
   border-radius: 50%;
   border: 4px dashed rgba(255, 246, 229, 0.78);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 28px;
+  font-size: 32px;
   color: var(--starlight);
   background: rgba(31, 42, 92, 0.55);
   cursor: pointer;
@@ -99,14 +111,15 @@
   flex-direction: column-reverse;
   align-items: center;
   justify-content: center;
+  gap: 4px;
 }
 
 .mix-cauldron-art {
   position: relative;
-  width: clamp(168px, 23vh, 224px);
-  max-width: 230px;
+  width: clamp(128px, 17vh, 168px);
+  max-width: 176px;
   height: auto;
-  margin-top: -54px;
+  margin-top: -12px;
   pointer-events: none;
   z-index: 2;
   filter: drop-shadow(0 12px 18px rgba(0, 0, 0, 0.45));
@@ -251,12 +264,12 @@
 
 .rainbow-dot.is-lit { outline: 5px solid var(--starlight); transform: scale(1.12); box-shadow: inset 0 8px 0 rgba(255, 246, 229, 0.6), 0 0 24px rgba(255, 246, 229, 0.65), 0 7px 0 rgba(20, 27, 61, 0.42); }
 
-/* ---- Draw & Colour ---- */
+/* ---- Draw & Colour (12 MIT colouring pages, 3 simple tools) ---- */
 .draw-layout {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 186px minmax(0, 1fr) 216px;
+  grid-template-columns: 184px minmax(0, 1fr) 236px;
   gap: 12px;
 }
 
@@ -270,15 +283,15 @@
   overflow: hidden;
 }
 
-.tool-group { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tool-group { display: flex; flex-direction: column; gap: 10px; }
 .tool-btn {
-  min-height: 52px;
-  border-radius: 22px;
+  min-height: 88px;
+  border-radius: 26px;
   border: var(--border-chunky);
   cursor: pointer;
   font-family: inherit;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--space);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   display: flex;
@@ -286,25 +299,25 @@
   align-items: center;
   justify-content: center;
   gap: 2px;
-  padding: 4px;
-  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.6), 0 5px 0 rgba(0, 0, 0, 0.25);
+  padding: 6px;
+  box-shadow: inset 0 5px 0 rgba(255, 255, 255, 0.6), 0 6px 0 rgba(0, 0, 0, 0.25);
   transition: transform 0.12s ease;
 }
 
 .tool-btn-img {
-  width: 30px;
-  height: 30px;
+  width: 44px;
+  height: 44px;
   object-fit: contain;
   pointer-events: none;
 }
 
 .tool-btn:active { transform: translateY(2px) scale(0.96); }
-.tool-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%); outline: 3px solid var(--starlight); transform: scale(1.04); }
-.width-group { display: flex; gap: 8px; justify-content: center; }
+.tool-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%); outline: 4px solid var(--starlight); transform: scale(1.03); }
+.width-group { display: flex; gap: 6px; justify-content: center; }
 .width-btn {
-  width: 50px;
-  height: 50px;
-  border-radius: 18px;
+  width: 46px;
+  height: 46px;
+  border-radius: 16px;
   border: var(--border-chunky);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   cursor: pointer;
@@ -318,7 +331,7 @@
 .width-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--mint) 70%, var(--starlight)) 0%, var(--mint) 100%); outline: 3px solid var(--starlight); }
 
 .draw-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; margin-top: auto; }
-.draw-actions .toy-pill--sm { min-width: 0; padding: 6px 8px; font-size: 15px; min-height: 46px; }
+.draw-actions .toy-pill--sm { min-width: 0; padding: 6px 4px; font-size: 13.5px; min-height: 46px; white-space: nowrap; }
 
 /* ---- Offline My Art Shelf Modal ---- */
 .shelf-dialog {
@@ -372,7 +385,7 @@
 
 .shelf-card img {
   width: 100%;
-  aspect-ratio: 3 / 2;
+  aspect-ratio: 4 / 3;
   object-fit: cover;
   border-radius: 14px;
   border: 3px solid var(--space);
@@ -385,73 +398,95 @@
   object-fit: contain;
   border-radius: 24px;
   border: 5px solid var(--space);
-  background: #FFF6E5;
+  background: #FFFDF6;
 }
 
 @media (max-width: 680px) {
   .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.draw-main { display: flex; flex-direction: column; gap: 8px; min-width: 0; min-height: 0; }
-.paper-wrap {
+.draw-main { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; min-width: 0; min-height: 0; align-items: center; }
+.paper-frame {
   flex: 1 1 auto;
+  width: 100%;
   min-height: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+.paper-wrap {
   position: relative;
-  background: #FFF6E5;
+  width: min(100%, calc(56dvh * 4 / 3));
+  max-height: calc(100% - 6px);
+  aspect-ratio: 4 / 3;
+  background: #FFFDF6;
   border: 5px solid var(--space);
   border-radius: 30px;
   overflow: hidden;
   box-shadow:
-    0 0 0 4px rgba(255, 201, 60, 0.28),
-    0 14px 28px rgba(0, 0, 0, 0.42);
+    0 0 0 4px rgba(255, 201, 60, 0.34),
+    0 14px 28px rgba(0, 0, 0, 0.44);
 }
 
 .paper-wrap.is-over { outline: 6px solid var(--sunny); outline-offset: -6px; }
-.paper-svg, .paper-canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
-.paper-svg .region { cursor: pointer; stroke: #141B3D; stroke-width: 7; stroke-linejoin: round; }
-.paper-canvas { touch-action: none; cursor: crosshair; }
+.paper-canvas,
+.paper-lineart {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.paper-canvas { touch-action: none; cursor: pointer; z-index: 1; }
+.paper-lineart { pointer-events: none; z-index: 2; object-fit: fill; }
 
 .draw-palette {
-  display: grid;
-  grid-template-columns: repeat(12, minmax(0, 46px));
-  gap: 5px;
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  padding: 6px 8px;
   justify-content: center;
-  justify-items: center;
+  align-items: center;
+  width: 100%;
 }
 .draw-colour {
-  width: 44px;
-  height: 44px;
+  width: 52px;
+  height: 52px;
+  flex: 0 0 auto;
   border-radius: 50%;
   border: var(--border-chunky);
   cursor: grab;
   touch-action: none;
-  box-shadow: inset 0 6px 0 rgba(255, 246, 229, 0.48), 0 5px 0 rgba(0, 0, 0, 0.26);
+  box-shadow: inset 0 6px 0 rgba(255, 246, 229, 0.48), 0 5px 0 rgba(0, 0, 0, 0.28);
   transition: transform 0.12s ease;
 }
 .draw-colour.is-active { outline: 4px solid var(--starlight); outline-offset: 2px; transform: scale(1.14); }
 
-.pics-grid { flex: 1; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, 1fr); gap: 7px; min-height: 0; }
+.pics-blank-btn { min-height: 44px; font-size: 16px; width: 100%; flex: none; }
+.pics-blank-btn.is-active { outline: 3px solid var(--starlight); }
+.pics-grid { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; min-height: 0; }
 .pic-btn {
   min-height: 0;
-  border-radius: 20px;
+  border-radius: 18px;
   border: var(--border-chunky);
-  background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
+  background: linear-gradient(180deg, #FFFDF6 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   cursor: pointer;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 2px;
-  padding: 4px;
+  gap: 1px;
+  padding: 2px 4px;
   font-family: inherit;
   font-weight: 800;
-  font-size: 14px;
+  font-size: 12px;
   color: var(--space);
-  box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.55), 0 4px 0 rgba(0, 0, 0, 0.24);
+  box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 4px 0 rgba(0, 0, 0, 0.24);
+  overflow: hidden;
 }
-.pic-btn svg { width: 46px; height: 34px; }
+.pic-btn img { width: 100%; flex: 1 1 auto; min-height: 0; object-fit: contain; pointer-events: none; }
+.pic-btn span { flex: none; line-height: 1.05; white-space: nowrap; }
 .pic-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%); outline: 3px solid var(--starlight); }
-.pics-pager { display: flex; gap: 8px; justify-content: center; }
 
 /* ---- RGB Light Lab ---- */
 .rgb-layout {
@@ -631,17 +666,18 @@
 }
 
 @media (max-width: 900px) {
-  /* Mix Paints — hero bowl & slots on top, 4x4 paint grid + buttons cleanly inside tray */
-  .mix-layout { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-  .mix-bowl-wrap { order: 1; flex: none; gap: 4px; }
-  .mix-slots { gap: 8px; }
-  .mix-slot { width: 46px; height: 46px; font-size: 19px; }
+  /* Mix Paints — hero bowl & 2 slots on top, big 2x2 paints + buttons inside tray */
+  .mix-layout { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+  .mix-bowl-wrap { order: 1; flex: none; gap: 6px; }
+  .mix-slots { gap: 10px; }
+  .mix-slot { width: 54px; height: 54px; font-size: 22px; }
+  .mix-plus { font-size: 28px; }
   .mix-bowl { width: 112px; height: 112px; }
-  .mix-bowl-stage.has-cauldron .mix-bowl { width: 88px; height: 88px; }
-  .mix-cauldron-art { width: 96px; margin-top: -32px; }
-  .mix-tray { order: 2; flex: 1 1 auto; min-height: 0; padding: 8px 10px; gap: 6px; justify-content: space-evenly; }
-  .paint-grid { flex: none; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 6px; max-width: 244px; }
-  .paint-btn { min-width: 0; min-height: 44px; max-width: 48px; max-height: 48px; }
+  .mix-bowl-stage.has-cauldron .mix-bowl { width: 92px; height: 92px; }
+  .mix-cauldron-art { width: 82px; margin-top: -6px; }
+  .mix-tray { order: 2; flex: 1 1 auto; min-height: 0; padding: 12px; gap: 10px; justify-content: space-evenly; }
+  .paint-grid { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 240px; }
+  .paint-btn { min-width: 84px; min-height: 84px; max-width: 98px; font-size: 18px; }
 
   /* Rainbow — full arch + side badge & sing pill + dots with zero scroll */
   .rainbow-layout { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
@@ -654,43 +690,37 @@
   .rainbow-dot { width: 48px; height: 48px; padding-bottom: 0; align-items: center; }
   .rainbow-dot span { display: none; }
 
-  /* Draw & Colour — full-width hero canvas + 2-row swipeable palette + visible 3x2 tools + tidy actions */
+  /* Draw & Colour — large 4:3 paper, swipeable 12-swatch bar, 3 big tools, horizontal strip of 12 pages */
   .draw-layout { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-  .draw-main { order: 1; flex: 1 1 auto; min-height: 180px; gap: 5px; }
-  .paper-wrap { flex: 1 1 auto; min-height: 140px; border-radius: 22px; }
+  .draw-main { order: 1; flex: 1 1 auto; min-height: 190px; gap: 6px; }
+  .paper-frame { width: 100%; }
+  .paper-wrap { width: min(100%, calc(44dvh * 4 / 3)); max-height: 100%; border-radius: 22px; }
   .draw-palette {
-    display: grid;
-    grid-template-rows: repeat(2, 44px);
-    grid-auto-flow: column;
-    grid-auto-columns: 44px;
-    justify-content: start;
+    justify-content: flex-start;
     overflow-x: auto;
     overflow-y: hidden;
-    gap: 5px;
-    padding: 2px;
+    gap: 6px;
+    padding: 6px 8px;
     max-width: 100%;
-    min-width: 0;
     scrollbar-width: none;
   }
   .draw-palette::-webkit-scrollbar { display: none; }
   .draw-colour { width: 44px; height: 44px; }
 
-  .draw-tools { order: 2; flex: none; flex-direction: column; padding: 6px 8px; gap: 5px; }
-  .tool-group { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 5px; }
-  .tool-btn { flex-direction: row; gap: 4px; min-height: 44px; padding: 4px 6px; border-radius: 16px; font-size: 14px; }
-  .tool-btn-img { width: 24px; height: 24px; }
-  .width-group { gap: 6px; justify-content: center; }
+  .draw-tools { order: 2; flex: none; flex-direction: column; padding: 6px 8px; gap: 6px; }
+  .tool-group { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
+  .tool-btn { flex-direction: row; gap: 6px; min-height: 48px; padding: 4px 6px; border-radius: 16px; font-size: 15px; }
+  .tool-btn-img { width: 26px; height: 26px; }
+  .width-group { gap: 8px; justify-content: center; }
   .width-btn { width: 44px; height: 44px; border-radius: 14px; }
   .draw-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 0; }
   .draw-actions .toy-pill--sm { min-width: 0; padding: 4px 4px; min-height: 44px; font-size: 13px; }
 
   .draw-pics { order: 3; flex: none; flex-direction: row; align-items: center; padding: 5px 8px; gap: 6px; }
+  .pics-blank-btn { width: auto; flex: none; min-width: 68px; min-height: 52px; font-size: 12px; padding: 4px 8px; }
   .pics-grid { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; }
   .pics-grid::-webkit-scrollbar { display: none; }
-  .pic-btn { flex: 0 0 66px; height: 54px; border-radius: 16px; padding: 3px; font-size: 12px; }
-  .pic-btn svg { width: 36px; height: 26px; }
-  .pics-pager { flex: none; flex-direction: row; gap: 4px; }
-  .pics-pager .toy-pill--sm { min-width: 44px; min-height: 44px; padding: 2px 8px; font-size: 16px; }
+  .pic-btn { flex: 0 0 70px; height: 54px; border-radius: 14px; padding: 2px; font-size: 10px; }
 
   /* RGB Light Lab — orb + label on row 1, COPY ME target + NEW COLOUR on row 2, full-width sliders + >=44px presets */
   .rgb-layout { display: flex; flex-direction: column; gap: 6px; overflow: hidden; align-items: stretch; }

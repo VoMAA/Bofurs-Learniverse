@@ -15,15 +15,6 @@ export interface BofurBuddyOptions {
   signal: AbortSignal;
 }
 
-const POSE_BADGE: Record<BofurPose, string> = {
-  idle: '★',
-  waving: '👋',
-  happy: '★',
-  listening: '♪',
-  thinking: '?',
-  'try-again': '♥',
-};
-
 export function createBofurBuddy(opts: BofurBuddyOptions): HTMLElement {
   const root = document.createElement('div');
   root.className = `bofur-buddy${opts.compact ? ' bofur-buddy--compact' : ''}`;
@@ -41,11 +32,7 @@ export function createBofurBuddy(opts: BofurBuddyOptions): HTMLElement {
   img.alt = 'Bofur the astronaut corgi';
   img.draggable = false;
 
-  const badge = document.createElement('span');
-  badge.className = 'bofur-pose-badge';
-  badge.setAttribute('aria-hidden', 'true');
-
-  btn.append(halo, img, badge);
+  btn.append(halo, img);
 
   const bubble = document.createElement('p');
   bubble.className = 'bofur-bubble';
@@ -69,7 +56,6 @@ export function createBofurBuddy(opts: BofurBuddyOptions): HTMLElement {
     const fallback = asset.fallbackId ? getAsset(asset.fallbackId as import('../data/assets').AssetId) : asset;
     currentFallback = fallback.path;
     img.src = asset.ready ? asset.path : fallback.path;
-    badge.textContent = POSE_BADGE[pose];
   };
 
   setPose(opts.initialPose ?? 'waving');

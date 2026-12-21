@@ -231,29 +231,42 @@ export function rybToRgb(r: number, y: number, b: number): RgbTuple {
   return out;
 }
 
-/** 16 lush painterly pigments (4×4 artist palette) */
+/** 4 primary + secondary paints (Red, Yellow, Blue, Green) for crystal-clear 2-paint mixing */
 export const PAINTS: readonly PaintPigment[] = [
-  { name: 'Red', hex: '#FF2D2D', ryb: [1, 0, 0], white: 0, black: 0 },
-  { name: 'Coral', hex: '#FF6B6B', ryb: [1, 0.25, 0], white: 0.26, black: 0 },
-  { name: 'Orange', hex: '#FF8A00', ryb: [1, 1, 0], white: 0, black: 0 },
-  { name: 'Yellow', hex: '#FFD500', ryb: [0, 1, 0], white: 0, black: 0 },
-  { name: 'Lime Green', hex: '#78E620', ryb: [0, 1, 0.52], white: 0, black: 0 },
+  { name: 'Red', hex: '#EE2428', ryb: [1, 0, 0], white: 0, black: 0 },
+  { name: 'Yellow', hex: '#FFDE00', ryb: [0, 1, 0], white: 0, black: 0 },
+  { name: 'Blue', hex: '#2A76FF', ryb: [0, 0, 1], white: 0, black: 0 },
   { name: 'Green', hex: '#2ECC40', ryb: [0, 1, 1], white: 0, black: 0 },
-  { name: 'Teal', hex: '#14B8A6', ryb: [0, 0.56, 1], white: 0.06, black: 0.08 },
-  { name: 'Sky Blue', hex: '#4EA8FF', ryb: [0, 0.14, 1], white: 0.26, black: 0 },
-  { name: 'Blue', hex: '#2D6BFF', ryb: [0, 0, 1], white: 0, black: 0 },
-  { name: 'Indigo', hex: '#4F46E5', ryb: [0.42, 0, 1], white: 0, black: 0.18 },
-  { name: 'Purple', hex: '#9B5DE5', ryb: [1, 0, 1], white: 0, black: 0 },
-  { name: 'Magenta', hex: '#EC2ABA', ryb: [1, 0, 0.56], white: 0.08, black: 0 },
-  { name: 'Pink', hex: '#FF80B2', ryb: [1, 0, 0.22], white: 0.45, black: 0 },
-  { name: 'Brown', hex: '#965F32', ryb: [0.72, 0.55, 0.34], white: 0, black: 0.28 },
-  { name: 'White', hex: '#FFF6E5', ryb: [0, 0, 0], white: 1, black: 0 },
-  { name: 'Black', hex: '#2C2938', ryb: [0, 0, 0], white: 0, black: 1 },
 ];
+
+/** Exact painterly lookup table for all 6 two-paint mixes of Red, Yellow, Blue, and Green */
+const EXACT_TWO_PAINT_MIX: Record<string, { name: string; rgb: RgbTuple }> = {
+  'Red+Yellow': { name: 'Orange', rgb: [255, 138, 0] },
+  'Blue+Red': { name: 'Purple', rgb: [155, 86, 228] },
+  'Blue+Yellow': { name: 'Green', rgb: [46, 204, 64] },
+  'Green+Red': { name: 'Brown', rgb: [140, 86, 46] },
+  'Green+Yellow': { name: 'Lime Green', rgb: [120, 230, 32] },
+  'Blue+Green': { name: 'Teal', rgb: [16, 136, 140] },
+};
+
+export function mixPaintsNamed(list: readonly PaintPigment[]): { rgb: RgbTuple; name: string } | null {
+  if (!list.length) return null;
+  if (list.length === 1) return { rgb: hexToRgb(list[0].hex), name: list[0].name };
+  const key = [list[0].name, list[1].name].sort().join('+');
+  const exact = EXACT_TWO_PAINT_MIX[key];
+  if (exact) return { rgb: exact.rgb, name: exact.name };
+  const rgb = mixPaints(list);
+  return rgb ? { rgb, name: nearestColourName(rgb) } : null;
+}
 
 export function mixPaints(list: readonly PaintPigment[]): RgbTuple | null {
   if (!list.length) return null;
   if (list.length === 1) return hexToRgb(list[0].hex);
+  if (list.length === 2) {
+    const key = [list[0].name, list[1].name].sort().join('+');
+    const exact = EXACT_TWO_PAINT_MIX[key];
+    if (exact) return exact.rgb;
+  }
 
   let r = 0, y = 0, b = 0, w = 0, k = 0;
   for (const p of list) {
@@ -277,8 +290,6 @@ export function mixPaints(list: readonly PaintPigment[]): RgbTuple | null {
       rgb[2] * (1 - mud * 0.55) + brown[2] * (mud * 0.55),
     ];
   }
-
-  // Tint with white (pure white lightens smoothly without washing into grey)
   if (w > 0) {
     const t = Math.min(0.82, w * 0.78);
     rgb = [
@@ -287,7 +298,6 @@ export function mixPaints(list: readonly PaintPigment[]): RgbTuple | null {
       rgb[2] + (255 - rgb[2]) * t,
     ];
   }
-  // Shade with black (deepens richness while keeping hue vivid unless pure neutral)
   if (k > 0) {
     const t = Math.min(0.84, k * 0.78);
     rgb = [rgb[0] * (1 - t), rgb[1] * (1 - t), rgb[2] * (1 - t)];
@@ -305,31 +315,19 @@ export const RAINBOW_BANDS: ReadonlyArray<{ name: string; hex: string }> = [
   { name: 'Violet', hex: '#8F00FF' },
 ];
 
-/** 24 Crayola-style Draw & Colour swatches (2 clean rows of 12 on tablet, swipe strip on phone) */
+/** 12 joyful Crayola-style Draw & Colour swatches (chunky, kid-friendly single row) */
 export const DRAW_PALETTE: ReadonlyArray<{ hex: string; name: string }> = [
-  { hex: '#FF2D2D', name: 'Red' },
-  { hex: '#8C141A', name: 'Dark Red' },
-  { hex: '#FF6B6B', name: 'Coral' },
+  { hex: '#EE2428', name: 'Red' },
   { hex: '#FF8A00', name: 'Orange' },
-  { hex: '#FFC69C', name: 'Peach' },
-  { hex: '#FFC424', name: 'Gold' },
   { hex: '#FFDE00', name: 'Yellow' },
   { hex: '#78E620', name: 'Lime Green' },
   { hex: '#2ECC40', name: 'Green' },
-  { hex: '#208034', name: 'Forest Green' },
-  { hex: '#5EDCC6', name: 'Mint' },
   { hex: '#10888C', name: 'Teal' },
-  { hex: '#00D4F0', name: 'Cyan' },
   { hex: '#48A8FF', name: 'Sky Blue' },
   { hex: '#2A76FF', name: 'Blue' },
-  { hex: '#121E60', name: 'Navy Blue' },
   { hex: '#9B56E4', name: 'Purple' },
-  { hex: '#CAA4FC', name: 'Lavender' },
-  { hex: '#EC2ABA', name: 'Magenta' },
   { hex: '#FF80B2', name: 'Pink' },
   { hex: '#8C562E', name: 'Brown' },
-  { hex: '#D6B082', name: 'Tan' },
-  { hex: '#FFF6E5', name: 'White' },
   { hex: '#2C2938', name: 'Black' },
 ];
 
@@ -350,45 +348,28 @@ export const RGB_TARGETS: readonly RgbTuple[] = [
   [202, 164, 252], [236, 42, 186], [255, 128, 178], [140, 86, 46],
 ];
 
-export interface TemplatePart {
-  tag: 'circle' | 'ellipse' | 'rect' | 'polygon' | 'path';
-  attrs: Record<string, string | number>;
-}
-
-export interface ColourTemplate {
+export interface ColouringPage {
+  id: string;
   name: string;
-  parts: TemplatePart[];
+  path: string;
 }
 
-const circle = (cx: number, cy: number, r: number): TemplatePart => ({ tag: 'circle', attrs: { cx, cy, r } });
-const ellipse = (cx: number, cy: number, rx: number, ry: number): TemplatePart => ({ tag: 'ellipse', attrs: { cx, cy, rx, ry } });
-const rect = (x: number, y: number, width: number, height: number, rx = 18): TemplatePart => ({ tag: 'rect', attrs: { x, y, width, height, rx } });
-const poly = (points: string): TemplatePart => ({ tag: 'polygon', attrs: { points } });
-const pathD = (d: string): TemplatePart => ({ tag: 'path', attrs: { d } });
-
-export const COLOUR_TEMPLATES: readonly ColourTemplate[] = [
-  { name: 'Sun', parts: [poly('600,60 660,210 740,120 720,270 860,210 760,330 900,330 770,400 880,500 730,480 760,640 660,520 600,680 540,520 440,640 470,480 320,500 430,400 300,330 440,330 340,210 480,270 460,120 540,210'), circle(600, 400, 130)] },
-  { name: 'Moon', parts: [pathD('M760 90 A260 260 0 1 0 760 710 A330 330 0 1 1 760 90 Z'), poly('930,140 960,220 1045,225 975,280 995,365 930,315 865,365 885,280 815,225 900,220')] },
-  { name: 'Rainbow', parts: [pathD('M220 620 A380 380 0 0 1 980 620 L880 620 A280 280 0 0 0 320 620 Z'), pathD('M320 620 A280 280 0 0 1 880 620 L790 620 A190 190 0 0 0 410 620 Z'), pathD('M410 620 A190 190 0 0 1 790 620 L700 620 A100 100 0 0 0 500 620 Z'), ellipse(260, 650, 150, 80), ellipse(940, 650, 150, 80)] },
-  { name: 'Flower', parts: [circle(600, 220, 85), circle(450, 330, 85), circle(750, 330, 85), circle(490, 500, 85), circle(710, 500, 85), circle(600, 380, 95), rect(575, 470, 50, 260, 24), ellipse(430, 620, 110, 55), ellipse(770, 560, 110, 55)] },
-  { name: 'Fish', parts: [ellipse(540, 400, 300, 180), poly('840,400 1060,240 1060,560'), circle(430, 350, 38), pathD('M540 230 Q640 400 540 570 Q440 400 540 230 Z')] },
-  { name: 'Rocket', parts: [pathD('M600 60 Q760 260 720 560 L480 560 Q440 260 600 60 Z'), circle(600, 300, 75), poly('480,480 330,680 500,640'), poly('720,480 870,680 700,640'), poly('530,640 600,790 670,640')] },
-  { name: 'Planet', parts: [circle(600, 380, 190), ellipse(600, 430, 430, 95), circle(530, 320, 42), circle(680, 430, 30)] },
-  { name: 'Heart', parts: [pathD('M600 720 C300 520 240 340 340 220 C430 115 570 160 600 260 C630 160 770 115 860 220 C960 340 900 520 600 720 Z')] },
-  { name: 'Star', parts: [poly('600,80 720,330 990,350 790,520 850,790 600,640 350,790 410,520 210,350 480,330')] },
-  { name: 'Butterfly', parts: [ellipse(420, 300, 190, 140), ellipse(780, 300, 190, 140), ellipse(420, 540, 160, 120), ellipse(780, 540, 160, 120), ellipse(600, 420, 55, 190), circle(600, 200, 65)] },
-  { name: 'Apple', parts: [pathD('M600 300 C480 190 260 260 270 480 C280 660 450 740 600 690 C750 740 920 660 930 480 C940 260 720 190 600 300 Z'), pathD('M600 290 Q610 170 740 130 Q750 260 600 290 Z'), rect(585, 180, 34, 130, 16)] },
-  { name: 'Tree', parts: [circle(600, 300, 190), circle(430, 400, 130), circle(770, 400, 130), rect(560, 500, 80, 240, 24), circle(520, 280, 34), circle(690, 360, 34), circle(600, 430, 34)] },
-  { name: 'House', parts: [poly('600,110 1020,430 180,430'), rect(300, 430, 600, 300, 12), rect(540, 560, 120, 170, 16), circle(600, 500, 52)] },
-  { name: 'Car', parts: [pathD('M300 520 L400 350 Q430 300 520 300 L720 300 Q800 300 850 380 L920 520 Z'), rect(170, 520, 860, 140, 40), circle(360, 660, 85), circle(840, 660, 85), rect(540, 360, 130, 120, 18)] },
-  { name: 'Boat', parts: [poly('600,110 600,480 880,480'), poly('580,180 580,480 350,480'), poly('220,540 980,540 880,700 320,700')] },
-  { name: 'Balloon', parts: [ellipse(600, 320, 230, 270), poly('565,580 635,580 600,650'), pathD('M600 650 Q540 700 600 740 Q660 700 600 650')] },
-  { name: 'Ice Cream', parts: [poly('420,430 780,430 600,760'), circle(600, 330, 150), circle(490, 400, 95), circle(710, 400, 95), circle(600, 165, 48)] },
-  { name: 'Cupcake', parts: [poly('380,430 820,430 760,720 440,720'), pathD('M370 430 Q330 260 600 250 Q870 260 830 430 Z'), circle(600, 215, 55), rect(480, 470, 40, 210, 12), rect(680, 470, 40, 210, 12)] },
-  { name: 'Kite', parts: [poly('600,90 880,400 600,720 320,400'), poly('600,90 880,400 600,400'), poly('600,400 320,400 600,720'), circle(680, 560, 30), circle(560, 640, 30)] },
-  { name: 'Cat', parts: [poly('330,300 300,110 490,210'), poly('870,300 900,110 710,210'), circle(600, 430, 290), circle(490, 400, 36), circle(710, 400, 36), ellipse(600, 500, 42, 30)] },
-  { name: 'Turtle', parts: [ellipse(560, 470, 330, 210), circle(950, 380, 110), ellipse(330, 300, 80, 55), ellipse(330, 640, 80, 55), pathD('M560 280 Q700 470 560 660 Q420 470 560 280 Z')] },
-  { name: 'Owl', parts: [ellipse(600, 430, 260, 300), circle(500, 330, 95), circle(700, 330, 95), circle(500, 330, 34), circle(700, 330, 34), poly('560,430 640,430 600,490'), ellipse(600, 580, 130, 110)] },
-  { name: 'Crown', parts: [poly('260,620 220,260 420,430 600,210 780,430 980,260 940,620'), circle(340, 230, 42), circle(600, 180, 42), circle(860, 230, 42), rect(260, 620, 680, 90, 24)] },
-  { name: 'Train', parts: [rect(220, 380, 500, 280, 24), rect(720, 470, 260, 190, 24), rect(300, 240, 180, 140, 18), rect(760, 300, 70, 170, 14), circle(360, 690, 75), circle(580, 690, 75), circle(880, 690, 65), circle(580, 480, 55)] },
+/**
+ * 12 real kids' colouring book lineart pages (MIT-licensed Pastelki illustrations,
+ * cleaned into 1000×750 solid #141B3D transparent-alpha lineart PNGs).
+ * Drop-in ready: replace any PNG in public/assets/colouring/<id>.png with Flow art later!
+ */
+export const COLOURING_PAGES: readonly ColouringPage[] = [
+  { id: 'astronaut-dog', name: 'Space Dog', path: 'assets/colouring/astronaut-dog.png' },
+  { id: 'space-cat', name: 'Space Cat', path: 'assets/colouring/space-cat.png' },
+  { id: 'rocket', name: 'Rocket', path: 'assets/colouring/rocket.png' },
+  { id: 'dinosaur', name: 'Dinosaur', path: 'assets/colouring/dinosaur.png' },
+  { id: 'unicorn', name: 'Unicorn', path: 'assets/colouring/unicorn.png' },
+  { id: 'puppy', name: 'Puppy', path: 'assets/colouring/puppy.png' },
+  { id: 'butterfly', name: 'Butterfly', path: 'assets/colouring/butterfly.png' },
+  { id: 'turtle', name: 'Turtle', path: 'assets/colouring/turtle.png' },
+  { id: 'dolphin', name: 'Dolphin', path: 'assets/colouring/dolphin.png' },
+  { id: 'elephant', name: 'Elephant', path: 'assets/colouring/elephant.png' },
+  { id: 'lion', name: 'Lion', path: 'assets/colouring/lion.png' },
+  { id: 'train', name: 'Train', path: 'assets/colouring/train.png' },
 ];

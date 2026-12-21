@@ -1,23 +1,24 @@
 /**
- * Colours World — Painterly RYB Mixing, Musical Rainbow, 24-Picture Draw &
- * Colour Studio (with drag-swatch-to-fill & parental-gated save), and RGB Lab.
+ * Colours World — 4-Paint 2-Slot Mix Lab, Musical Rainbow,
+ * 12-Page MIT Colouring Book Studio (dual-layer scanline flood-fill + lineart overlay),
+ * and RGB Light Lab.
  */
 import { Capacitor } from '@capacitor/core';
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, prefersReducedMotion, spawnBurst } from '../../core/feedback';
+import { burstElement, popElement, prefersReducedMotion } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { pick } from '../../core/utils';
 import {
-  COLOUR_TEMPLATES,
+  COLOURING_PAGES,
   DRAW_PALETTE,
   PAINTS,
   RAINBOW_BANDS,
   RGB_PRESETS,
   RGB_TARGETS,
   hexToRgb,
-  mixPaints,
+  mixPaintsNamed,
   nearestColourName,
   rgbCss,
   textOn,
@@ -94,9 +95,9 @@ function makeHead(title: string, color: string, text: string, signal: AbortSigna
   return head;
 }
 
-/* ================= 1. MIX PAINTS (RYB) ================= */
+/* ================= 1. MIX PAINTS (4 PAINTS, 2 SLOTS MAX) ================= */
 function renderMix(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeHead('MIX COLOURS!', 'coral', 'Pick two or three paints to mix in the bowl!', signal));
+  stage.appendChild(makeHead('MIX COLOURS!', 'coral', 'Pick two paints to mix in the bowl!', signal));
 
   const layout = document.createElement('div');
   layout.className = 'mix-layout';
@@ -136,7 +137,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   bowlStage.appendChild(bowl);
   const resultPill = document.createElement('div');
   resultPill.className = 'toy-pill toy-pill--sunny toy-pill--banner';
-  resultPill.textContent = 'PICK PAINTS!';
+  resultPill.textContent = 'PICK TWO PAINTS!';
   bowlWrap.append(slotsEl, bowlStage, resultPill);
 
   layout.append(tray, bowlWrap);
@@ -149,11 +150,18 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     paintBtns.forEach((btn, i) => {
       const p = PAINTS[i];
       btn.classList.toggle('is-chosen', chosen.includes(p));
-      btn.classList.toggle('is-full', chosen.length >= 3 && !chosen.includes(p));
+      btn.classList.toggle('is-full', chosen.length >= 2 && !chosen.includes(p));
     });
 
     slotsEl.innerHTML = '';
-    for (let s = 0; s < 3; s++) {
+    for (let s = 0; s < 2; s++) {
+      if (s === 1) {
+        const plus = document.createElement('span');
+        plus.className = 'mix-plus';
+        plus.textContent = '+';
+        plus.setAttribute('aria-hidden', 'true');
+        slotsEl.appendChild(plus);
+      }
       const slot = document.createElement('button');
       slot.type = 'button';
       const p = chosen[s];
@@ -176,29 +184,28 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
 
     if (!chosen.length) {
       bowl.style.background = 'var(--space-2)';
-      resultPill.textContent = 'PICK PAINTS!';
+      resultPill.textContent = 'PICK TWO PAINTS!';
       resultPill.style.background = 'var(--sunny)';
       resultPill.style.color = 'var(--space)';
       if (announce) audio.sayId('colours.mix', { silentBubbleOnly: true });
       return;
     }
 
-    const mixed = mixPaints(chosen)!;
-    const name = chosen.length === 1 ? chosen[0].name : nearestColourName(mixed);
-    bowl.style.background = rgbCss(mixed);
-    resultPill.textContent = `${name.toUpperCase()}!`;
-    resultPill.style.background = rgbCss(mixed);
-    resultPill.style.color = textOn(mixed);
+    const res = mixPaintsNamed(chosen)!;
+    bowl.style.background = rgbCss(res.rgb);
+    resultPill.textContent = `${res.name.toUpperCase()}!`;
+    resultPill.style.background = rgbCss(res.rgb);
+    resultPill.style.color = textOn(res.rgb);
 
     if (announce) {
       if (chosen.length === 1) {
-        audio.sayText(`${chosen[0].name}! Pick another paint to mix!`, 'listening');
+        audio.sayText(`${chosen[0].name}! Pick one more paint to mix!`, 'listening');
       } else {
         const names = chosen.map((p) => p.name).join(' and ');
-        audio.sayText(`Woof! ${names} make ${name}!`, 'happy');
+        audio.sayText(`Yay! ${names} make ${res.name}!`, 'happy');
         popElement(bowl);
-        burstElement(bowl, 16);
-        audio.happyChime();
+        burstElement(bowl, 18);
+        audio.celebrateChime();
       }
     }
   };
@@ -208,15 +215,17 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     btn.type = 'button';
     btn.className = 'paint-btn';
     btn.style.background = p.hex;
+    btn.style.color = textOn(hexToRgb(p.hex));
     btn.setAttribute('aria-label', `${p.name} paint`);
+    btn.innerHTML = `<span class="paint-btn-label">${p.name.toUpperCase()}</span>`;
     btn.addEventListener('click', () => {
       if (isClickSuppressed()) return;
       audio.ensureAudio();
       popElement(btn);
-      audio.colourNote(idx);
+      audio.colourNote(idx * 2);
       const at = chosen.indexOf(p);
       if (at >= 0) chosen.splice(at, 1);
-      else if (chosen.length < 3) { chosen.push(p); burstElement(btn, 8); }
+      else if (chosen.length < 2) { chosen.push(p); burstElement(btn, 8); }
       else { audio.sayId('colours.mixFull'); return; }
       updateView(true);
     }, { signal });
@@ -233,9 +242,9 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       onDrop: (_x, _y, hit) => {
         if (!hit) return;
         audio.ensureAudio();
-        audio.colourNote(idx);
+        audio.colourNote(idx * 2);
         if (chosen.includes(p)) { audio.sayText(`${p.name} is already in the bowl!`, 'idle'); return; }
-        if (chosen.length >= 3) { audio.sayId('colours.mixFull'); return; }
+        if (chosen.length >= 2) { audio.sayId('colours.mixFull'); return; }
         chosen.push(p);
         burstElement(bowl, 10);
         updateView(true);
@@ -250,11 +259,9 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   clearBtn.addEventListener('click', () => { chosen = []; popElement(clearBtn); updateView(false); audio.sayId('colours.mixClear'); }, { signal });
   surpriseBtn.addEventListener('click', () => {
     popElement(surpriseBtn);
-    const pool = PAINTS.slice(0, 15);
-    const want = Math.random() < 0.35 ? 3 : 2;
     const picks: PaintPigment[] = [];
-    while (picks.length < want) {
-      const p = pick(pool);
+    while (picks.length < 2) {
+      const p = pick(PAINTS);
       if (!picks.includes(p)) picks.push(p);
     }
     chosen = picks;
@@ -263,10 +270,9 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   bowl.addEventListener('click', () => {
     popElement(bowl);
     if (!chosen.length) { audio.sayId('colours.mixPickFirst'); return; }
-    const mixed = mixPaints(chosen)!;
-    const name = chosen.length === 1 ? chosen[0].name : nearestColourName(mixed);
-    audio.sayText(`${name}!`, 'happy');
-    audio.colourNote(name.length);
+    const res = mixPaintsNamed(chosen)!;
+    audio.sayText(`${res.name}!`, 'happy');
+    audio.colourNote(res.name.length);
     burstElement(bowl, 12);
   }, { signal });
 
@@ -383,13 +389,17 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
   audio.sayId('colours.rainbow');
 }
 
-/* ================= 3. DRAW & COLOUR STUDIO ================= */
+/* ================= 3. DRAW & COLOUR STUDIO (12 MIT COLOURING PAGES) ================= */
+const PAPER_W = 1000;
+const PAPER_H = 750;
+
 function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeHead('DRAW & COLOUR!', 'mint', 'Pick a picture and a colour, then tap or draw!', signal));
+  stage.appendChild(makeHead('DRAW & COLOUR!', 'mint', 'Pick a picture and a colour, then tap to fill or draw!', signal));
 
   const layout = document.createElement('div');
   layout.className = 'draw-layout';
 
+  // Left: ONLY 3 big friendly tools + 3 size dots + tidy actions
   const toolsPanel = document.createElement('div');
   toolsPanel.className = 'space-panel draw-tools';
   const toolGroup = document.createElement('div'); toolGroup.className = 'tool-group';
@@ -408,158 +418,243 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   drawActions.append(undoBtn, clearBtn, saveBtn, shelfBtn);
   toolsPanel.append(toolGroup, widthGroup, drawActions);
 
+  // Center: HUGE 4:3 dual-layer paper (Paint <canvas> under crisp transparent PNG lineart!)
   const mainCol = document.createElement('div');
   mainCol.className = 'draw-main';
+  const paperFrame = document.createElement('div');
+  paperFrame.className = 'paper-frame';
   const paperWrap = document.createElement('div');
   paperWrap.className = 'paper-wrap';
-  const NS = 'http://www.w3.org/2000/svg';
-  const paperSvg = document.createElementNS(NS, 'svg');
-  paperSvg.setAttribute('class', 'paper-svg');
-  paperSvg.setAttribute('viewBox', '0 0 1200 800');
   const paperCanvas = document.createElement('canvas');
   paperCanvas.className = 'paper-canvas';
-  paperCanvas.width = 1200;
-  paperCanvas.height = 800;
-  paperWrap.append(paperSvg, paperCanvas);
+  paperCanvas.width = PAPER_W;
+  paperCanvas.height = PAPER_H;
+  const lineartImg = document.createElement('img');
+  lineartImg.className = 'paper-lineart';
+  lineartImg.alt = '';
+  lineartImg.draggable = false;
+  paperWrap.append(paperCanvas, lineartImg);
+  paperFrame.appendChild(paperWrap);
   const paletteEl = document.createElement('div');
   paletteEl.className = 'draw-palette';
-  mainCol.append(paperWrap, paletteEl);
+  mainCol.append(paperFrame, paletteEl);
 
+  // Right: tight 2×6 grid showing ALL 12 colouring pages + Blank pill
   const picsPanel = document.createElement('div');
   picsPanel.className = 'space-panel draw-pics';
-  const picsGrid = document.createElement('div'); picsGrid.className = 'pics-grid';
-  const pager = document.createElement('div'); pager.className = 'pics-pager';
-  const prevPage = document.createElement('button'); prevPage.type = 'button'; prevPage.className = 'toy-pill toy-pill--sunny toy-pill--sm'; prevPage.textContent = '▲';
-  const nextPage = document.createElement('button'); nextPage.type = 'button'; nextPage.className = 'toy-pill toy-pill--sunny toy-pill--sm'; nextPage.textContent = '▼';
-  pager.append(prevPage, nextPage);
-  picsPanel.append(picsGrid, pager);
+  const blankBtn = document.createElement('button');
+  blankBtn.type = 'button';
+  blankBtn.className = 'toy-pill toy-pill--sky toy-pill--sm pics-blank-btn';
+  blankBtn.textContent = 'BLANK PAGE';
+  const picsGrid = document.createElement('div');
+  picsGrid.className = 'pics-grid';
+  picsPanel.append(blankBtn, picsGrid);
 
   layout.append(toolsPanel, mainCol, picsPanel);
   stage.appendChild(layout);
 
-  const ctx = paperCanvas.getContext('2d')!;
-  type DrawTool = 'fill' | 'brush' | 'crayon' | 'stamp-star' | 'stamp-heart' | 'eraser';
+  const ctx = paperCanvas.getContext('2d', { willReadFrequently: true })!;
+  const maskCanvas = document.createElement('canvas');
+  maskCanvas.width = PAPER_W;
+  maskCanvas.height = PAPER_H;
+  const maskCtx = maskCanvas.getContext('2d', { willReadFrequently: true })!;
+  let barrierMask = new Uint8Array(PAPER_W * PAPER_H);
+
+  type DrawTool = 'fill' | 'draw' | 'eraser';
   let drawColour = DRAW_PALETTE[0].hex;
   let drawTool: DrawTool = 'fill';
-  let brushWidth = 26;
-  let curTemplate = 0;
-  const history: Array<{ template: number; fills: string[]; canvas: string }> = [];
+  let brushWidth = 24;
+  let curPage = 0; // -1 = blank, 0..11 = COLOURING_PAGES[i]
+  const history: string[] = [];
 
-  const snapshot = () => ({
-    template: curTemplate,
-    fills: Array.from(paperSvg.querySelectorAll('.region')).map((r) => r.getAttribute('fill') ?? '#FFFDF6'),
-    canvas: paperCanvas.toDataURL(),
-  });
-  const pushHistory = () => {
-    history.push(snapshot());
-    if (history.length > 25) history.shift();
+  const resetPaperToCream = () => {
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.fillStyle = '#FFFDF6';
+    ctx.fillRect(0, 0, PAPER_W, PAPER_H);
   };
 
-  const checkDone = () => {
-    if (curTemplate < 0) return;
-    const regions = Array.from(paperSvg.querySelectorAll('.region'));
-    const filled = regions.filter((r) => r.getAttribute('fill') !== '#FFFDF6').length;
-    if (regions.length && filled === regions.length) {
-      burstElement(paperWrap, 22);
-      audio.celebrateChime();
-      audio.sayText(`Wow! You coloured the whole ${COLOUR_TEMPLATES[curTemplate].name.toLowerCase()}!`, 'happy');
+  const pushHistory = () => {
+    history.push(paperCanvas.toDataURL());
+    if (history.length > 20) history.shift();
+  };
+
+  const rebuildBarrierMask = () => {
+    barrierMask = new Uint8Array(PAPER_W * PAPER_H);
+    if (curPage < 0 || !lineartImg.complete || !lineartImg.naturalWidth) return;
+    maskCtx.clearRect(0, 0, PAPER_W, PAPER_H);
+    maskCtx.drawImage(lineartImg, 0, 0, PAPER_W, PAPER_H);
+    const data = maskCtx.getImageData(0, 0, PAPER_W, PAPER_H).data;
+    for (let i = 0; i < PAPER_W * PAPER_H; i++) {
+      if (data[i * 4 + 3] >= 90) barrierMask[i] = 1;
     }
   };
 
-  const fillRegion = (el: Element) => {
-    pushHistory();
-    el.setAttribute('fill', drawColour);
-    popElement(paperWrap);
-    const idx = DRAW_PALETTE.findIndex((c) => c.hex === drawColour);
-    audio.colourNote(idx >= 0 ? idx : 0);
-    audio.sayText(`${DRAW_PALETTE[idx >= 0 ? idx : 0].name}!`, 'happy');
-    checkDone();
+  const selectPage = (idx: number, announce: boolean) => {
+    curPage = idx;
+    blankBtn.classList.toggle('is-active', idx < 0);
+    picBtns.forEach((b, i) => b.classList.toggle('is-active', i === idx));
+    history.length = 0;
+    resetPaperToCream();
+    if (idx < 0) {
+      lineartImg.style.display = 'none';
+      lineartImg.removeAttribute('src');
+      barrierMask = new Uint8Array(PAPER_W * PAPER_H);
+      if (announce) audio.sayId('colours.drawBlank');
+      return;
+    }
+    const page = COLOURING_PAGES[idx];
+    lineartImg.style.display = 'block';
+    lineartImg.onload = () => {
+      if (!signal.aborted && curPage === idx) rebuildBarrierMask();
+    };
+    lineartImg.src = page.path;
+    if (lineartImg.complete && lineartImg.naturalWidth) rebuildBarrierMask();
+    if (announce) audio.sayText(`Colour the ${page.name.toLowerCase()}!`, 'waving');
   };
 
-  const buildTemplate = (idx: number) => {
-    paperSvg.innerHTML = '';
-    if (idx < 0) return;
-    COLOUR_TEMPLATES[idx].parts.forEach((part) => {
-      const el = document.createElementNS(NS, part.tag);
-      for (const [k, v] of Object.entries(part.attrs)) el.setAttribute(k, String(v));
-      el.setAttribute('class', 'region');
-      el.setAttribute('fill', '#FFFDF6');
-      el.setAttribute('stroke', '#141B3D');
-      el.setAttribute('stroke-width', '7');
-      el.setAttribute('stroke-linejoin', 'round');
-      el.addEventListener('click', (ev) => {
-        ev.stopPropagation();
-        if (drawTool === 'fill' || drawTool === 'brush') fillRegion(el);
-      });
-      paperSvg.appendChild(el);
-    });
+  /** Fast scanline stack flood-fill respecting outline barriers + 1px bleed under strokes */
+  const floodFillAt = (rawX: number, rawY: number, hex: string): boolean => {
+    let sx = Math.max(0, Math.min(PAPER_W - 1, Math.round(rawX)));
+    let sy = Math.max(0, Math.min(PAPER_H - 1, Math.round(rawY)));
+
+    // If tap lands right on an outline, nudge up to 7px to nearest open cell
+    if (barrierMask[sy * PAPER_W + sx]) {
+      let found = false;
+      for (let rad = 1; rad <= 7 && !found; rad++) {
+        for (let dy = -rad; dy <= rad && !found; dy++) {
+          for (let dx = -rad; dx <= rad && !found; dx++) {
+            const nx = sx + dx;
+            const ny = sy + dy;
+            if (nx >= 0 && nx < PAPER_W && ny >= 0 && ny < PAPER_H && !barrierMask[ny * PAPER_W + nx]) {
+              sx = nx; sy = ny; found = true;
+            }
+          }
+        }
+      }
+      if (!found) return false;
+    }
+
+    const img = ctx.getImageData(0, 0, PAPER_W, PAPER_H);
+    const d = img.data;
+    const [fr, fg, fb] = hexToRgb(hex);
+    const startIdx = (sy * PAPER_W + sx) * 4;
+    const sr = d[startIdx];
+    const sg = d[startIdx + 1];
+    const sb = d[startIdx + 2];
+
+    if (Math.abs(sr - fr) + Math.abs(sg - fg) + Math.abs(sb - fb) <= 12) {
+      return false;
+    }
+
+    const tol = 38;
+    const matches = (p: number): boolean => {
+      if (barrierMask[p]) return false;
+      const o = p * 4;
+      return Math.abs(d[o] - sr) + Math.abs(d[o + 1] - sg) + Math.abs(d[o + 2] - sb) <= tol;
+    };
+
+    const visited = new Uint8Array(PAPER_W * PAPER_H);
+    const stack: number[] = [sx, sy];
+    let paintedCount = 0;
+
+    while (stack.length) {
+      const y = stack.pop()!;
+      const xStart = stack.pop()!;
+      let x = xStart;
+      let p = y * PAPER_W + x;
+      if (visited[p] || !matches(p)) continue;
+
+      while (x > 0 && !visited[p - 1] && matches(p - 1)) {
+        x--;
+        p--;
+      }
+
+      let spanUp = false;
+      let spanDown = false;
+      while (x < PAPER_W && !visited[p] && matches(p)) {
+        visited[p] = 1;
+        const o = p * 4;
+        d[o] = fr; d[o + 1] = fg; d[o + 2] = fb; d[o + 3] = 255;
+        paintedCount++;
+
+        if (y > 0) {
+          const up = p - PAPER_W;
+          if (!spanUp && !visited[up] && matches(up)) {
+            stack.push(x, y - 1);
+            spanUp = true;
+          } else if (spanUp && (visited[up] || !matches(up))) {
+            spanUp = false;
+          }
+        }
+        if (y < PAPER_H - 1) {
+          const dn = p + PAPER_W;
+          if (!spanDown && !visited[dn] && matches(dn)) {
+            stack.push(x, y + 1);
+            spanDown = true;
+          } else if (spanDown && (visited[dn] || !matches(dn))) {
+            spanDown = false;
+          }
+        }
+        x++;
+        p++;
+      }
+    }
+
+    if (paintedCount === 0) return false;
+
+    // 1px bleed under crisp PNG outlines so zero pale halo shows between paint and ink
+    for (let y = 1; y < PAPER_H - 1; y++) {
+      const row = y * PAPER_W;
+      for (let x = 1; x < PAPER_W - 1; x++) {
+        const p = row + x;
+        if (!visited[p]) continue;
+        const neighbors = [p - 1, p + 1, p - PAPER_W, p + PAPER_W];
+        for (let k = 0; k < 4; k++) {
+          const np = neighbors[k];
+          if (!visited[np] && barrierMask[np]) {
+            const o = np * 4;
+            d[o] = fr; d[o + 1] = fg; d[o + 2] = fb; d[o + 3] = 255;
+          }
+        }
+      }
+    }
+
+    ctx.putImageData(img, 0, 0);
+    return true;
   };
 
-  // Pictures picker (Blank + 24 templates)
+  // Picker: ALL 12 real colouring pages in a tight 2×6 grid
   const picBtns: HTMLButtonElement[] = [];
-  const addPicBtn = (label: string, idx: number) => {
+  COLOURING_PAGES.forEach((page, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pic-btn';
-    const svg = document.createElementNS(NS, 'svg');
-    svg.setAttribute('viewBox', '0 0 1200 800');
-    if (idx < 0) {
-      svg.innerHTML = '<rect x="120" y="110" width="960" height="580" rx="40" fill="#FFFDF6" stroke="#141B3D" stroke-width="26"/>';
-    } else {
-      COLOUR_TEMPLATES[idx].parts.forEach((part) => {
-        const el = document.createElementNS(NS, part.tag);
-        for (const [k, v] of Object.entries(part.attrs)) el.setAttribute(k, String(v));
-        el.setAttribute('fill', '#FFFDF6');
-        el.setAttribute('stroke', '#141B3D');
-        el.setAttribute('stroke-width', '26');
-        svg.appendChild(el);
-      });
-    }
-    const span = document.createElement('span');
-    span.textContent = label.toUpperCase();
-    b.append(svg, span);
+    b.innerHTML = `<img src="${page.path}" alt="${page.name}" draggable="false"><span>${page.name.toUpperCase()}</span>`;
     b.addEventListener('click', () => {
-      pushHistory();
-      curTemplate = idx;
-      buildTemplate(idx);
-      ctx.clearRect(0, 0, 1200, 800);
-      picBtns.forEach((x, j) => x.classList.toggle('is-active', (j === 0 ? -1 : j - 1) === curTemplate));
       popElement(b);
-      audio.colourNote(2);
-      if (idx < 0) audio.sayId('colours.drawBlank');
-      else audio.sayText(`Colour the ${label.toLowerCase()}!`, 'waving');
+      audio.colourNote(i % 7);
+      selectPage(i, true);
     }, { signal });
     picsGrid.appendChild(b);
     picBtns.push(b);
-  };
-  addPicBtn('Blank', -1);
-  COLOUR_TEMPLATES.forEach((t, i) => addPicBtn(t.name, i));
+  });
+  blankBtn.addEventListener('click', () => {
+    popElement(blankBtn);
+    audio.colourNote(0);
+    selectPage(-1, true);
+  }, { signal });
 
-  let picPage = 0;
-  const PER_PAGE = 8;
-  const showPage = () => {
-    const pages = Math.ceil(picBtns.length / PER_PAGE);
-    picPage = ((picPage % pages) + pages) % pages;
-    picBtns.forEach((b, i) => { b.style.display = i >= picPage * PER_PAGE && i < (picPage + 1) * PER_PAGE ? '' : 'none'; });
-  };
-  prevPage.addEventListener('click', () => { picPage--; showPage(); audio.colourNote(0); }, { signal });
-  nextPage.addEventListener('click', () => { picPage++; showPage(); audio.colourNote(2); }, { signal });
-  showPage();
-
-  // Tools
+  // ONLY 3 chunky tools: FILL, DRAW, ERASE
   const TOOLS: Array<{ id: DrawTool; label: string; icon: string; assetId?: AssetId }> = [
     { id: 'fill', label: 'FILL', icon: '🪣', assetId: 'colours-tool-fill' },
-    { id: 'brush', label: 'BRUSH', icon: '🖌️', assetId: 'colours-tool-brush' },
-    { id: 'crayon', label: 'CRAYON', icon: '🖍️', assetId: 'colours-tool-crayon' },
-    { id: 'stamp-star', label: 'STAR', icon: '★' },
-    { id: 'stamp-heart', label: 'HEART', icon: '♥' },
+    { id: 'draw', label: 'DRAW', icon: '🖍️', assetId: 'colours-tool-crayon' },
     { id: 'eraser', label: 'ERASE', icon: '⌫', assetId: 'colours-tool-eraser' },
   ];
   const toolBtns: HTMLButtonElement[] = [];
   const selectTool = (id: DrawTool) => {
     drawTool = id;
-    paperCanvas.style.pointerEvents = id === 'fill' ? 'none' : 'auto';
     toolBtns.forEach((x) => x.classList.toggle('is-active', x.dataset.tool === id));
+    paperCanvas.style.cursor = id === 'fill' ? 'pointer' : 'crosshair';
   };
   TOOLS.forEach((t) => {
     const b = document.createElement('button');
@@ -571,17 +666,23 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       ? `<img class="tool-btn-img" src="${toolAsset.path}" alt="" draggable="false">`
       : `<span>${t.icon}</span>`;
     b.innerHTML = `${iconHtml}<span>${t.label}</span>`;
-    b.addEventListener('click', () => { popElement(b); selectTool(t.id); audio.colourNote(1); audio.sayText(`${t.label}!`, 'idle'); }, { signal });
+    b.addEventListener('click', () => {
+      popElement(b);
+      selectTool(t.id);
+      audio.colourNote(1);
+      audio.sayText(`${t.label}!`, 'idle');
+    }, { signal });
     toolGroup.appendChild(b);
     toolBtns.push(b);
   });
 
-  // Brush widths
-  [14, 26, 46].forEach((w) => {
+  // 3 Brush widths
+  [12, 24, 42].forEach((w) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `width-btn${w === brushWidth ? ' is-active' : ''}`;
-    b.innerHTML = `<span style="width:${Math.max(10, w * 0.55)}px;height:${Math.max(10, w * 0.55)}px"></span>`;
+    b.setAttribute('aria-label', w === 12 ? 'Small brush' : w === 24 ? 'Medium brush' : 'Big brush');
+    b.innerHTML = `<span style="width:${Math.max(10, w * 0.56)}px;height:${Math.max(10, w * 0.56)}px"></span>`;
     b.addEventListener('click', () => {
       brushWidth = w;
       popElement(b);
@@ -591,7 +692,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     widthGroup.appendChild(b);
   });
 
-  // 24-colour palette (tap OR drag directly onto any SVG region!)
+  // 12-colour palette (tap OR drag directly onto paper to flood-fill!)
   const colourBtns: HTMLButtonElement[] = [];
   DRAW_PALETTE.forEach((c, i) => {
     const b = document.createElement('button');
@@ -607,7 +708,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       if (isClickSuppressed()) return;
       selectSwatch();
       popElement(b);
-      audio.colourNote(i);
+      audio.colourNote(i % 7);
       audio.sayText(`${c.name}!`, 'happy');
     }, { signal });
 
@@ -616,7 +717,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       createGhost: () => {
         const g = document.createElement('div');
         g.className = 'drag-ghost-paint';
-        g.style.width = '68px'; g.style.height = '68px';
+        g.style.width = '64px'; g.style.height = '64px';
         g.style.background = c.hex;
         return g;
       },
@@ -624,21 +725,15 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       onDrop: (x, y, hit) => {
         if (!hit) return;
         selectSwatch();
-        // Temporarily ensure canvas doesn't mask SVG region hit-test
-        const prevPe = paperCanvas.style.pointerEvents;
-        paperCanvas.style.pointerEvents = 'none';
-        let region: Element | null = null;
-        try {
-          const target = document.elementFromPoint(x, y);
-          region = target?.closest?.('.region') ?? null;
-        } finally {
-          if (!region) paperCanvas.style.pointerEvents = prevPe;
-        }
-        if (region) {
-          selectTool('fill');
-          fillRegion(region);
-        } else {
+        selectTool('fill');
+        const pt = toCanvas(x, y);
+        pushHistory();
+        if (floodFillAt(pt.x, pt.y, c.hex)) {
+          popElement(paperWrap);
+          audio.colourNote(i % 7);
           audio.sayText(`${c.name}!`, 'happy');
+        } else {
+          history.pop();
         }
       },
       signal,
@@ -647,55 +742,26 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     colourBtns.push(b);
   });
 
-  // Canvas drawing with pointer capture & coalesced events
+  // Canvas pointer handling (tap to flood-fill, drag to draw/erase)
   let activePid: number | null = null;
   let lastPt: { x: number; y: number } | null = null;
 
   const toCanvas = (cx: number, cy: number) => {
     const r = paperCanvas.getBoundingClientRect();
-    return { x: ((cx - r.left) * 1200) / Math.max(1, r.width), y: ((cy - r.top) * 800) / Math.max(1, r.height) };
-  };
-
-  const drawStamp = (x: number, y: number, kind: 'stamp-star' | 'stamp-heart') => {
-    ctx.save();
-    ctx.translate(x, y);
-    ctx.fillStyle = drawColour;
-    ctx.strokeStyle = '#141B3D';
-    ctx.lineWidth = 5;
-    const s = brushWidth * 1.5;
-    ctx.beginPath();
-    if (kind === 'stamp-heart') {
-      ctx.moveTo(0, s * 0.75);
-      ctx.bezierCurveTo(-s * 1.2, -s * 0.15, -s * 0.55, -s * 1.05, 0, -s * 0.35);
-      ctx.bezierCurveTo(s * 0.55, -s * 1.05, s * 1.2, -s * 0.15, 0, s * 0.75);
-    } else {
-      for (let i = 0; i < 10; i++) {
-        const ang = -Math.PI / 2 + (i * Math.PI) / 5;
-        const rad = i % 2 ? s * 0.5 : s;
-        const px = Math.cos(ang) * rad;
-        const py = Math.sin(ang) * rad;
-        if (i === 0) ctx.moveTo(px, py);
-        else ctx.lineTo(px, py);
-      }
-      ctx.closePath();
-    }
-    ctx.fill();
-    ctx.stroke();
-    ctx.restore();
+    return {
+      x: ((cx - r.left) * PAPER_W) / Math.max(1, r.width),
+      y: ((cy - r.top) * PAPER_H) / Math.max(1, r.height),
+    };
   };
 
   const drawSeg = (a: { x: number; y: number }, b: { x: number; y: number }) => {
     ctx.save();
     ctx.lineCap = 'round';
     ctx.lineJoin = 'round';
-    if (drawTool === 'eraser') {
-      ctx.globalCompositeOperation = 'destination-out';
-      ctx.strokeStyle = 'rgba(0,0,0,1)';
-    } else {
-      ctx.strokeStyle = drawColour;
-      ctx.globalAlpha = drawTool === 'crayon' ? 0.74 : 1;
-    }
-    ctx.lineWidth = drawTool === 'crayon' ? brushWidth * 0.8 : brushWidth;
+    ctx.globalCompositeOperation = 'source-over';
+    ctx.strokeStyle = drawTool === 'eraser' ? '#FFFDF6' : drawColour;
+    ctx.globalAlpha = 1;
+    ctx.lineWidth = brushWidth;
     ctx.beginPath();
     ctx.moveTo(a.x, a.y);
     ctx.lineTo(b.x, b.y);
@@ -704,17 +770,23 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   };
 
   paperCanvas.addEventListener('pointerdown', (ev: PointerEvent) => {
-    if (drawTool === 'fill' || activePid !== null) return;
+    if (activePid !== null) return;
     audio.ensureAudio();
     ev.preventDefault();
-    pushHistory();
     const p = toCanvas(ev.clientX, ev.clientY);
-    if (drawTool === 'stamp-star' || drawTool === 'stamp-heart') {
-      drawStamp(p.x, p.y, drawTool);
-      audio.colourNote(4);
-      spawnBurst(ev.clientX, ev.clientY, 8);
+    if (drawTool === 'fill') {
+      pushHistory();
+      if (floodFillAt(p.x, p.y, drawColour)) {
+        const idx = DRAW_PALETTE.findIndex((c) => c.hex === drawColour);
+        audio.colourNote(idx >= 0 ? idx % 7 : 0);
+        audio.sayText(`${DRAW_PALETTE[idx >= 0 ? idx : 0].name}!`, 'happy');
+        burstElement(paperWrap, 8);
+      } else {
+        history.pop();
+      }
       return;
     }
+    pushHistory();
     activePid = ev.pointerId;
     lastPt = p;
     try { paperCanvas.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
@@ -744,22 +816,21 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
 
   undoBtn.addEventListener('click', () => {
     popElement(undoBtn);
-    const s = history.pop();
-    if (!s) { audio.sayId('colours.drawUndoEmpty'); return; }
-    curTemplate = s.template;
-    buildTemplate(s.template);
-    paperSvg.querySelectorAll('.region').forEach((r, i) => { if (s.fills[i]) r.setAttribute('fill', s.fills[i]); });
+    const snap = history.pop();
+    if (!snap) { audio.sayId('colours.drawUndoEmpty'); return; }
     const img = new Image();
-    img.onload = () => { ctx.clearRect(0, 0, 1200, 800); ctx.drawImage(img, 0, 0, 1200, 800); };
-    img.src = s.canvas;
+    img.onload = () => {
+      resetPaperToCream();
+      ctx.drawImage(img, 0, 0, PAPER_W, PAPER_H);
+    };
+    img.src = snap;
     audio.sayId('colours.drawUndo');
   }, { signal });
 
   clearBtn.addEventListener('click', () => {
     pushHistory();
     popElement(clearBtn);
-    ctx.clearRect(0, 0, 1200, 800);
-    buildTemplate(curTemplate);
+    resetPaperToCream();
     audio.happyChime();
     audio.sayId('colours.drawClear');
   }, { signal });
@@ -777,17 +848,13 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       out.width = w;
       out.height = h;
       const octx = out.getContext('2d')!;
-      octx.fillStyle = '#FFF6E5';
+      octx.fillStyle = '#FFFDF6';
       octx.fillRect(0, 0, w, h);
-      const svgText = new XMLSerializer().serializeToString(paperSvg);
-      const img = new Image();
-      img.onload = () => {
-        octx.drawImage(img, 0, 0, w, h);
-        octx.drawImage(paperCanvas, 0, 0, w, h);
-        onReady(out.toDataURL(mime, quality));
-      };
-      img.onerror = onFail;
-      img.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svgText)}`;
+      octx.drawImage(paperCanvas, 0, 0, w, h);
+      if (curPage >= 0 && lineartImg.complete && lineartImg.naturalWidth) {
+        octx.drawImage(lineartImg, 0, 0, w, h);
+      }
+      onReady(out.toDataURL(mime, quality));
     } catch {
       onFail();
     }
@@ -931,10 +998,10 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
 
   saveBtn.addEventListener('click', () => {
     popElement(saveBtn);
-    const label = curTemplate >= 0 ? COLOUR_TEMPLATES[curTemplate].name : 'Free Drawing';
+    const label = curPage >= 0 ? COLOURING_PAGES[curPage].name : 'Free Drawing';
     renderDrawingDataUrl(
       600,
-      400,
+      450,
       'image/jpeg',
       0.84,
       (url) => {
@@ -954,8 +1021,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     openArtShelf();
   }, { signal });
 
-  buildTemplate(0);
-  picBtns[1].classList.add('is-active');
+  selectPage(0, false);
   selectTool('fill');
   audio.sayId('colours.draw');
 }
@@ -1023,7 +1089,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
   let targetRgb: RgbTuple = pick(RGB_TARGETS);
   let celebrated = false;
   let sayTimer = 0;
-  signal.addEventListener('abort', () => window.clearTimeout(sayTimer));
+  signal.addEventListener('abort', () => window.clearTimeout(sayTimer), { once: true });
 
   const currentRgb = (): RgbTuple => [Number(rRow.input.value), Number(gRow.input.value), Number(bRow.input.value)];
 
@@ -1044,26 +1110,29 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
       Math.abs(rgb[2] - targetRgb[2]) < 42;
     const justMatched = close && !celebrated;
     if (justMatched) {
+      window.clearTimeout(sayTimer);
       celebrated = true;
       popElement(bigBlob);
       burstElement(bigBlob, 22);
       audio.celebrateChime();
-      audio.sayText(`Woof-hoo! You matched ${nearestColourName(targetRgb)}! Tap New Colour for another!`, 'happy');
+      audio.sayText(`Yay! You matched ${nearestColourName(targetRgb)}! Tap New Colour for another!`, 'happy');
     } else if (!close) {
       celebrated = false;
     }
     if (announce && !justMatched) audio.sayText(`${name}!`, 'happy');
   };
 
-  signal.addEventListener('abort', () => window.clearTimeout(sayTimer), { once: true });
-
   [rRow, gRow, bRow].forEach((row) => {
     row.input.addEventListener('input', () => {
-      update(false);
       window.clearTimeout(sayTimer);
-      sayTimer = window.setTimeout(() => {
-        if (!signal.aborted) audio.sayText(`${nearestColourName(currentRgb())}!`, 'happy');
-      }, 600);
+      update(false);
+      if (!celebrated) {
+        sayTimer = window.setTimeout(() => {
+          if (!signal.aborted && !celebrated) {
+            audio.sayText(`${nearestColourName(currentRgb())}!`, 'happy');
+          }
+        }, 600);
+      }
     }, { signal });
   });
 

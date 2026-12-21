@@ -256,31 +256,50 @@
 }
 
 .bond-pod--coral {
-  border-color: var(--coral);
-  background: radial-gradient(circle at 50% 42%, rgba(255, 107, 107, 0.28) 0%, rgba(31, 42, 92, 0.86) 72%);
+  border: 6px solid #FF4D5A;
+  background: radial-gradient(circle at 50% 42%, rgba(255, 86, 86, 0.48) 0%, rgba(152, 28, 46, 0.62) 85%);
 }
 
 .bond-pod--sky {
-  border-color: var(--sky);
-  background: radial-gradient(circle at 50% 42%, rgba(78, 168, 255, 0.28) 0%, rgba(31, 42, 92, 0.86) 72%);
+  border: 6px solid #4EA8FF;
+  background: radial-gradient(circle at 50% 42%, rgba(78, 168, 255, 0.48) 0%, rgba(26, 72, 164, 0.62) 85%);
 }
 
 .bond-pod--mystery {
-  border-color: var(--grape);
-  background: radial-gradient(circle at 50% 42%, rgba(155, 93, 229, 0.34) 0%, rgba(31, 42, 92, 0.88) 72%);
+  border: 6px solid var(--grape);
+  background: radial-gradient(circle at 50% 42%, rgba(155, 93, 229, 0.42) 0%, rgba(42, 32, 102, 0.78) 80%);
 }
 
 .bond-pod.is-active-box {
   transform: scale(1.03);
-  border-color: var(--sunny);
+}
+
+.bond-pod--coral.is-active-box {
+  border-color: #FF6B6B;
   box-shadow:
-    0 0 0 4px rgba(255, 201, 60, 0.6),
-    0 0 34px rgba(255, 201, 60, 0.45),
+    0 0 0 5px rgba(255, 107, 107, 0.8),
+    0 0 38px rgba(255, 107, 107, 0.72),
+    0 12px 24px rgba(0, 0, 0, 0.36);
+}
+
+.bond-pod--sky.is-active-box {
+  border-color: #4EA8FF;
+  box-shadow:
+    0 0 0 5px rgba(78, 168, 255, 0.8),
+    0 0 38px rgba(78, 168, 255, 0.72),
+    0 12px 24px rgba(0, 0, 0, 0.36);
+}
+
+.bond-pod--mystery.is-active-box {
+  border-color: var(--grape);
+  box-shadow:
+    0 0 0 5px rgba(155, 93, 229, 0.76),
+    0 0 36px rgba(155, 93, 229, 0.65),
     0 12px 24px rgba(0, 0, 0, 0.36);
 }
 
 .bond-pod.is-waiting-box {
-  opacity: 0.56;
+  opacity: 0.62;
   transform: scale(0.96);
 }
 
@@ -683,9 +702,10 @@
   transition: transform 0.12s ease, box-shadow 0.12s ease;
 }
 .up-btn-1 { background: linear-gradient(180deg, color-mix(in srgb, var(--coral) 74%, var(--starlight)) 0%, var(--coral) 54%, color-mix(in srgb, var(--coral) 82%, var(--space)) 100%); color: var(--starlight); text-shadow: 0 2px 0 var(--space); }
+.up-btn-5 { background: linear-gradient(180deg, color-mix(in srgb, var(--mint) 78%, var(--starlight)) 0%, var(--mint) 54%, color-mix(in srgb, var(--sunny) 35%, var(--mint)) 100%); color: var(--space); }
 .up-btn-10 { background: linear-gradient(180deg, color-mix(in srgb, var(--sky) 74%, var(--starlight)) 0%, var(--sky) 54%, color-mix(in srgb, var(--sky) 82%, var(--space)) 100%); color: var(--space); }
 .up-btn-100 { background: linear-gradient(180deg, color-mix(in srgb, var(--grape) 74%, var(--starlight)) 0%, var(--grape) 54%, color-mix(in srgb, var(--grape) 82%, var(--space)) 100%); color: var(--starlight); text-shadow: 0 2px 0 var(--space); }
-.up-btn:active { transform: translateY(4px) scale(0.97); box-shadow: inset 0 4px 0 rgba(255, 246, 229, 0.3), var(--shadow-toy-pressed); }
+.up-btn:active { transform: translateY(4px) scale(0.97); box-shadow: inset 0 4px 0 rgba(255, 246, 229, 0.3), var(--shadow-toy-press); }
 
 .bond-result-group {
   flex: none;

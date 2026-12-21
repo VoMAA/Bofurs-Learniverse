@@ -149,65 +149,33 @@
 .lab-moving { transition: transform 1.05s ease; touch-action: none; }
 .lab-stage.is-over { outline: 6px solid var(--sunny); outline-offset: -6px; }
 
-/* Spotter Scene */
-.spot-scene {
-  position: relative;
-  flex: 1 1 auto;
-  min-height: 240px;
-  overflow: hidden;
-  background: radial-gradient(circle at 50% 35%, rgba(78, 205, 196, 0.16) 0%, rgba(25, 34, 78, 0.78) 72%);
-}
-
-.spot-scene .scene-ground {
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 22%;
-  background: linear-gradient(180deg, rgba(78, 205, 196, 0.34) 0%, rgba(20, 27, 61, 0.45) 100%);
-  border-top: 5px solid var(--space);
-}
-
-.spot-scene-item {
-  position: absolute;
-  border: none;
-  background: transparent;
-  cursor: pointer;
-  padding: 0;
-  min-width: 72px;
-  min-height: 72px;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.spot-scene-item img,
-.spot-scene-item svg { width: 100%; height: 100%; object-fit: contain; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.42)); }
-.spot-scene-item.is-hint { animation: hint-pulse 0.8s ease 3; }
-.spot-scene-item.is-found { outline: 5px solid var(--sunny); border-radius: 24px; animation: hint-pulse 0.8s ease 2; }
-
 /* My Shape City */
-.city-canvas {
+.space-panel.city-canvas {
   position: relative;
   flex: 1 1 auto;
   min-height: 220px;
   overflow: hidden;
-  background-image: var(--bg-city-url);
+  background-color: var(--space);
+  background-image:
+    linear-gradient(180deg, rgba(20, 27, 61, 0.18) 0%, rgba(20, 27, 61, 0.04) 70%, rgba(20, 27, 61, 0.22) 100%),
+    var(--bg-city-url);
   background-size: cover;
   background-position: center bottom;
+  background-repeat: no-repeat;
   cursor: pointer;
 }
 
 .city-canvas.is-over { outline: 6px solid var(--sunny); outline-offset: -6px; }
-.city-piece-placed { position: absolute; width: 96px; height: 96px; cursor: grab; touch-action: none; }
-.city-piece-placed svg { width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 7px 10px rgba(0, 0, 0, 0.4)); }
+.city-piece-placed { position: absolute; width: clamp(112px, 12vw, 152px); height: clamp(112px, 12vw, 152px); cursor: grab; touch-action: none; }
+.city-piece-placed svg { width: 100%; height: 100%; pointer-events: none; filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.42)); }
 
+.city-tray-row { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .city-tray { display: flex; gap: 12px; justify-content: center; align-items: center; flex-wrap: wrap; }
 .city-tray.is-over { outline: 4px solid var(--sunny); border-radius: 26px; }
 
 .tray-piece {
-  width: 86px;
-  height: 86px;
+  width: 96px;
+  height: 96px;
   border-radius: 24px;
   border: var(--border-chunky);
   background: linear-gradient(180deg, rgba(50, 68, 146, 0.82) 0%, rgba(24, 34, 78, 0.92) 100%);
@@ -257,13 +225,8 @@
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.26);
 }
 
-.spot-scene-item--door {
-  min-width: 48px;
-  min-height: 54px;
-}
-
 @media (max-width: 900px) {
   .shape-sort-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
-  .spot-scene-item { transform: translateX(-50%) scale(0.76) !important; transform-origin: top center; }
-  .spot-scene-item--door { transform: translateX(-50%) scale(0.94) !important; }
+  .city-piece-placed { width: 88px; height: 88px; }
+  .tray-piece { width: 68px; height: 68px; }
 }

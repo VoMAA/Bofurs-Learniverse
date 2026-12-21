@@ -156,6 +156,10 @@ function bootstrap(): void {
   const root = document.getElementById('app-root');
   if (!root) return;
 
+  const rootStyle = document.documentElement.style;
+  rootStyle.setProperty('--bg-space-url', `url("${new URL('./assets/bg/space-scene.webp', document.baseURI).href}")`);
+  rootStyle.setProperty('--bg-city-url', `url("${new URL('./assets/shapes/city-bg.webp', document.baseURI).href}")`);
+
   document.body.classList.toggle('is-calm', storage.getCalmMode());
 
   const twinkleLayer = document.getElementById('twinkle-layer');

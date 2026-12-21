@@ -9,18 +9,19 @@ import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '.
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { pick, randInt, shuffle } from '../../core/utils';
-import { getAsset, type AssetAccent } from '../../data/assets';
+import { type AssetAccent } from '../../data/assets';
 import {
   CITY_PIECES,
+  CORE_SHAPES,
   ROLL_SOLIDS,
   SHAPE_DEFS,
   SHAPE_FILLS,
   SHAPE_PUZZLES,
-  SPOT_PROMPTS,
   STAMP_SOLIDS,
+  STARTER_CITY,
   basePoints,
-  faceSVG,
   ptsAttr,
+  rampSolidSVG,
   shapeSVG,
   solidSVG,
   xformPoints,
@@ -62,12 +63,12 @@ export function mountShapes(
         bofurTapId: 'shapes.bofurTap',
         destinations: [
           { id: 'detective', label: 'SIDES & CORNERS!', accent: 'sunny', assetId: 'hub-shapes-detective', previewSymbol: '△ □', onSelect: () => router.go('shapes', 'detective') },
-          { id: 'sticks', label: 'BUILD A SHAPE!', accent: 'mint', assetId: 'hub-shapes-sticks', previewSymbol: '⬡', onSelect: () => router.go('shapes', 'sticks') },
-          { id: 'puzzle', label: 'SHAPE PUZZLES!', accent: 'grape', assetId: 'hub-shapes-puzzle', previewSymbol: '◆ ◇', onSelect: () => router.go('shapes', 'puzzle') },
+          { id: 'sticks', label: 'BUILD A SHAPE!', accent: 'mint', assetId: 'hub-shapes-sticks', previewSymbol: '△ ■', onSelect: () => router.go('shapes', 'sticks') },
+          { id: 'puzzle', label: 'SHAPE PUZZLES!', accent: 'grape', assetId: 'hub-shapes-puzzle', previewSymbol: '★ ♥', onSelect: () => router.go('shapes', 'puzzle') },
           { id: 'lab', label: 'ROLL OR STACK?', accent: 'sky', assetId: 'hub-shapes-lab', previewSymbol: '● ◫', onSelect: () => router.go('shapes', 'lab') },
-          { id: 'spotter', label: 'FIND THE SHAPE!', accent: 'coral', assetId: 'hub-shapes-spotter', previewSymbol: '◎', onSelect: () => router.go('shapes', 'spotter') },
-          { id: 'city', label: 'MY SHAPE CITY', accent: 'sunny', assetId: 'hub-shapes-city', previewSymbol: '▲ ■', onSelect: () => router.go('shapes', 'city') },
+          { id: 'city', label: 'MY SHAPE CITY', accent: 'coral', assetId: 'hub-shapes-city', previewSymbol: '▲ ■', onSelect: () => router.go('shapes', 'city') },
         ],
+        gridVariant: '5',
         signal,
       }),
     );
@@ -83,7 +84,6 @@ export function mountShapes(
     case 'sticks': renderSticks(stage, signal); break;
     case 'puzzle': renderPuzzle(stage, signal); break;
     case 'lab': renderLab(stage, param === 'stamp', signal); break;
-    case 'spotter': renderSpotter(stage, signal); break;
     case 'city': renderCity(stage, signal); break;
     default: router.go('shapes', 'hub');
   }
@@ -155,7 +155,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
       const pile = document.createElement('div'); pile.className = 'space-panel sort-pile';
       const binB = document.createElement('button'); binB.type = 'button'; binB.className = 'space-panel shape-sort-bin';
 
-      binA.innerHTML = `<span class="bin-icon">${shapeSVG(byCorners ? 'triangle' : 'hexagon', byCorners ? SHAPE_FILLS.sunny : SHAPE_FILLS.mint)}</span><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">${byCorners ? '3 CORNERS' : 'STRAIGHT SIDES'}</span><span class="bin-items"></span>`;
+      binA.innerHTML = `<span class="bin-icon">${shapeSVG(byCorners ? 'triangle' : 'square', byCorners ? SHAPE_FILLS.sunny : SHAPE_FILLS.mint)}</span><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">${byCorners ? '3 CORNERS' : 'STRAIGHT SIDES'}</span><span class="bin-items"></span>`;
       binB.innerHTML = `<span class="bin-icon">${shapeSVG(byCorners ? 'square' : 'circle', byCorners ? SHAPE_FILLS.sky : SHAPE_FILLS.coral)}</span><span class="toy-pill toy-pill--grape toy-pill--sm toy-pill--banner">${byCorners ? '4 CORNERS' : 'CURVY SIDE'}</span><span class="bin-items"></span>`;
       layout.append(binA, pile, binB);
 
@@ -169,10 +169,10 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
         byCorners
           ? [
               { k: 'triangle', bin: 'a' }, { k: 'triangle', bin: 'a' }, { k: 'triangle', bin: 'a' },
-              { k: 'square', bin: 'b' }, { k: 'rectangle', bin: 'b' }, { k: 'diamond', bin: 'b' },
+              { k: 'square', bin: 'b' }, { k: 'rectangle', bin: 'b' }, { k: 'square', bin: 'b' },
             ]
           : [
-              { k: 'triangle', bin: 'a' }, { k: 'square', bin: 'a' }, { k: 'hexagon', bin: 'a' },
+              { k: 'triangle', bin: 'a' }, { k: 'square', bin: 'a' }, { k: 'rectangle', bin: 'a' },
               { k: 'circle', bin: 'b' }, { k: 'circle', bin: 'b' }, { k: 'circle', bin: 'b' },
             ],
       );
@@ -215,7 +215,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
         chip.className = 'sort-chip';
         chip.dataset.bin = item.bin;
         chip.dataset.kind = item.k;
-        chip.innerHTML = shapeSVG(item.k, pick(CANDY_FILLS), { rot: randInt(-24, 24) });
+        chip.innerHTML = shapeSVG(item.k, pick(CANDY_FILLS), { rot: randInt(-14, 14) });
         chip.addEventListener('click', () => {
           if (isClickSuppressed() || chip.classList.contains('is-sorted')) return;
           pile.querySelectorAll('.sort-chip').forEach((c) => c.classList.remove('is-selected'));
@@ -246,15 +246,13 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
       return;
     }
 
-    // COUNT SIDES or COUNT CORNERS
+    // COUNT SIDES or COUNT CORNERS (clean simple shapes, zero stretching, zero faces)
     const lvl = Math.max(storage.levelOf('attributes_sides_corners'), storage.levelOf('shapes_2d_varied'));
-    const pool: ShapeKind[] = mode === 'sides' ? ['triangle', 'square', 'rectangle', 'hexagon', 'circle'] : ['triangle', 'square', 'rectangle', 'hexagon'];
+    const pool: ShapeKind[] = mode === 'sides' ? CORE_SHAPES.slice() : ['triangle', 'square', 'rectangle'];
     const kind = pick(pool);
     const fill = pick(CANDY_FILLS);
-    const rot = storage.guidesOn('attributes_sides_corners') || lvl === 1 ? 0 : lvl === 2 ? randInt(-35, 35) : randInt(-65, 65);
-    const sx = lvl === 1 ? 1 : 0.8 + Math.random() * 0.4;
-    const sy = lvl === 1 ? 1 : 0.8 + Math.random() * 0.4;
-    const lean = lvl >= 3 ? pick(['', 'right', 'scalene'] as const) : '';
+    const rot = storage.guidesOn('attributes_sides_corners') || lvl === 1 ? 0 : randInt(-20, 20);
+    const lean: '' | 'right' = lvl >= 3 && kind === 'triangle' ? pick(['', 'right'] as const) : '';
 
     const stageBox = document.createElement('div'); stageBox.className = 'space-panel det-stage';
     const banner = document.createElement('div'); banner.className = 'toy-pill toy-pill--sunny toy-pill--banner'; banner.style.alignSelf = 'center';
@@ -270,7 +268,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
     let done = false;
 
     if (kind === 'circle') {
-      stageBox.innerHTML = `<svg viewBox="0 0 200 200"><ellipse class="det-shape-main det-curve" cx="100" cy="100" rx="${72 * sx}" ry="${72 * sy}" fill="${fill}" style="cursor:pointer" transform="rotate(${rot} 100 100)"/>${faceSVG()}</svg>`;
+      stageBox.innerHTML = `<svg viewBox="0 0 200 200"><circle class="det-shape-main det-curve" cx="100" cy="100" r="70" fill="${fill}" style="cursor:pointer"/></svg>`;
       banner.textContent = 'TAP THE CURVY SIDE!';
       audio.sayId('shapes.detCircle');
       stageBox.querySelector('.det-curve')!.addEventListener('click', (ev) => {
@@ -289,8 +287,8 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
       return;
     }
 
-    const pts = xformPoints(basePoints(kind, lean), rot, sx, sy);
-    let svgHtml = `<svg viewBox="0 0 200 200"><polygon class="det-shape-main" points="${ptsAttr(pts)}" fill="${fill}"/>${faceSVG()}`;
+    const pts = xformPoints(basePoints(kind, lean), rot, 1, 1);
+    let svgHtml = `<svg viewBox="0 0 200 200"><polygon class="det-shape-main" points="${ptsAttr(pts)}" fill="${fill}"/>`;
     if (mode === 'sides') {
       pts.forEach((a, i) => {
         const b = pts[(i + 1) % pts.length];
@@ -324,7 +322,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
           const said = mode === 'sides' ? d.straight : d.corners;
           banner.textContent = `${said} ${mode === 'sides' ? 'SIDES' : 'CORNERS'}! WHAT SHAPE IS IT?`;
           audio.sayText(`You counted ${said}! What shape is it?`, 'thinking');
-          const others = shuffle((Object.keys(SHAPE_DEFS) as ShapeKind[]).filter((k) => k !== kind && k !== 'trapezoid')).slice(0, 2);
+          const others = shuffle(CORE_SHAPES.filter((k) => k !== kind)).slice(0, 2);
           shuffle([kind, ...others]).forEach((k) => {
             choices.appendChild(
               makeShapeChoice(
@@ -388,7 +386,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
 
     const lvl = storage.levelOf('compose_shapes');
-    const kind = pick<ShapeKind>(lvl >= 2 ? ['triangle', 'square', 'rectangle', 'hexagon'] : ['triangle', 'square']);
+    const kind = pick<ShapeKind>(lvl >= 2 ? ['triangle', 'square', 'rectangle'] : ['triangle', 'square']);
     const pts = basePoints(kind);
     const total = pts.length;
     const prebuilt = lvl >= 2 && total >= 4 && Math.random() < 0.5 ? randInt(1, total - 2) : 0;
@@ -412,7 +410,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
       }
       let svg = '<svg viewBox="0 0 200 200">';
       if (done) {
-        svg += `<polygon points="${ptsAttr(pts)}" fill="${fill}" stroke="#141B3D" stroke-width="6" stroke-linejoin="round"/><g transform="translate(100 106) scale(0.58) translate(-100 -100)">${faceSVG()}</g>`;
+        svg += `<polygon points="${ptsAttr(pts)}" fill="${fill}" stroke="#141B3D" stroke-width="6" stroke-linejoin="round"/>`;
       }
       for (let i = 0; i < total; i++) {
         const a = pts[i];
@@ -451,7 +449,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
             done = true;
             if (!recorded) { storage.recordSkill('compose_shapes', true); recorded = true; }
             banner.textContent = `YOU BUILT A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
-            audio.sayText(`Woof-hoo! You built a ${SHAPE_DEFS[kind].name}!`, 'happy');
+            audio.sayText(`Yay! You built a ${SHAPE_DEFS[kind].name}!`, 'happy');
             runConfirm();
           } else {
             draw();
@@ -514,25 +512,20 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
   startRound();
 }
 
-/* ================= 3. SHAPE PUZZLES (TANGRAM + 45° ROTATE) ================= */
-function angleDiff(a: number, b: number, sym: number): number {
-  const d = Math.abs((((a - b) % sym) + sym) % sym);
-  return Math.min(d, sym - d);
-}
-
+/* ================= 3. SHAPE PUZZLES (DRAG & SNAP — ZERO ROTATION CHORE) ================= */
 function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeHead('SHAPE PUZZLES!', 'grape', 'Drag the pieces into the picture!', signal));
+  stage.appendChild(makeHead('SHAPE PUZZLES!', 'grape', 'Drag each shape right into its spot!', signal));
 
   const box = document.createElement('div');
   box.className = 'space-panel puzzle-box';
   const actions = document.createElement('div');
   actions.className = 'action-row';
-  const rotateBtn = document.createElement('button'); rotateBtn.type = 'button'; rotateBtn.className = 'toy-pill toy-pill--sunny toy-pill--action'; rotateBtn.textContent = '↻ TURN IT!';
   const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
-  actions.append(rotateBtn, nextBtn);
+  actions.append(nextBtn);
   stage.append(box, actions);
 
   let roundCtrl: AbortController | null = null;
+  let puzzleIdx = Math.floor(Math.random() * SHAPE_PUZZLES.length);
 
   const startRound = () => {
     roundCtrl?.abort();
@@ -540,8 +533,9 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
 
     const lvl = storage.levelOf('compose_shapes');
-    const puzzle = lvl >= 3 ? SHAPE_PUZZLES[2] : pick(SHAPE_PUZZLES.slice(0, 2));
-    const blank = lvl >= 2 && !storage.guidesOn('compose_shapes');
+    const puzzle = SHAPE_PUZZLES[puzzleIdx % SHAPE_PUZZLES.length];
+    puzzleIdx++;
+    const blank = lvl >= 3 && !storage.guidesOn('compose_shapes');
     let recorded = false;
     let done = false;
 
@@ -549,10 +543,8 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       ...p,
       slotX: p.slot[0],
       slotY: p.slot[1],
-      slotRot: p.rot,
       x: p.start[0],
       y: p.start[1],
-      rot: p.srot,
       placed: false,
     }));
     let selected: (typeof pieces)[number] | null = null;
@@ -571,38 +563,33 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       nextBtn.hidden = false;
       audio.celebrateChime();
       burstElement(box, 22);
-      audio.sayText(`Woof-hoo! You built the ${puzzle.name}!`, 'happy');
+      audio.sayText(`Yay! You built the ${puzzle.name}!`, 'happy');
     };
 
     const trySnap = (p: (typeof pieces)[number]) => {
       const dist = Math.hypot(p.x - p.slotX, p.y - p.slotY);
-      const sym = p.circle ? 360 : p.id === 'base' || p.id === 'body' ? 90 : p.id === 'door' ? 180 : 360;
-      const ad = p.circle ? 0 : angleDiff(p.rot, p.slotRot, sym);
-      // Generous touch-normalized magnetic snap (44 SVG units & 24 deg)
-      if (dist <= 44 && ad <= 24) {
-        p.x = p.slotX; p.y = p.slotY; p.rot = p.slotRot; p.placed = true;
+      if (dist <= 52) {
+        p.x = p.slotX; p.y = p.slotY; p.placed = true;
         audio.happyChime();
         audio.sayId('shapes.puzzleFits');
         checkDone();
         return;
       }
-      const nearOther = pieces.some((o) => o !== p && Math.hypot(p.x - o.slotX, p.y - o.slotY) <= 36);
+      const nearOther = pieces.some((o) => o !== p && Math.hypot(p.x - o.slotX, p.y - o.slotY) <= 38);
       if (nearOther) {
         if (!recorded) { storage.recordSkill('compose_shapes', false); recorded = true; }
         audio.tryChime();
         audio.sayId('shapes.puzzleWrongHole');
-      } else if (dist <= 74 && ad > 24) {
-        audio.sayId('shapes.puzzleTurnHint');
       }
     };
 
     const draw = () => {
       let svgHtml = '<svg viewBox="0 0 640 430" id="puzzle-board">';
       pieces.forEach((p) => {
-        svgHtml += `<g class="puzzle-slot${blank ? ' is-blank' : ''}" transform="translate(${p.slotX} ${p.slotY}) rotate(${p.slotRot})">${pieceMarkup(p)}</g>`;
+        svgHtml += `<g class="puzzle-slot${blank ? ' is-blank' : ''}" transform="translate(${p.slotX} ${p.slotY})">${pieceMarkup(p)}</g>`;
       });
       pieces.forEach((p) => {
-        svgHtml += `<g class="puzzle-piece${p.placed ? ' is-placed' : ''}${selected === p ? ' is-selected' : ''}" data-id="${p.id}" transform="translate(${p.x} ${p.y}) rotate(${p.rot})">${pieceMarkup(p)}</g>`;
+        svgHtml += `<g class="puzzle-piece${p.placed ? ' is-placed' : ''}${selected === p ? ' is-selected' : ''}" data-id="${p.id}" transform="translate(${p.x} ${p.y})">${pieceMarkup(p)}</g>`;
       });
       svgHtml += '</svg>';
       box.innerHTML = svgHtml;
@@ -625,7 +612,7 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
           selected = p;
           activePiecePid = ev.pointerId;
           board.querySelectorAll('.puzzle-piece').forEach((g) => g.classList.toggle('is-selected', g === el));
-          board.appendChild(el); // bring dragged piece to front
+          board.appendChild(el);
           const start = toSvg(ev);
           const offX = p.x - start.x;
           const offY = p.y - start.y;
@@ -638,10 +625,9 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
             e2.preventDefault();
             moved = true;
             const pt = toSvg(e2);
-            // Clamp inside SVG board with safe margin so rotated corners never clip off-screen
             p.x = Math.max(58, Math.min(582, Math.round(pt.x + offX)));
             p.y = Math.max(58, Math.min(372, Math.round(pt.y + offY)));
-            el.setAttribute('transform', `translate(${p.x} ${p.y}) rotate(${p.rot})`);
+            el.setAttribute('transform', `translate(${p.x} ${p.y})`);
           };
           const end = (e2: PointerEvent, cancelled: boolean) => {
             if (e2.pointerId !== pid) return;
@@ -664,24 +650,16 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       });
     };
 
-    rotateBtn.onclick = () => {
-      if (!selected || selected.placed) { audio.sayId('shapes.puzzlePickFirst'); return; }
-      popElement(rotateBtn);
-      selected.rot = (selected.rot + 45) % 360;
-      audio.playNote(560, 0.12, 0, 'triangle', 0.12);
-      trySnap(selected);
-      draw();
-    };
     nextBtn.onclick = () => { popElement(nextBtn); startRound(); };
 
     draw();
-    audio.sayText(`Drag the pieces to build the ${puzzle.name}! Tap Turn It to spin a piece!`, 'listening');
+    audio.sayText(`Drag each piece into the ${puzzle.name}!`, 'listening');
   };
 
   startRound();
 }
 
-/* ================= 4. ROLL OR STACK + STAMP IT ================= */
+/* ================= 4. ROLL OR STACK (60FPS KINEMATICS) + STAMP IT ================= */
 function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal): void {
   stage.appendChild(makeHead('ROLL OR STACK?', 'sky', 'Will it roll, stack, or slide?', signal));
 
@@ -697,6 +675,9 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
   body.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;';
   stage.append(tabs, body);
 
+  let rollIdx = 0;
+  const rollOrder: ReadonlyArray<'sphere' | 'cube' | 'cylinder' | 'cone'> = shuffle(['sphere', 'cube', 'cylinder', 'cone']);
+
   const runSub = () => {
     subCtrl?.abort();
     subCtrl = new AbortController();
@@ -706,22 +687,139 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
     body.innerHTML = '';
 
     if (!isStamp) {
-      const kind = pick(['sphere', 'cube', 'cylinder', 'cone'] as const);
+      const kind = rollOrder[rollIdx % rollOrder.length];
+      rollIdx++;
       const spec = ROLL_SOLIDS[kind];
       let done = false;
+      let rafId = 0;
+      sSig.addEventListener('abort', () => { if (rafId) cancelAnimationFrame(rafId); }, { once: true });
 
       const labBox = document.createElement('div'); labBox.className = 'space-panel lab-stage';
-      const drawRoll = (anim: boolean) => {
-        labBox.innerHTML = `<svg viewBox="0 0 640 360"><polygon points="90,290 560,290 560,170" fill="#4EA8FF" stroke="#141B3D" stroke-width="7" stroke-linejoin="round"/><rect x="470" y="238" width="90" height="52" fill="#4ECDC4" stroke="#141B3D" stroke-width="6"/><g transform="translate(200 190)"><g id="roll-solid" class="lab-moving"><g id="roll-spin">${solidSVG(kind)}</g></g></g></svg>`;
-        if (anim) {
-          requestAnimationFrame(() => {
-            const g = labBox.querySelector<SVGGElement>('#roll-solid')!;
-            const spin = labBox.querySelector<SVGGElement>('#roll-spin')!;
-            if (spec.behaviour === 'ROLL') { g.style.transform = 'translate(215px, 58px)'; spin.style.transition = 'transform 1.05s ease'; spin.style.transform = 'rotate(260deg)'; }
-            else if (spec.behaviour === 'SLIDE') { g.style.transform = 'translate(215px, 58px)'; }
-            else { g.style.transform = 'translate(315px, -24px)'; }
-          });
+      // Ramp geometry: high left (80, 128) sloping down right to flat floor at (380, 290) -> floor ends (600, 290)
+      const RAMP_X0 = 80, RAMP_Y0 = 128, RAMP_X1 = 380, FLOOR_Y = 290;
+      const dx = RAMP_X1 - RAMP_X0, dy = FLOOR_Y - RAMP_Y0;
+      const rampLen = Math.hypot(dx, dy);
+      const tx = dx / rampLen, ty = dy / rampLen; // unit tangent down ramp
+      const nx = ty, ny = -tx; // outward normal pointing up-right perpendicular to ramp
+      const rampDeg = (Math.atan2(dy, dx) * 180) / Math.PI;
+      const radius = kind === 'sphere' ? 40 : kind === 'cylinder' ? 38 : 36;
+      const baseH = kind === 'cone' ? 30 : 36;
+
+      const startX = RAMP_X0 + tx * 46 + nx * baseH;
+      const startY = RAMP_Y0 + ty * 46 + ny * baseH;
+      const stackStartX = 486;
+      const stackStartY = 86;
+
+      const solidSvgInner = rampSolidSVG(kind);
+      const renderScene = (x: number, y: number, rotDeg: number, scaleX = 1, scaleY = 1) => {
+        const isStack = spec.behaviour === 'STACK';
+        const showBase = isStack
+          ? `<rect x="436" y="${FLOOR_Y - 62}" width="100" height="62" rx="8" fill="#4ECDC4" stroke="#141B3D" stroke-width="6"/>`
+          : '';
+        const dropArrow = isStack && !done
+          ? `<path d="M486 154 L486 206 M472 192 L486 208 L500 192" fill="none" stroke="#FFC93C" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity="0.85"/>`
+          : '';
+        labBox.innerHTML =
+          `<svg viewBox="0 0 640 340">` +
+          // Floor line
+          `<rect x="24" y="${FLOOR_Y}" width="592" height="28" rx="12" fill="#2A3875" stroke="#141B3D" stroke-width="6"/>` +
+          // Wooden ramp
+          `<polygon points="${RAMP_X0},${FLOOR_Y} ${RAMP_X0},${RAMP_Y0} ${RAMP_X1},${FLOOR_Y}" fill="#D99B52" stroke="#141B3D" stroke-width="6" stroke-linejoin="round"/>` +
+          `<line x1="${RAMP_X0}" y1="${RAMP_Y0}" x2="${RAMP_X1}" y2="${FLOOR_Y}" stroke="#FFC93C" stroke-width="5" stroke-linecap="round"/>` +
+          showBase + dropArrow +
+          `<g id="phys-solid" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotDeg.toFixed(1)}) scale(${scaleX.toFixed(3)} ${scaleY.toFixed(3)})">${solidSvgInner}</g>` +
+          `</svg>`;
+      };
+
+      const initX = spec.behaviour === 'STACK' ? stackStartX : startX;
+      const initY = spec.behaviour === 'STACK' ? stackStartY : startY;
+      const initRot = spec.behaviour === 'SLIDE' ? rampDeg : 0;
+      renderScene(initX, initY, initRot);
+
+      const animatePhysics = (onDone: () => void) => {
+        const fast = prefersReducedMotion();
+        const solidEl = () => labBox.querySelector<SVGGElement>('#phys-solid');
+        let startTs = 0;
+
+        if (spec.behaviour === 'STACK') {
+          // Gravity drop onto teal block with crisp squash-and-bounce landing!
+          const restY = FLOOR_Y - 62 - 36;
+          const dur = fast ? 260 : 880;
+          const step = (ts: number) => {
+            if (sSig.aborted) return;
+            if (!startTs) startTs = ts;
+            const t = Math.min(1, (ts - startTs) / dur);
+            let y = restY;
+            let sx = 1, sy = 1;
+            if (t < 0.52) {
+              const p = t / 0.52;
+              y = stackStartY + (restY - stackStartY) * (p * p);
+            } else if (t < 0.68) {
+              const p = (t - 0.52) / 0.16;
+              const sq = Math.sin(p * Math.PI);
+              sx = 1 + sq * 0.16;
+              sy = 1 - sq * 0.16;
+              y = restY + sq * 5;
+            } else if (t < 0.88) {
+              const p = (t - 0.68) / 0.2;
+              const hop = Math.sin(p * Math.PI);
+              y = restY - hop * 18;
+            }
+            solidEl()?.setAttribute('transform', `translate(${stackStartX} ${y.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
+            if (t < 1) rafId = requestAnimationFrame(step);
+            else onDone();
+          };
+          rafId = requestAnimationFrame(step);
+          return;
         }
+
+        // Ramp -> flat floor rigid-body kinematics!
+        const sStart = 46;
+        const sEndRamp = rampLen;
+        const flatLen = 175;
+        const accel = fast ? 1400 : 390; // px/s² down ramp
+        let s = sStart;
+        let v = 0;
+        let last = 0;
+
+        const step = (ts: number) => {
+          if (sSig.aborted) return;
+          if (!last) last = ts;
+          const dt = Math.min(0.05, (ts - last) / 1000);
+          last = ts;
+          if (s < sEndRamp) {
+            v += accel * dt;
+            s += v * dt;
+          } else {
+            // Flat floor gentle friction deceleration
+            const decel = spec.behaviour === 'ROLL' ? 95 : 280;
+            v = Math.max(0, v - decel * dt);
+            s += v * dt;
+          }
+          const maxS = sEndRamp + flatLen;
+          if (s >= maxS || (s > sEndRamp + 20 && v <= 4)) {
+            onDone();
+            return;
+          }
+          let px: number, py: number, rotDeg: number;
+          if (s <= sEndRamp) {
+            px = RAMP_X0 + tx * s + nx * baseH;
+            py = RAMP_Y0 + ty * s + ny * baseH;
+            rotDeg = spec.behaviour === 'ROLL'
+              ? (((s - sStart) / radius) * 180) / Math.PI
+              : rampDeg;
+          } else {
+            const sf = s - sEndRamp;
+            px = RAMP_X1 + sf;
+            py = FLOOR_Y - baseH;
+            rotDeg = spec.behaviour === 'ROLL'
+              ? (((s - sStart) / radius) * 180) / Math.PI
+              : 0;
+          }
+          solidEl()?.setAttribute('transform', `translate(${px.toFixed(1)} ${py.toFixed(1)}) rotate(${rotDeg.toFixed(1)})`);
+          rafId = requestAnimationFrame(step);
+        };
+        rafId = requestAnimationFrame(step);
       };
 
       const row = document.createElement('div'); row.className = 'action-row';
@@ -740,28 +838,29 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
           popElement(b);
           const right = act === spec.behaviour;
           storage.recordSkill('shapes_3d_solid', right);
-          drawRoll(true);
-          window.setTimeout(() => {
+          choiceBtns.forEach((x) => { x.disabled = true; });
+          animatePhysics(() => {
             if (sSig.aborted) return;
             choiceBtns.forEach((x) => { x.hidden = true; });
             nextBtn.hidden = false;
-            if (right) { audio.celebrateChime(); burstElement(b, 18); }
+            if (right) { audio.celebrateChime(); burstElement(labBox, 18); }
             audio.sayText(`${right ? 'You guessed it! ' : 'Watch! '}${spec.why}`, right ? 'happy' : 'thinking');
-          }, prefersReducedMotion() ? 300 : 1150);
+          });
         }, { signal: sSig });
         row.appendChild(b);
         choiceBtns.push(b);
       });
       row.appendChild(nextBtn);
       body.append(labBox, row);
-      drawRoll(false);
       audio.sayText(`Here’s a ${spec.name}! Will it roll, stack, or slide?`, 'thinking');
     } else {
-      // STAMP IT
+      // STAMP IT — clear 3-stage Dip on Ink Pad → Move & Press Straight Down → Lift to Reveal Footprint!
       const st = pick(STAMP_SOLIDS);
       let stamped = false;
       let recorded = false;
       let done = false;
+      let animRaf = 0;
+      sSig.addEventListener('abort', () => { if (animRaf) cancelAnimationFrame(animRaf); }, { once: true });
 
       const labBox = document.createElement('div'); labBox.className = 'space-panel lab-stage';
       const choices = document.createElement('div'); choices.className = 'action-row';
@@ -772,81 +871,154 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
       controls.append(stampBtn, nextBtn);
       body.append(labBox, choices, controls);
 
-      const drawStamp = (revealed: boolean) => {
-        const mark =
-          st.face === 'circle'
-            ? `<circle r="62" fill="${st.colour}" stroke="#141B3D" stroke-width="7"/>`
-            : st.face === 'square'
-              ? `<rect x="-62" y="-62" width="124" height="124" fill="${st.colour}" stroke="#141B3D" stroke-width="7"/>`
-              : `<rect x="-84" y="-48" width="168" height="96" fill="${st.colour}" stroke="#141B3D" stroke-width="7"/>`;
-        labBox.innerHTML = `<svg viewBox="0 0 640 360"><rect class="stamp-paper" x="330" y="70" width="250" height="230" rx="18"/>${revealed ? `<g transform="translate(455 185)">${mark}</g>` : ''}<g transform="translate(150 165)"><g id="stamp-solid" class="lab-moving" style="cursor:grab">${solidSVG(st.solid)}</g></g></svg>`;
-        if (!revealed) {
-          const solidEl = labBox.querySelector<SVGElement>('#stamp-solid');
-          const paperEl = labBox.querySelector<SVGElement>('.stamp-paper');
-          if (solidEl) {
-            attachGhostDrag({
-              handle: solidEl,
-              canDrag: () => !stamped,
-              createGhost: () => {
-                const g = document.createElement('div');
-                g.style.width = '140px'; g.style.height = '140px';
-                g.innerHTML = `<svg viewBox="-95 -95 190 190">${solidSVG(st.solid)}</svg>`;
-                return g;
+      const markSvg =
+        st.face === 'circle'
+          ? `<circle r="54" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`
+          : st.face === 'square'
+            ? `<rect x="-54" y="-54" width="108" height="108" rx="4" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`
+            : `<rect x="-76" y="-42" width="152" height="84" rx="4" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`;
+
+      const buildStampSvg = () =>
+        `<svg viewBox="0 0 640 340">` +
+        // Glowing Paint Pad (left)
+        `<ellipse cx="145" cy="252" rx="86" ry="26" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>` +
+        `<ellipse cx="145" cy="246" rx="70" ry="18" fill="rgba(255,246,229,0.28)"/>` +
+        `<text x="145" y="302" text-anchor="middle" font-family="inherit" font-size="20" font-weight="800" fill="#FFF6E5">PAINT PAD</text>` +
+        // White Paper Card (right)
+        `<rect class="stamp-paper" x="315" y="168" width="260" height="114" rx="22" transform="skewX(-8)"/>` +
+        // Revealed 2D footprint directly underneath press zone (initially hidden)
+        `<g id="stamp-mark" transform="translate(455 215) scale(1 0.52)" opacity="0">${markSvg}</g>` +
+        // Animated splash rings
+        `<ellipse id="stamp-ring" cx="455" cy="215" rx="40" ry="20" fill="none" stroke="${st.colour}" stroke-width="6" opacity="0"/>` +
+        // 3D Solid Block (moves: hover left -> dip onto paint pad -> arc right -> press down -> lift straight up!)
+        `<g id="stamp-solid" transform="translate(145 148)" style="cursor:grab">${solidSVG(st.solid)}</g>` +
+        `</svg>`;
+
+      labBox.innerHTML = buildStampSvg();
+
+      const solidEl = labBox.querySelector<SVGGElement>('#stamp-solid')!;
+      const markEl = labBox.querySelector<SVGGElement>('#stamp-mark')!;
+      const ringEl = labBox.querySelector<SVGEllipseElement>('#stamp-ring')!;
+      const paperEl = labBox.querySelector<SVGElement>('.stamp-paper');
+
+      const showChoices = () => {
+        audio.happyChime();
+        audio.sayId('shapes.stampAsk');
+        choices.innerHTML = '';
+        shuffle(['circle', 'square', 'rectangle'] as const).forEach((k) => {
+          choices.appendChild(
+            makeShapeChoice(
+              k,
+              k === st.face ? SHAPE_FILLS.sunny : SHAPE_FILLS.sky,
+              (btn, picked) => {
+                if (done) return;
+                if (picked === st.face) {
+                  done = true;
+                  btn.classList.add('is-correct');
+                  if (!recorded) { storage.recordSkill('shapes_3d_solid', true); recorded = true; }
+                  audio.celebrateChime();
+                  burstElement(btn, 18);
+                  nextBtn.hidden = false;
+                  audio.sayText(`Yes! Stamping it makes a ${st.face}!`, 'happy');
+                } else {
+                  wobbleElement(btn);
+                  if (!recorded) { storage.recordSkill('shapes_3d_solid', false); recorded = true; }
+                  audio.tryChime();
+                  audio.sayId('shapes.stampTry');
+                }
               },
-              getDropTargets: () => (paperEl ? [{ el: paperEl, pad: 24 }] : [{ el: labBox, pad: 0 }]),
-              onDrop: (x, _y, hit) => {
-                const r = labBox.getBoundingClientRect();
-                if (hit || x > r.left + r.width * 0.42) doStamp();
-              },
-              signal: sSig,
-            });
-          }
-        }
+              sSig,
+            ),
+          );
+        });
       };
 
       const doStamp = () => {
         if (stamped) return;
         stamped = true;
         stampBtn.hidden = true;
-        const g = labBox.querySelector<SVGGElement>('#stamp-solid');
-        if (g) g.style.transform = 'translate(305px, 20px)';
-        window.setTimeout(() => {
+        const dur = prefersReducedMotion() ? 450 : 1950;
+        let t0 = 0;
+        let splashPlayed = false;
+
+        const lerp = (a: number, b: number, p: number) => a + (b - a) * p;
+        const step = (ts: number) => {
           if (sSig.aborted) return;
-          drawStamp(true);
-          audio.happyChime();
-          audio.sayId('shapes.stampAsk');
-          choices.innerHTML = '';
-          shuffle(['circle', 'square', 'rectangle'] as const).forEach((k) => {
-            choices.appendChild(
-              makeShapeChoice(
-                k,
-                k === st.face ? SHAPE_FILLS.sunny : SHAPE_FILLS.sky,
-                (btn, picked) => {
-                  if (done) return;
-                  if (picked === st.face) {
-                    done = true;
-                    btn.classList.add('is-correct');
-                    if (!recorded) { storage.recordSkill('shapes_3d_solid', true); recorded = true; }
-                    audio.celebrateChime();
-                    burstElement(btn, 18);
-                    nextBtn.hidden = false;
-                    audio.sayText(`Yes! Stamping it makes a ${st.face}!`, 'happy');
-                  } else {
-                    wobbleElement(btn);
-                    if (!recorded) { storage.recordSkill('shapes_3d_solid', false); recorded = true; }
-                    audio.tryChime();
-                    audio.sayId('shapes.stampTry');
-                  }
-                },
-                sSig,
-              ),
-            );
-          });
-        }, prefersReducedMotion() ? 240 : 620);
+          if (!t0) t0 = ts;
+          const u = Math.min(1, (ts - t0) / dur);
+          let x = 145, y = 148, sx = 1, sy = 1;
+          if (u < 0.22) {
+            // Stage 1: Dip down onto paint pad
+            const p = Math.sin((u / 0.22) * Math.PI);
+            y = lerp(148, 200, p);
+            sx = 1 + p * 0.08;
+            sy = 1 - p * 0.08;
+          } else if (u < 0.48) {
+            // Stage 2a: Arc smoothly over to the paper
+            const p = (u - 0.22) / 0.26;
+            const e = p * p * (3 - 2 * p);
+            x = lerp(145, 455, e);
+            y = lerp(148, 128, e) - Math.sin(p * Math.PI) * 34;
+          } else if (u < 0.68) {
+            // Stage 2b: Press straight down onto paper!
+            const p = (u - 0.48) / 0.2;
+            const e = p * p;
+            x = 455;
+            y = lerp(128, 192, e);
+            if (p > 0.78) {
+              const sq = (p - 0.78) / 0.22;
+              sx = 1 + sq * 0.12;
+              sy = 1 - sq * 0.12;
+            }
+          } else if (u < 0.88) {
+            // Stage 3: Lift straight up revealing wet painted footprint underneath!
+            if (!splashPlayed) {
+              splashPlayed = true;
+              audio.playNote(320, 0.14, 0, 'triangle', 0.16);
+              markEl.setAttribute('opacity', '1');
+            }
+            const p = (u - 0.68) / 0.2;
+            const e = 1 - (1 - p) * (1 - p);
+            x = 455;
+            y = lerp(192, 92, e);
+            ringEl.setAttribute('opacity', String(Math.max(0, 1 - p)));
+            ringEl.setAttribute('rx', String(40 + p * 68));
+            ringEl.setAttribute('ry', String(20 + p * 28));
+          } else {
+            // Settle nicely above footprint so child sees both block & print clearly!
+            x = 455;
+            y = 92;
+            ringEl.setAttribute('opacity', '0');
+          }
+          solidEl.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
+          if (u < 1) animRaf = requestAnimationFrame(step);
+          else {
+            // Gently open print flat for crisp shape recognition!
+            markEl.setAttribute('transform', 'translate(455 215) scale(1 0.82)');
+            showChoices();
+          }
+        };
+        animRaf = requestAnimationFrame(step);
       };
 
+      attachGhostDrag({
+        handle: solidEl,
+        canDrag: () => !stamped,
+        createGhost: () => {
+          const g = document.createElement('div');
+          g.style.width = '140px'; g.style.height = '140px';
+          g.innerHTML = `<svg viewBox="-95 -95 190 190">${solidSVG(st.solid)}</svg>`;
+          return g;
+        },
+        getDropTargets: () => (paperEl ? [{ el: paperEl, pad: 24 }] : [{ el: labBox, pad: 0 }]),
+        onDrop: (x, _y, hit) => {
+          const r = labBox.getBoundingClientRect();
+          if (hit || x > r.left + r.width * 0.42) doStamp();
+        },
+        signal: sSig,
+      });
+
       stampBtn.addEventListener('click', () => { popElement(stampBtn); doStamp(); }, { signal: sSig });
-      drawStamp(false);
       audio.sayId('shapes.stampPrompt');
     }
   };
@@ -856,88 +1028,26 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
   runSub();
 }
 
-/* ================= 5. FIND THE SHAPE (SPATIAL SPOTTER) ================= */
-function renderSpotter(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeHead('FIND THE SHAPE!', 'coral', 'Listen carefully and find the shape!', signal));
-
-  const scene = document.createElement('div');
-  scene.className = 'space-panel spot-scene';
-  const nextRow = document.createElement('div'); nextRow.className = 'action-row';
-  const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
-  nextRow.appendChild(nextBtn);
-  stage.append(scene, nextRow);
-
-  const items = [
-    { id: 'sun', label: 'circle', x: 25, y: 6, w: 88, html: shapeSVG('circle', SHAPE_FILLS.sunny, { face: true }) },
-    { id: 'moon', label: 'circle', x: 85, y: 6, w: 90, html: `<img src="${getAsset('home-moon').path}" alt="">` },
-    { id: 'star', label: 'star', x: 64, y: 8, w: 76, html: '<svg viewBox="0 0 200 200"><polygon points="100,18 124,76 186,80 138,120 154,182 100,148 46,182 62,120 14,80 76,76" fill="#FFC93C" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/></svg>' },
-    { id: 'rocket', label: 'rocket', x: 25, y: 34, w: 104, html: `<img src="${getAsset('home-rocket').path}" alt="">` },
-    { id: 'bofur', label: 'Bofur', x: 13, y: 58, w: 96, html: `<img src="${getAsset('bofur-astronaut').path}" alt="">` },
-    { id: 'roof', label: 'triangle', x: 63, y: 22, w: 126, html: shapeSVG('triangle', SHAPE_FILLS.coral) },
-    { id: 'house', label: 'square', x: 63, y: 45, w: 118, html: shapeSVG('square', SHAPE_FILLS.sky) },
-    { id: 'door', label: 'rectangle', x: 63, y: 58, w: 48, html: shapeSVG('rectangle', SHAPE_FILLS.grape, { sy: 1.35 }) },
-    { id: 'ball', label: 'circle', x: 27, y: 70, w: 74, html: shapeSVG('circle', SHAPE_FILLS.coral, { face: true }) },
-    { id: 'planet', label: 'circle', x: 86, y: 50, w: 108, html: `<img src="${getAsset('planet-counting').path}" alt="">` },
-    { id: 'box', label: 'square', x: 42, y: 47, w: 76, html: shapeSVG('square', SHAPE_FILLS.mint) },
-  ];
-
-  const startRound = () => {
-    const prompt = pick(SPOT_PROMPTS);
-    let recorded = false;
-    let done = false;
-    nextBtn.hidden = true;
-    scene.innerHTML = '<span class="scene-ground" aria-hidden="true"></span>';
-
-    items.forEach((item) => {
-      const b = document.createElement('button');
-      b.type = 'button';
-      b.className = `spot-scene-item${item.id === 'door' ? ' spot-scene-item--door' : ''}`;
-      b.dataset.id = item.id;
-      b.style.left = `${item.x}%`;
-      b.style.top = `${item.y}%`;
-      b.style.width = `${item.w}px`;
-      b.style.height = `${item.w}px`;
-      b.style.transform = 'translateX(-50%)';
-      if (item.id === 'roof') b.style.zIndex = '2';
-      if (item.id === 'door') b.style.zIndex = '3';
-      b.setAttribute('aria-label', item.label);
-      b.innerHTML = item.html;
-      b.addEventListener('click', () => {
-        if (done) return;
-        if (item.id === prompt.target) {
-          done = true;
-          b.classList.add('is-found');
-          if (!recorded) { storage.recordSkill('spatial_positions', true); recorded = true; }
-          audio.celebrateChime();
-          burstElement(b, 18);
-          nextBtn.hidden = false;
-          audio.sayId('shapes.spotWin');
-        } else {
-          wobbleElement(b);
-          if (!recorded) { storage.recordSkill('spatial_positions', false); recorded = true; }
-          audio.gentleTry(`That’s the ${item.label}. ${prompt.say}`);
-          const targetEl = scene.querySelector<HTMLElement>(`[data-id="${prompt.target}"]`);
-          if (targetEl) { targetEl.classList.remove('is-hint'); void targetEl.offsetWidth; targetEl.classList.add('is-hint'); }
-        }
-      }, { signal });
-      scene.appendChild(b);
-    });
-    audio.sayText(prompt.say, 'listening');
-  };
-
-  nextBtn.addEventListener('click', () => { popElement(nextBtn); startRound(); }, { signal });
-  startRound();
-}
-
-/* ================= 6. MY SHAPE CITY ================= */
+/* ================= 5. MY SHAPE CITY ================= */
 function renderCity(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('MY SHAPE CITY', 'sunny', 'Drag blocks onto the skyline to build your Shape City!', signal));
 
+  if (storage.getShapeCity().length === 0) {
+    storage.setShapeCity(STARTER_CITY.map((p) => ({ ...p })));
+  }
+
   const canvas = document.createElement('div');
   canvas.className = 'space-panel city-canvas';
+  const trayRow = document.createElement('div');
+  trayRow.className = 'city-tray-row';
   const tray = document.createElement('div');
   tray.className = 'city-tray';
-  stage.append(canvas, tray);
+  const resetBtn = document.createElement('button');
+  resetBtn.type = 'button';
+  resetBtn.className = 'toy-pill toy-pill--sky toy-pill--sm';
+  resetBtn.textContent = '↻ STARTER TOWN';
+  trayRow.append(tray, resetBtn);
+  stage.append(canvas, trayRow);
 
   const POOL = 5;
   let picked: string | null = null;
@@ -964,8 +1074,8 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
         return;
       }
       const r = canvas.getBoundingClientRect();
-      const x = Math.max(0, Math.min(88, ((cx - r.left) / r.width) * 100 - 4));
-      const y = Math.max(0, Math.min(76, ((cy - r.top) / r.height) * 100 - 8));
+      const x = Math.max(0, Math.min(86, ((cx - r.left) / r.width) * 100 - 6));
+      const y = Math.max(0, Math.min(72, ((cy - r.top) / r.height) * 100 - 10));
       placed.push({ kind, x: Math.round(x * 10) / 10, y: Math.round(y * 10) / 10 });
       storage.setShapeCity(placed);
       picked = null;
@@ -1008,8 +1118,8 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
         if (Math.hypot(ev.clientX - sx, ev.clientY - sy) > 12) moved = true;
         if (!moved) return;
         const r = canvas.getBoundingClientRect();
-        st.x = Math.round(Math.max(0, Math.min(88, ((ev.clientX - r.left) / r.width) * 100 - 4)) * 10) / 10;
-        st.y = Math.round(Math.max(0, Math.min(76, ((ev.clientY - r.top) / r.height) * 100 - 8)) * 10) / 10;
+        st.x = Math.round(Math.max(0, Math.min(86, ((ev.clientX - r.left) / r.width) * 100 - 6)) * 10) / 10;
+        st.y = Math.round(Math.max(0, Math.min(72, ((ev.clientY - r.top) / r.height) * 100 - 10)) * 10) / 10;
         d.style.left = `${st.x}%`;
         d.style.top = `${st.y}%`;
         const tr = tray.getBoundingClientRect();
@@ -1063,7 +1173,7 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
         canDrag: () => stockOf(def.id) > 0,
         createGhost: () => {
           const g = document.createElement('div');
-          g.style.width = '98px'; g.style.height = '98px';
+          g.style.width = '124px'; g.style.height = '124px';
           g.innerHTML = def.svg;
           return g;
         },
@@ -1080,6 +1190,13 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
       placeAt(picked, ev.clientX, ev.clientY);
     }, { signal: dSig });
   };
+
+  resetBtn.addEventListener('click', () => {
+    popElement(resetBtn);
+    audio.happyChime();
+    storage.setShapeCity(STARTER_CITY.map((p) => ({ ...p })));
+    drawAll();
+  }, { signal });
 
   drawAll();
   audio.sayId('shapes.cityHub');

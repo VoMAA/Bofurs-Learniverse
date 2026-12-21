@@ -36,6 +36,8 @@ const SENTENCE_END_CLIPS = new Set<string>(
  */
 export function normalizeSpokenText(text: string): string {
   return text
+    .replace(/\bBofur([’']s)\b/gi, 'Boh-fur$1')
+    .replace(/\bBofur\b/gi, 'Boh-fur')
     .replace(/\bLetter\s+z\b/gi, 'Letter zee')
     .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zee')
     .replace(/\+(\d+)/g, 'plus $1');
@@ -54,6 +56,8 @@ class AudioEngine {
   private inflightBuffers = new Map<string, Promise<AudioBuffer | null>>();
   private missingClips = new Set<string>();
   private speakSeq = 0;
+  private resolveCurrentSpeech: (() => void) | null = null;
+  private ttsFallbackTimer = 0;
 
   constructor() {
     this.muted = storage.getMuted();
@@ -204,8 +208,17 @@ class AudioEngine {
     }
   }
 
+  private settleCurrentSpeech(): void {
+    window.clearTimeout(this.ttsFallbackTimer);
+    this.ttsFallbackTimer = 0;
+    const fn = this.resolveCurrentSpeech;
+    this.resolveCurrentSpeech = null;
+    if (fn) fn();
+  }
+
   public stopSpeech(): void {
     this.speakSeq += 1;
+    this.settleCurrentSpeech();
     this.stopActiveClipPlayback();
     if (Capacitor.isNativePlatform()) {
       void TextToSpeech.stop().catch(() => {});
@@ -219,54 +232,80 @@ class AudioEngine {
     }
   }
 
-  public sayId(id: BofurLineId, opts?: { silentBubbleOnly?: boolean }): void {
-    this.sayLine(BOFUR_LINES[id], opts);
+  public sayId(id: BofurLineId, opts?: { silentBubbleOnly?: boolean }): Promise<void> {
+    return this.sayLine(BOFUR_LINES[id], opts);
   }
 
   public sayText(
     text: string,
     pose: BofurPose = 'idle',
     opts?: { id?: string; spoken?: string; silentBubbleOnly?: boolean },
-  ): void {
-    this.sayLine(makeDynamicLine(opts?.id ?? 'dynamic', text, pose, opts?.spoken), opts);
+  ): Promise<void> {
+    return this.sayLine(makeDynamicLine(opts?.id ?? 'dynamic', text, pose, opts?.spoken), opts);
   }
 
-  public gentleTry(text: string, spoken?: string): void {
+  public gentleTry(text: string, spoken?: string): Promise<void> {
     this.tryChime();
-    this.sayText(text, 'try-again', { id: 'gentle-try', spoken });
+    return this.sayText(text, 'try-again', { id: 'gentle-try', spoken });
   }
 
-  public repeatLast(): void {
-    this.sayLine(this.lastLine);
+  public repeatLast(): Promise<void> {
+    return this.sayLine(this.lastLine);
   }
 
-  public sayLine(line: BofurLine, opts?: { silentBubbleOnly?: boolean }): void {
+  public sayLine(line: BofurLine, opts?: { silentBubbleOnly?: boolean }): Promise<void> {
     this.lastLine = line;
     this.speechListeners.forEach((fn) => fn(line));
-    if (this.muted || opts?.silentBubbleOnly) return;
+    if (this.muted || opts?.silentBubbleOnly) return Promise.resolve();
 
     const seq = ++this.speakSeq;
+    this.settleCurrentSpeech();
     this.stopActiveClipPlayback();
     const spokenText = (line.spoken ?? line.text)
       .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/gu, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!spokenText) return;
+    if (!spokenText) return Promise.resolve();
 
-    // 1. Primary voice: pre-rendered offline Google Flow "Puck" clips (static & dynamic sequences)
-    const clipIds = resolvePuckClipSequence(spokenText, line.id);
-    if (clipIds && clipIds.length > 0 && clipIds.every((id) => !this.missingClips.has(id))) {
-      void this.playPuckSequence(clipIds, seq).then((status) => {
-        // Only fall back to OS TTS if an audio clip genuinely failed to load (never on browser autoplay block)
-        if (status === 'missing' && seq === this.speakSeq && !this.muted) {
-          this.speakTTS(spokenText);
+    return new Promise<void>((resolve) => {
+      let done = false;
+      const finish = () => {
+        if (done) return;
+        done = true;
+        if (seq === this.speakSeq) {
+          window.clearTimeout(this.ttsFallbackTimer);
+          this.ttsFallbackTimer = 0;
+          this.resolveCurrentSpeech = null;
         }
-      });
-      return;
-    }
+        resolve();
+      };
+      this.resolveCurrentSpeech = finish;
 
-    // 2. Fallback to offline TTS ONLY for arbitrary user-typed custom tracing names
-    this.speakTTS(spokenText);
+      // Safety ceiling so awaiting callers can never hang forever on buggy browsers
+      const wordCount = Math.max(1, spokenText.split(/\s+/).length);
+      this.ttsFallbackTimer = window.setTimeout(finish, Math.max(3500, wordCount * 900 + 2500));
+
+      // 1. Primary voice: pre-rendered offline Bofur clips (static & dynamic sequences)
+      const clipIds = resolvePuckClipSequence(spokenText, line.id);
+      if (clipIds && clipIds.length > 0 && clipIds.every((id) => !this.missingClips.has(id))) {
+        void this.playPuckSequence(clipIds, seq).then((status) => {
+          if (seq !== this.speakSeq) {
+            finish();
+            return;
+          }
+          // Only fall back to OS TTS if an audio clip genuinely failed to load (never on browser autoplay block)
+          if (status === 'missing' && !this.muted) {
+            this.speakTTS(spokenText, seq, finish);
+          } else {
+            finish();
+          }
+        });
+        return;
+      }
+
+      // 2. Fallback to offline TTS ONLY for arbitrary user-typed custom tracing names or missing clips
+      this.speakTTS(spokenText, seq, finish);
+    });
   }
 
   private async loadAudioBuffer(clipId: string, ctx: AudioContext): Promise<AudioBuffer | null> {
@@ -299,9 +338,9 @@ class AudioEngine {
   }
 
   private async playPuckSequence(clipIds: string[], seq: number): Promise<'played' | 'blocked' | 'missing'> {
-    // Single clip: prefer HTMLAudioElement with pitch-preserving playbackRate for exact Puck timbre
+    // Single clip: prefer HTMLAudioElement with pitch-preserving playbackRate for exact voice timbre
     if (clipIds.length === 1) {
-      const single = await this.tryPlayHtmlClip(clipIds[0], seq);
+      const single = await this.tryPlayHtmlClip(clipIds[0], seq, true);
       if (single !== 'missing') return single;
     }
 
@@ -333,6 +372,19 @@ class AudioEngine {
             when += buffers[i].duration / rate + gap;
           }
           this.activeSources = sources;
+          const lastSrc = sources[sources.length - 1];
+          await new Promise<void>((resolve) => {
+            if (!lastSrc || seq !== this.speakSeq) {
+              resolve();
+              return;
+            }
+            const totalMs = Math.max(80, Math.ceil((when - ctx.currentTime) * 1000) + 120);
+            const guard = window.setTimeout(resolve, totalMs);
+            lastSrc.onended = () => {
+              window.clearTimeout(guard);
+              resolve();
+            };
+          });
           return 'played';
         }
       }
@@ -350,7 +402,7 @@ class AudioEngine {
   private tryPlayHtmlClip(
     clipId: string,
     seq: number,
-    waitForEnd = false,
+    waitForEnd = true,
   ): Promise<'played' | 'blocked' | 'missing'> {
     return new Promise((resolve) => {
       if (seq !== this.speakSeq || this.muted) {
@@ -381,7 +433,7 @@ class AudioEngine {
         if (waitForEnd) {
           el.addEventListener('ended', () => finish('played'), { once: true });
           el.addEventListener('pause', () => {
-            if (seq !== this.speakSeq || this.muted) finish('played');
+            if (seq !== this.speakSeq || this.muted || el.ended) finish('played');
           });
         }
 
@@ -409,9 +461,12 @@ class AudioEngine {
     return storage.getVoiceSpeed() === 'normal' ? 1.0 : 0.9;
   }
 
-  private speakTTS(rawText: string): void {
+  private speakTTS(rawText: string, seq: number, onDone?: () => void): void {
     const text = normalizeSpokenText(rawText);
     const rate = this.getSpeechRate();
+    const finish = () => {
+      if (seq === this.speakSeq) onDone?.();
+    };
 
     if (Capacitor.isNativePlatform()) {
       void TextToSpeech.stop()
@@ -424,22 +479,29 @@ class AudioEngine {
             pitch: 1.12,
             volume: 1.0,
             category: 'ambient',
-          }).catch(() => {
-            void TextToSpeech.speak({
-              text,
-              lang: 'en-US',
-              rate,
-              pitch: 1.12,
-              volume: 1.0,
-              category: 'ambient',
-            }).catch(() => {});
-          });
+          })
+            .then(finish)
+            .catch(() => {
+              void TextToSpeech.speak({
+                text,
+                lang: 'en-US',
+                rate,
+                pitch: 1.12,
+                volume: 1.0,
+                category: 'ambient',
+              })
+                .then(finish)
+                .catch(finish);
+            });
         });
       return;
     }
 
     try {
-      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') return;
+      if (!('speechSynthesis' in window) || typeof SpeechSynthesisUtterance === 'undefined') {
+        finish();
+        return;
+      }
       window.speechSynthesis.cancel();
       const u = new SpeechSynthesisUtterance(text);
       const voices = window.speechSynthesis.getVoices?.() ?? [];
@@ -456,9 +518,11 @@ class AudioEngine {
       }
       u.rate = rate;
       u.pitch = 1.12;
+      u.onend = finish;
+      u.onerror = finish;
       window.speechSynthesis.speak(u);
     } catch {
-      // Speech synthesis unavailable; speech bubble remains visible
+      finish();
     }
   }
 }

@@ -67,7 +67,7 @@ html, body {
   width: 100%;
   background-color: var(--space);
   color: var(--starlight);
-  font-family: "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  font-family: "Fredoka", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
   font-size: 22px;
   line-height: 1.2;
   -webkit-tap-highlight-color: transparent;

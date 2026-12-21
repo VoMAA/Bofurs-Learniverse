@@ -11,9 +11,7 @@ import { storage } from '../../core/storage';
 import { pick, sample, shuffle } from '../../core/utils';
 import { getAsset, type AssetAccent } from '../../data/assets';
 import {
-  MOON_PHASES,
   SPACE_PLANETS,
-  SPOT_OBJECTS,
   STATION_TREASURES,
   planetById,
   type PlanetInfo,
@@ -65,9 +63,7 @@ export function mountSpace(
     const jupiter = getAsset('space-jupiter').path;
     const mars = getAsset('space-mars').path;
     const mercury = getAsset('space-mercury').path;
-    const moon = getAsset('space-moon').path;
     const cres = getAsset('home-moon').path;
-    const comet = getAsset('space-comet').path;
     const sat = getAsset('space-satellite').path;
     const rocket = getAsset('home-rocket').path;
     const star = getAsset('space-shooting-star').path;
@@ -126,18 +122,7 @@ export function mountSpace(
             onSelect: () => router.go('space', 'sort'),
           },
           {
-            id: 'watch', label: 'MOON & COMETS!', accent: 'coral',
-            ...(getAsset('hub-space-watch').ready
-              ? { assetId: 'hub-space-watch' as const }
-              : {
-                  customVisual: makeSpaceHubVisual(
-                    `<img style="left:4%;top:8%;width:26%" src="${cres}" alt=""><img style="left:34%;bottom:4%;width:40%" src="${moon}" alt=""><img style="right:0;top:4%;width:38%" src="${comet}" alt="">`,
-                  ),
-                }),
-            onSelect: () => router.go('space', 'watch'),
-          },
-          {
-            id: 'station', label: 'MY STATION', accent: 'sunny',
+            id: 'station', label: 'MY STATION', accent: 'coral',
             ...(getAsset('hub-space-station').ready
               ? { assetId: 'hub-space-station' as const }
               : {
@@ -148,6 +133,7 @@ export function mountSpace(
             onSelect: () => router.go('space', 'station'),
           },
         ],
+        gridVariant: '5',
         signal,
       }),
     );
@@ -163,7 +149,6 @@ export function mountSpace(
     case 'spin': renderSpin(stage, signal); break;
     case 'detective': renderDetective(stage, signal); break;
     case 'sort': renderSort(stage, param === 'size', signal); break;
-    case 'watch': renderWatch(stage, param === 'spotter', signal); break;
     case 'station': renderStation(stage, signal); break;
     default: router.go('space', 'hub');
   }
@@ -191,7 +176,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   orrery.className = 'space-panel orrery';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'orrery-rings');
-  svg.setAttribute('viewBox', '0 0 680 680');
+  svg.setAttribute('viewBox', '0 0 740 740');
   const sunDiv = document.createElement('div');
   sunDiv.className = 'orrery-sun';
   sunDiv.innerHTML = `<img src="${getAsset('space-sun').path}" alt="The Sun">`;
@@ -215,8 +200,8 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   layout.append(orrery, side);
   stage.appendChild(layout);
 
-  const BOX = 680;
-  const C = 340;
+  const BOX = 740;
+  const C = 370;
   let roundCtrl: AbortController | null = null;
   let placedMap: Record<string, HTMLElement> = {};
   const angles: Record<string, number> = {};
@@ -271,9 +256,8 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
     roundCtrl = new AbortController();
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
 
-    const level = storage.levelOf('planet_order_8');
-    const buildSet = level <= 1 ? ['earth', 'mars', 'saturn'] : level === 2 ? ['mercury', 'venus', 'earth', 'mars'] : SPACE_PLANETS.map((p) => p.id);
-    const moonNeeded = level <= 1;
+    const buildSet = SPACE_PLANETS.map((p) => p.id);
+    const moonNeeded = false;
     placedMap = {};
     earthPos = null;
     SPACE_PLANETS.forEach((p) => { angles[p.id] = p.angle; });
@@ -348,7 +332,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
         const diff = Math.abs(dist - op.orbitR);
         if (diff < nearestDiff) { nearestDiff = diff; nearestId = oid; }
       }
-      if (nearestId && nearestDiff <= 54) {
+      if (nearestId && nearestDiff <= 32) {
         const ring = orbitCircles[nearestId];
         if (ring) {
           ring.setAttribute('stroke', '#FFC93C');
@@ -364,7 +348,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       storage.recordSkill('planet_order_8', mistakes === 0);
       audio.celebrateChime();
       burstElement(orrery, 22);
-      audio.sayText(winWithTreasure('Woof-hoo! You built the solar system!'), 'happy');
+      audio.sayText(winWithTreasure('Yay! You built the whole solar system!'), 'happy');
       nextBtn.hidden = false;
     };
 
@@ -445,8 +429,8 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
         const diff = Math.abs(dist - op.orbitR);
         if (diff < nearestDiff) { nearestDiff = diff; nearestId = oid; }
       }
-      // Generous normalized snap tolerance (54 design units on nearest unplaced ring)
-      if (nearestId === id && Math.abs(dist - p.orbitR) <= 54) {
+      // Normalized snap tolerance (32 design units on nearest unplaced ring for 8 tight orbits)
+      if (nearestId === id && Math.abs(dist - p.orbitR) <= 32) {
         placePlanet(p);
         return;
       }
@@ -553,7 +537,6 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   let wrongRelease = false;
   let holding = false;
   let dragPid: number | null = null;
-  let lastX = 0;
   let moved = 0;
   let dwell = 0;
   let isDay = true;
@@ -600,15 +583,14 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     storage.recordSkill('sun_earth_moon', !wrongRelease);
     audio.celebrateChime();
     burstElement(earthWrap, 22);
-    audio.sayText(
-      winWithTreasure(
-        target === 'night'
-          ? 'Nighttime! The Sun is shining on the other side of Earth!'
-          : 'Daytime! The warm Sun is shining on our house!',
-      ),
-      'happy',
+    const msg = winWithTreasure(
+      target === 'night'
+        ? 'Nighttime! The Sun is shining on the other side of Earth!'
+        : 'Daytime! The warm Sun is shining on our house!',
     );
-    window.setTimeout(() => { if (!signal.aborted) startRound(); }, prefersReducedMotion() ? 700 : 1850);
+    void audio.sayText(msg, 'happy').then(() => {
+      window.setTimeout(() => { if (!signal.aborted) startRound(); }, prefersReducedMotion() ? 500 : 1200);
+    });
   };
 
   const releaseCheck = () => {
@@ -621,22 +603,42 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     }
   };
 
+  let lastAngle: number | null = null;
+  const pointerAngle = (ev: PointerEvent): number | null => {
+    const r = earthWrap.getBoundingClientRect();
+    const cx = r.left + r.width / 2;
+    const cy = r.top + r.height / 2;
+    const dx = ev.clientX - cx;
+    const dy = ev.clientY - cy;
+    if (Math.hypot(dx, dy) < 14) return null;
+    return Math.atan2(dy, dx);
+  };
+
   earthWrap.addEventListener('pointerdown', (ev: PointerEvent) => {
     if (done || dragPid !== null) return;
     audio.ensureAudio();
     ev.preventDefault();
     dragPid = ev.pointerId;
-    lastX = ev.clientX;
+    lastAngle = pointerAngle(ev);
     try { earthWrap.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
   }, { signal });
 
   earthWrap.addEventListener('pointermove', (ev: PointerEvent) => {
     if (ev.pointerId !== dragPid || done) return;
     ev.preventDefault();
-    const dx = ev.clientX - lastX;
-    lastX = ev.clientX;
-    angle = (angle + dx * 0.52) % 360;
-    moved += Math.abs(dx * 0.52);
+    const a1 = pointerAngle(ev);
+    if (a1 === null) return;
+    if (lastAngle === null) {
+      lastAngle = a1;
+      return;
+    }
+    let delta = a1 - lastAngle;
+    if (delta > Math.PI) delta -= Math.PI * 2;
+    if (delta < -Math.PI) delta += Math.PI * 2;
+    lastAngle = a1;
+    const deg = (delta * 180) / Math.PI;
+    angle = (angle + deg) % 360;
+    moved += Math.abs(deg);
     updateVisual(false);
   }, { signal });
 
@@ -644,6 +646,7 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     if (ev.pointerId !== dragPid) return;
     try { if (earthWrap.hasPointerCapture(ev.pointerId)) earthWrap.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
     dragPid = null;
+    lastAngle = null;
     if (!cancelled) releaseCheck();
   };
   earthWrap.addEventListener('pointerup', (ev) => endEarthDrag(ev, false), { signal });
@@ -979,181 +982,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
   runSub();
 }
 
-/* ================= 5. MOON SHAPES & SPACE SPOTTER ================= */
-function moonDiagramSVG(lit: number, size: number): string {
-  const r = 46;
-  const shadow =
-    lit < 0.99
-      ? `<path d="M 50 4 A ${r} ${r} 0 0 0 50 96 A ${Math.max(2, r * (1 - 2 * lit)).toFixed(1)} ${r} 0 0 1 50 4 Z" fill="#2A3260"/>`
-      : '';
-  return `<svg viewBox="0 0 100 100" width="${size}" height="${size}" aria-hidden="true"><circle cx="50" cy="50" r="${r}" fill="#FFF6E5" stroke="#141B3D" stroke-width="3"/><circle cx="36" cy="38" r="6" fill="#E8DFC8"/><circle cx="64" cy="62" r="8" fill="#E8DFC8"/><circle cx="58" cy="30" r="4" fill="#E8DFC8"/>${shadow}</svg>`;
-}
-
-function renderWatch(stage: HTMLElement, startSpotter: boolean, signal: AbortSignal): void {
-  stage.appendChild(makeHead('MOON & COMETS!', 'coral', 'What shape is the Moon tonight?', signal));
-
-  let isSpotter = startSpotter;
-  let subCtrl: AbortController | null = null;
-
-  const tabs = document.createElement('div');
-  tabs.className = 'subtabs';
-  const tabMoon = document.createElement('button');
-  tabMoon.type = 'button'; tabMoon.className = 'toy-pill toy-pill--coral subtab'; tabMoon.textContent = 'MOON SHAPES!';
-  const tabSpot = document.createElement('button');
-  tabSpot.type = 'button'; tabSpot.className = 'toy-pill toy-pill--sky subtab'; tabSpot.textContent = 'SPACE SPOTTER!';
-  tabs.append(tabMoon, tabSpot);
-
-  const body = document.createElement('div');
-  body.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;';
-  stage.append(tabs, body);
-
-  const runSub = () => {
-    subCtrl?.abort();
-    subCtrl = new AbortController();
-    const sSig = AbortSignal.any([signal, subCtrl.signal]);
-    tabMoon.classList.toggle('is-active', !isSpotter);
-    tabSpot.classList.toggle('is-active', isSpotter);
-    body.innerHTML = '';
-
-    if (!isSpotter) {
-      const target = pick(MOON_PHASES);
-      let mistakes = 0;
-      let done = false;
-
-      const moonStage = document.createElement('div');
-      moonStage.className = 'space-panel moon-stage';
-      const targetAsset = getAsset(target.assetId);
-      moonStage.innerHTML = targetAsset.ready
-        ? `<img src="${targetAsset.path}" alt="${target.name}" style="height:100%;object-fit:contain">`
-        : moonDiagramSVG(target.lit, 220);
-
-      const choices = document.createElement('div');
-      choices.className = 'moon-choices';
-      const nextRow = document.createElement('div');
-      nextRow.className = 'action-row';
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
-      nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-      nextRow.appendChild(nextBtn);
-
-      shuffle(MOON_PHASES).forEach((ph) => {
-        const a = getAsset(ph.assetId);
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = 'moon-card'; b.setAttribute('aria-label', ph.name);
-        b.innerHTML = `${a.ready ? `<img src="${a.path}" alt="" style="height:76px">` : moonDiagramSVG(ph.lit, 76)}<span>${ph.name}</span>`;
-        b.addEventListener('click', () => {
-          if (done) return;
-          popElement(b);
-          if (ph.id === target.id) {
-            done = true;
-            b.classList.add('is-right');
-            storage.recordSkill('sun_earth_moon', mistakes === 0);
-            audio.celebrateChime();
-            burstElement(b, 18);
-            audio.sayText(winWithTreasure(`Yes! Tonight the Moon is ${target.sayName}!`), 'happy');
-            nextBtn.hidden = false;
-          } else {
-            mistakes++;
-            wobbleElement(b);
-            audio.gentleTry(`That card is ${ph.sayName}. Look at the Moon in the sky again!`);
-          }
-        }, { signal: sSig });
-        choices.appendChild(b);
-      });
-
-      body.append(moonStage, choices, nextRow);
-      audio.sayId('space.moonAsk');
-    } else {
-      // SPACE SPOTTER
-      const target = SPOT_OBJECTS[Math.floor(Math.random() * 3)];
-      let mistakes = 0;
-      let done = false;
-
-      const banner = document.createElement('div');
-      banner.className = 'toy-pill toy-pill--sky toy-pill--banner det-clue';
-      banner.textContent = target.prompt;
-
-      const field = document.createElement('div');
-      field.className = 'space-panel spot-field';
-
-      const nextRow = document.createElement('div');
-      nextRow.className = 'action-row';
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
-      nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-      nextRow.appendChild(nextBtn);
-
-      body.append(banner, field, nextRow);
-
-      const level = storage.levelOf('space_objects');
-      const lanes = [18, 38, 58, 78];
-      const objs: Array<{ el: HTMLButtonElement; x: number; y: number; vx: number }> = [];
-
-      SPOT_OBJECTS.forEach((kind, i) => {
-        const repeats = kind.id === target.id ? 1 : level >= 3 && i % 2 === 0 ? 2 : 1;
-        for (let k = 0; k < repeats; k++) {
-          const b = document.createElement('button');
-          b.type = 'button'; b.className = 'spot-obj'; b.setAttribute('aria-label', kind.name);
-          b.style.width = `${kind.w}px`;
-          b.innerHTML = `<img src="${getAsset(kind.assetId).path}" alt="${kind.name}">`;
-          b.addEventListener('click', () => {
-            if (done) return;
-            popElement(b);
-            if (kind.id === target.id) {
-              done = true;
-              storage.recordSkill('space_objects', mistakes === 0);
-              audio.celebrateChime();
-              burstElement(b, 20);
-              audio.sayText(winWithTreasure(`Yes! ${target.fact}`), 'happy');
-              nextBtn.hidden = false;
-            } else {
-              mistakes++;
-              wobbleElement(b);
-              const label =
-                kind.id === 'planet-earth'
-                  ? 'Earth'
-                  : kind.id === 'asteroid'
-                    ? 'an asteroid'
-                    : `a ${kind.name.toLowerCase()}`;
-              audio.gentleTry(`That’s ${label}! ${target.clue}`);
-            }
-          }, { signal: sSig });
-          field.appendChild(b);
-          objs.push({
-            el: b,
-            x: 10 + Math.random() * 80,
-            y: lanes[objs.length % lanes.length] + (Math.random() * 8 - 4),
-            vx: (2.4 + Math.random() * 2.2) * (Math.random() < 0.5 ? -1 : 1) * (level >= 3 ? 1.45 : level === 2 ? 1.2 : 1) * (prefersReducedMotion() ? 0.3 : 1),
-          });
-        }
-      });
-
-      let lastTs = 0;
-      const step = (ts: number) => {
-        if (sSig.aborted) return;
-        requestAnimationFrame(step);
-        if (!lastTs) lastTs = ts;
-        const dt = Math.min(0.05, (ts - lastTs) / 1000);
-        lastTs = ts;
-        for (const o of objs) {
-          o.x += o.vx * dt;
-          if (o.x < -6) o.x = 106;
-          if (o.x > 106) o.x = -6;
-          o.el.style.left = `${o.x}%`;
-          o.el.style.top = `${o.y}%`;
-        }
-      };
-      requestAnimationFrame(step);
-      audio.sayText(target.clue, 'listening');
-    }
-  };
-
-  tabMoon.addEventListener('click', () => { isSpotter = false; audio.happyChime(); runSub(); }, { signal });
-  tabSpot.addEventListener('click', () => { isSpotter = true; audio.happyChime(); runSub(); }, { signal });
-  runSub();
-}
-
-/* ================= 6. MY SPACE STATION SANDBOX ================= */
+/* ================= 5. MY SPACE STATION SANDBOX ================= */
 function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('MY STATION', 'sunny', 'Drag your space treasures into the sky!', signal));
 
@@ -1170,6 +999,17 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   trayPanel.append(trayItems, clearBtn);
   layout.append(scene, trayPanel);
   stage.appendChild(layout);
+
+  const initSt = storage.getStation();
+  if (initSt.placed.length === 0 && Object.keys(initSt.unlocked).length === 0) {
+    initSt.unlocked.rover = 1;
+    initSt.unlocked.satellite = 1;
+    initSt.placed.push(
+      { kind: 'rover', x: 34, y: 74 },
+      { kind: 'satellite', x: 70, y: 30 },
+    );
+    storage.save();
+  }
 
   let selected: string | null = null;
   let renderCtrl: AbortController | null = null;
@@ -1223,7 +1063,8 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         canDrag: () => stockOf(item.id) > 0,
         createGhost: () => {
           const g = document.createElement('div');
-          g.style.width = `${item.w}px`; g.style.height = `${item.w}px`;
+          const gw = Math.round(item.w * 1.25);
+          g.style.width = `${gw}px`; g.style.height = `${gw}px`;
           g.innerHTML = `<img src="${src}" alt="">`;
           return g;
         },
@@ -1244,7 +1085,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       if (!item) return;
       const el = document.createElement('div');
       el.className = 'station-placed';
-      el.style.width = `${item.w}px`;
+      el.style.width = `${Math.round(item.w * 1.25)}px`;
       el.style.left = `${p.x}%`;
       el.style.top = `${p.y}%`;
       el.innerHTML = `<img src="${getAsset(item.assetId).path}" alt="${item.name}">`;
