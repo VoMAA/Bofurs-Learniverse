@@ -323,17 +323,14 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
     }
   });
 
-  it('resolves static and dynamic Bofur utterances across all 6 worlds to offline Puck MP3 clip IDs', () => {
+  it('resolves static and dynamic Bofur utterances across all 6 worlds to offline Voice E MP3 clips on disk', () => {
     const ids = new Set(PUCK_CLIPS.map((c) => c.id));
     expect(ids.size).toBe(PUCK_CLIPS.length);
 
-    // Existing synthesized clips stay valid on disk; newly rewritten Wave 1 clips
-    // will be synthesized once Voice Design A/B/C is chosen.
     for (const clip of PUCK_CLIPS) {
       const diskPath = join(process.cwd(), 'public', puckClipUrl(clip.id));
-      if (existsSync(diskPath)) {
-        expect(statSync(diskPath).size, `Puck clip too small: ${diskPath}`).toBeGreaterThanOrEqual(500);
-      }
+      expect(existsSync(diskPath), `missing Voice E clip on disk: ${diskPath}`).toBe(true);
+      expect(statSync(diskPath).size, `Voice E clip too small: ${diskPath}`).toBeGreaterThanOrEqual(600);
     }
 
     const dynamicChecks: Array<[string, string?]> = [
@@ -348,6 +345,7 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['Way to go! Beautiful big Z and little z!'],
       ['That’s A. Listen for sss!'],
       ['Yay! You read it: cat! The cat says meow.'],
+      ['Spell cat! The cat says meow.'],
       ['Awesome! You spelled cat!'],
       ['Yay! You wrote cat!'],
       ['Yay! You popped A — ah!'],
@@ -386,11 +384,27 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
 
     for (const [phrase, lineId] of dynamicChecks) {
       const seq = resolvePuckClipSequence(phrase, lineId);
-      expect(seq, `failed to resolve Puck clip sequence for "${phrase}"`).not.toBeNull();
+      expect(seq, `failed to resolve Voice E clip sequence for "${phrase}"`).not.toBeNull();
       expect(seq!.length).toBeGreaterThan(0);
       for (const cid of seq!) {
         expect(ids.has(cid), `unknown clip id ${cid} for "${phrase}"`).toBe(true);
       }
+    }
+
+    // Whole-sentence Phonics lines must resolve to 1 single clip (zero stitched seams)
+    const singleClipChecks = [
+      'Awesome big S! Now trace little s beside it!',
+      'Great little a! Now big A!',
+      'Way to go! Beautiful big Z and little z!',
+      'Yay! You read it: cat! The cat says meow.',
+      'Spell cat! The cat says meow.',
+      'Awesome! You spelled cat!',
+      'Let’s write Bofur! Start with B!',
+      'Yay! You wrote Bofur!',
+    ];
+    for (const phrase of singleClipChecks) {
+      const seq = resolvePuckClipSequence(phrase);
+      expect(seq, `expected single whole-sentence clip for "${phrase}"`).toHaveLength(1);
     }
   });
 });

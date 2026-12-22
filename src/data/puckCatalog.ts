@@ -140,13 +140,28 @@ function buildCatalog(): PuckClipSpec[] {
     add(`ph-snd-${ch}`, L.sound, STYLE_PHONEME, [`${L.sound}!`]);
     add(`ph-say-${ch}`, L.say, STYLE_CLEAR, [`${L.say}!`]);
     add(`ph-act-${ch}`, L.action, STYLE_CHEERFUL);
+    // Whole-sentence Phonics lesson & tracing clips (single Voice E take, zero stitched seams)
+    add(`ph-intro-${ch}`, `This is the letter ${spokenName}! Tap the planet to hear it!`, STYLE_CHEERFUL, [`This is the letter ${ch.toUpperCase()}! Tap the planet to hear it!`]);
+    add(`ph-done-lesson-${ch}`, `Way to go! Beautiful big ${spokenName} and little ${spokenName}!`, STYLE_EXCITED, [`Way to go! Beautiful big ${ch.toUpperCase()} and little ${ch}!`]);
+    add(`ph-done-trace-${ch}`, `Beautiful! Big ${spokenName} and little ${spokenName}!`, STYLE_EXCITED, [`Beautiful! Big ${ch.toUpperCase()} and little ${ch}!`]);
+    add(`ph-tr-big-${ch}`, `Great big ${spokenName}! Now little ${spokenName}!`, STYLE_EXCITED, [`Great big ${ch.toUpperCase()}! Now little ${ch}!`]);
+    add(`ph-tr-lit-${ch}`, `Great little ${spokenName}! Now big ${spokenName}!`, STYLE_EXCITED, [`Great little ${ch}! Now big ${ch.toUpperCase()}!`]);
+    add(`ph-les-big-${ch}`, `Awesome big ${spokenName}! Now trace little ${spokenName} beside it!`, STYLE_EXCITED, [`Awesome big ${ch.toUpperCase()}! Now trace little ${ch} beside it!`]);
+    add(`ph-les-lit-${ch}`, `Awesome little ${spokenName}! Now trace big ${spokenName} beside it!`, STYLE_EXCITED, [`Awesome little ${ch}! Now trace big ${ch.toUpperCase()} beside it!`]);
   }
   for (const w of PHONICS_WORDS) {
     add(`ph-w-${w.word}`, w.word, STYLE_CLEAR, [`${w.word}!`]);
     add(`ph-h-${w.word}`, w.hint, STYLE_CHEERFUL);
+    // Whole-sentence Blend It & Spell It clips (single Voice E take)
+    add(`ph-spell-ask-${w.word}`, `Spell ${w.word}! ${w.hint}`, STYLE_CLEAR);
+    add(`ph-spell-win-${w.word}`, `Awesome! You spelled ${w.word}!`, STYLE_EXCITED);
+    add(`ph-spell-try-${w.word}`, `Nice try! Listen to the sounds in ${w.word}. ${w.hint}`, STYLE_GENTLE);
+    add(`ph-blend-win-${w.word}`, `Yay! You read it: ${w.word}! ${w.hint}`, STYLE_EXCITED);
   }
   for (const tw of DEFAULT_TRACE_WORDS) {
     add(`tw-${slug(tw)}`, tw, STYLE_CHEERFUL);
+    add(`ph-tw-start-${slug(tw)}`, `Let’s write ${tw}! Start with ${tw[0].toUpperCase()}!`, STYLE_CHEERFUL, [`Let’s write ${tw}! Start with ${tw[0]}!`]);
+    add(`ph-tw-win-${slug(tw)}`, `Yay! You wrote ${tw}!`, STYLE_EXCITED);
   }
 
   // 5. Counting: countable nouns (singular & plural)
