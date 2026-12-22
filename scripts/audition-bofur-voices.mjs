@@ -49,6 +49,27 @@ const VOICES = [
     prompt:
       'An upbeat, expressive, friendly animated young explorer voice with a crisp North American accent, joyful warmth, clear consonants, and inviting cartoon storybook charm.',
   },
+  {
+    key: 'D',
+    displayName: 'Bofur Peppy Explorer (Bright Young Male)',
+    tagline: 'Upbeat young adult male cartoon companion, bright and expressive',
+    prompt:
+      "A friendly, upbeat young adult male voice in his early twenties with expressive, enthusiastic animated cartoon hero energy, crisp North American accent, warm bright tenor-baritone timbre, clear consonants, playful smile in his voice, and inviting children's storybook charm.",
+  },
+  {
+    key: 'E',
+    displayName: 'Bofur Peppy Explorer (Lively Male Pup)',
+    tagline: 'Energetic, boyish animated male space-pup explorer',
+    prompt:
+      'An energetic, cheerful boyish male cartoon mascot voice with a bright lively tenor timbre, clear Canadian North American accent, upbeat curious space-explorer vibe, super crisp enunciation, and warm playful enthusiasm for preschoolers.',
+  },
+  {
+    key: 'F',
+    displayName: 'Bofur Peppy Explorer (Warm Male Adventure Host)',
+    tagline: "Rich, warm, upbeat children's TV male space-adventure host",
+    prompt:
+      "A warm, upbeat, expressive adult male voice in his late twenties like a beloved children's TV space-adventure host, rich approachable baritone-tenor timbre, crisp North American accent, joyful animated energy, clear consonants, and encouraging warmth for 4-year-olds.",
+  },
 ];
 
 const LINES = [
@@ -245,10 +266,24 @@ async function wavToCleanMp3(rawBuf, wavPath, mp3Path) {
 function buildHtml(results) {
   const esc = (s) =>
     String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const ACCENTS = { A: '#FFC93C', B: '#4ECDC4', C: '#FF6B6B', D: '#FF6B6B', E: '#4EA8FF', F: '#4ECDC4' };
+  const keys = results.map((v) => v.key);
+  const voiceListHtml =
+    keys.length <= 1
+      ? `<strong>Voice ${esc(keys[0] ?? '')}</strong>`
+      : keys.length === 2
+        ? `<strong>Voice ${esc(keys[0])}</strong> or <strong>Voice ${esc(keys[1])}</strong>`
+        : `${keys.slice(0, -1).map((k) => `<strong>Voice ${esc(k)}</strong>`).join(', ')}, or <strong>Voice ${esc(keys[keys.length - 1])}</strong>`;
+  const shortListHtml =
+    keys.length <= 1
+      ? `<strong>${esc(keys[0] ?? '')}</strong>`
+      : keys.length === 2
+        ? `<strong>${esc(keys[0])}</strong> or <strong>${esc(keys[1])}</strong>`
+        : `${keys.slice(0, -1).map((k) => `<strong>${esc(k)}</strong>`).join(', ')}, or <strong>${esc(keys[keys.length - 1])}</strong>`;
 
   const cards = results
     .map((v) => {
-      const accent = v.key === 'A' ? '#FFC93C' : v.key === 'B' ? '#4ECDC4' : '#FF6B6B';
+      const accent = ACCENTS[v.key] || '#FFC93C';
       const rows = v.clips
         .map(
           (c, i) => `
@@ -394,7 +429,7 @@ function buildHtml(results) {
 <body>
   <div class="wrap">
     <h1>Bofur Voice Design Auditions</h1>
-    <p class="subtitle">All 3 voices are locked to <strong>one single flagship model</strong> (<code>gemini-3.8-flash-tts</code>), rendered as complete natural sentences with zero mid-sentence stitching. Listen to each set and tell me <strong>Voice A</strong>, <strong>Voice B</strong>, or <strong>Voice C</strong>!</p>
+    <p class="subtitle">All ${results.length} voices are locked to <strong>one single flagship model</strong> (<code>gemini-3.8-flash-tts</code>), rendered as complete natural sentences with zero mid-sentence stitching. Listen to each set and tell me ${voiceListHtml}!</p>
     <div class="checks">
       <span class="chip">Pronunciation: “Boh-fur” (archery bow)</span>
       <span class="chip">Check word: “Tap” (not “top”)</span>
@@ -402,7 +437,7 @@ function buildHtml(results) {
       <span class="chip">One consistent voice for App + Intro Video</span>
     </div>
     ${cards}
-    <p class="foot">Reply in chat with <strong>A</strong>, <strong>B</strong>, or <strong>C</strong> (or ask for tweaks like “a little warmer/deeper/peppier”) and I’ll synthesize the whole app + dub the intro video!</p>
+    <p class="foot">Reply in chat with ${shortListHtml} (or ask for tweaks like “a little warmer/deeper/peppier”) and I’ll synthesize the whole app + dub the intro video!</p>
   </div>
 <script>
   let activeQueue = null;
@@ -433,6 +468,18 @@ function buildHtml(results) {
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  const keysArg = args.find((a) => a.startsWith('--keys='));
+  const outArg = args.find((a) => a.startsWith('--out='));
+  const selectedKeys = keysArg
+    ? new Set(keysArg.slice('--keys='.length).split(',').map((k) => k.trim().toUpperCase()).filter(Boolean))
+    : null;
+  const outPath = outArg ? outArg.slice('--out='.length).trim() : ARTIFACT_PATH;
+  const activeVoices = selectedKeys ? VOICES.filter((v) => selectedKeys.has(v.key)) : VOICES;
+  if (!activeVoices.length) {
+    throw new Error('No matching voice keys found.');
+  }
+
   await fs.mkdir(TMP_DIR, { recursive: true });
   let saved = {};
   try {
@@ -442,7 +489,7 @@ async function main() {
   }
 
   const results = [];
-  for (const spec of VOICES) {
+  for (const spec of activeVoices) {
     let record = saved[spec.key];
     if (!record?.id) {
       console.log(`Creating Voice ${spec.key} (${spec.displayName})...`);
@@ -466,9 +513,9 @@ async function main() {
     results.push({ ...record, clips });
   }
 
-  await fs.writeFile(ARTIFACT_PATH, buildHtml(results), 'utf8');
-  console.log(`Wrote audition player artifact: ${ARTIFACT_PATH}`);
-  console.log(`Done! Saved 3 voice IDs to ${STATE_PATH}`);
+  await fs.writeFile(outPath, buildHtml(results), 'utf8');
+  console.log(`Wrote audition player artifact: ${outPath}`);
+  console.log(`Done! Saved ${Object.keys(saved).length} total voice IDs to ${STATE_PATH}`);
 }
 
 main().catch((err) => {

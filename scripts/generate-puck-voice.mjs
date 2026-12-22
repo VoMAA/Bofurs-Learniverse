@@ -1,12 +1,19 @@
 #!/usr/bin/env node
 /**
- * Bofur's Learniverse — Offline Google Flow "Puck" Voice Pack Generator
+ * Bofur's Learniverse — Single-Model Voice E Batch Generator (Cached WAV + ASR-DP)
  *
- * Synthesizes every clip in `src/data/puckCatalog.ts` using Google's official
- * Gemini TTS models (`voice: "Puck"`), packed into quota-efficient duration-bounded
- * mega-batches, cached raw WAVs on disk (never re-fetching audio on split tweaks!),
- * speech-only duration validation, -16 LUFS mastering, and crisp 32 kbps mono MP3s
- * into `public/assets/audio/bofur/<id>.mp3`.
+ * Synthesizes 100% of audio using ONLY Google's flagship `gemini-3.8-flash-tts`
+ * model and persistent Voice Design ID (default: Voice E — "Bofur Peppy Explorer
+ * (Lively Male Pup)"). Zero voice model mixing!
+ *
+ * To fit comfortably inside Tier 1's 100 RPD cap:
+ *   - Packs clips into `<long pause>` batches (32 multi-word / 26 short max)
+ *   - Caches every raw batch WAV before splitting (never wastes paid audio!)
+ *   - Guards against runaway duration artifacts (e.g. 300s silence hallucinations)
+ *   - Pass 1: fast unambiguous silence split (`-36/-34/-38/-32 dB`)
+ *   - Pass 2: `gemini-3.5-flash-lite` verbatim transcript-DP alignment (0 TTS quota!)
+ *   - Up to 2 straggler cleanup passes for any missed/partial clips
+ *   - Gentle `-45dB` trim (`0.045s` lead / `0.07s` tail) + `-16 LUFS` + `40 kbps` MP3
  */
 import crypto from 'node:crypto';
 import fs from 'node:fs/promises';
@@ -20,35 +27,79 @@ const execFileAsync = promisify(execFile);
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(__dirname, '..');
 const OUT_DIR = path.join(ROOT, 'public', 'assets', 'audio', 'bofur');
-const TMP_DIR = '/tmp/bofur-puck-build';
+const STATE_PATH = path.join(__dirname, '.bofur-voice-auditions.json');
+const MANIFEST_PATH = path.join(__dirname, '.bofur-voice-e-manifest.json');
+const TMP_DIR = '/tmp/bofur-voice-e-build';
+const WAV_CACHE_DIR = path.join(TMP_DIR, 'wavs');
 
-const API_KEY = (process.env.GEMINI_TTS_API_KEY || process.env.GEMINI_API_KEY || '').trim();
+const MODEL = 'gemini-3.8-flash-tts';
+const ASR_MODEL = 'gemini-3.5-flash-lite';
+const DEFAULT_VOICE_KEY = 'E';
+const DEFAULT_VOICE_ID = 'voice_eeazq2ac1vy4';
+const MIN_GAP_MS = 6300; // Strict 10-RPM pacing (~9.5 RPM)
+
+const API_KEY = (process.env.GEMINI_TTS_API_KEY || '').trim();
 if (!API_KEY) {
-  console.error('Missing GEMINI_TTS_API_KEY (or GEMINI_API_KEY) in environment.');
+  console.error('Missing GEMINI_TTS_API_KEY in environment.');
   process.exit(1);
 }
 
-/** Waterfall across official Free-Tier Google TTS models supporting voice "Puck" */
-const MODEL_POOL = [
-  { id: 'gemini-3.8-flash-lite-tts', kind: 'interactions', minGapMs: 22000 },
-  { id: 'gemini-2.5-flash-preview-tts', kind: 'generateContent25', minGapMs: 22000 },
-  { id: 'gemini-3.1-flash-tts-preview', kind: 'generateContent31', minGapMs: 22000 },
-  { id: 'gemini-3.8-flash-tts', kind: 'interactions', minGapMs: 22000 },
-];
-
-let activeModelIdx = 0;
-let lastCallAt = 0;
-let apiCalls = 0;
-
 const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
-async function fileReady(fp) {
-  try {
-    const st = await fs.stat(fp);
-    return st.size >= 500;
-  } catch {
-    return false;
-  }
+function formatForTts(spoken) {
+  return String(spoken)
+    .replace(/\bBofur([’']s)\b/gi, 'Boh-fur$1')
+    .replace(/\bBofur\b/gi, 'Boh-fur')
+    .replace(/[’‘]/g, "'")
+    .replace(/[“”]/g, '"')
+    .replace(/\s*[—–]\s*/g, ', ')
+    .replace(/\s+/g, ' ')
+    .trim();
+}
+
+function sha1(input) {
+  return crypto.createHash('sha1').update(input).digest('hex');
+}
+
+function extractAudioFromInteraction(data) {
+  const walk = (node) => {
+    if (!node) return null;
+    if (Array.isArray(node)) {
+      for (const item of node) {
+        const hit = walk(item);
+        if (hit) return hit;
+      }
+      return null;
+    }
+    if (typeof node === 'object') {
+      if (node.type === 'audio' && typeof node.data === 'string' && node.data.length > 100) {
+        return { data: node.data, mime: node.mime_type || node.mimeType || '' };
+      }
+      if (node.inline_data?.data && String(node.inline_data.mime_type || '').includes('audio')) {
+        return { data: node.inline_data.data, mime: node.inline_data.mime_type };
+      }
+      if (node.inlineData?.data && String(node.inlineData.mimeType || '').includes('audio')) {
+        return { data: node.inlineData.data, mime: node.inlineData.mimeType };
+      }
+      if (typeof node.audio === 'string' && node.audio.length > 100) {
+        return { data: node.audio, mime: node.mime_type || 'audio/wav' };
+      }
+      for (const k of ['steps', 'outputs', 'output', 'content', 'parts', 'candidates', 'message', 'audio', 'result', 'response']) {
+        if (node[k]) {
+          const hit = walk(node[k]);
+          if (hit) return hit;
+        }
+      }
+      for (const v of Object.values(node)) {
+        if (v && typeof v === 'object') {
+          const hit = walk(v);
+          if (hit) return hit;
+        }
+      }
+    }
+    return null;
+  };
+  return walk(data);
 }
 
 function wrapPcmToWav(pcmBuf, sampleRate = 24000, channels = 1, bitsPerSample = 16) {
@@ -71,175 +122,112 @@ function wrapPcmToWav(pcmBuf, sampleRate = 24000, channels = 1, bitsPerSample = 
   return Buffer.concat([header, pcmBuf]);
 }
 
-function parse429Info(errText) {
-  let quotaIds = [];
-  let retrySec = 0;
-  let msg = errText.replace(/\s+/g, ' ').slice(0, 200);
+function parseRetrySec(errText) {
   try {
     const obj = JSON.parse(errText);
-    if (obj?.error?.message) msg = obj.error.message.replace(/\s+/g, ' ').slice(0, 200);
     for (const d of obj?.error?.details || []) {
-      for (const v of d.violations || []) {
-        if (v.quotaId) quotaIds.push(v.quotaId);
-        if (v.quotaMetric) quotaIds.push(v.quotaMetric);
-      }
       if (d.retryDelay) {
         const m = String(d.retryDelay).match(/([\d.]+)/);
-        if (m) retrySec = Math.max(retrySec, Math.ceil(parseFloat(m[1])));
+        if (m) return Math.ceil(parseFloat(m[1]));
       }
     }
   } catch {
-    // plain text fallback
+    // ignore parse failures
   }
-  if (!retrySec) {
-    const m = errText.match(/retry[^\d]*(\d+(?:\.\d+)?)s/i);
-    if (m) retrySec = Math.ceil(parseFloat(m[1]));
-  }
-  const combined = `${quotaIds.join(' ')} ${errText}`;
-  const isDaily =
-    /PerDay|per.?day|daily|rpd|limit:\s*0|requests per day/i.test(combined) || retrySec > 120;
-  const isRpm = /PerMinute|per.?minute|rpm/i.test(combined) && !isDaily;
-  return { quotaIds: [...new Set(quotaIds)], retrySec, isDaily, isRpm, msg };
+  const m = errText.match(/retry[^\d]*(\d+(?:\.\d+)?)s/i);
+  return m ? Math.ceil(parseFloat(m[1])) : 0;
 }
 
-async function callGeminiTts(batch) {
-  let rpmHits = 0;
-  for (let attempt = 0; attempt < 15; attempt++) {
-    const cfg = MODEL_POOL[activeModelIdx];
-    const wait = lastCallAt + cfg.minGapMs - Date.now();
-    if (wait > 0) await sleep(wait);
+function isHardDailyQuota(errText, retrySec) {
+  return /PerDay|per.?day|daily|requests per day|limit:\s*0/i.test(errText) || retrySec > 180;
+}
 
+let lastCallAt = 0;
+let apiCalls = 0;
+
+async function synthesizeBatch(voiceId, batch, label) {
+  const content = batch.map((task, i) => ({
+    type: 'text',
+    text:
+      i < batch.length - 1
+        ? `${task.ttsText} <long pause> <long pause> <long pause> <long pause>`
+        : task.ttsText,
+    annotations: [{ type: 'speech_metadata', style: task.style }],
+  }));
+
+  for (let attempt = 1; attempt <= 8; attempt++) {
+    const waitMs = lastCallAt + MIN_GAP_MS - Date.now();
+    if (waitMs > 0) await sleep(waitMs);
     lastCallAt = Date.now();
     apiCalls += 1;
 
     let resp;
-    if (cfg.kind === 'interactions') {
-      const content = batch.map((clip, i) => ({
-        type: 'text',
-        text:
-          i < batch.length - 1
-            ? `${clip.spoken} <long pause> <long pause> <long pause> <long pause>`
-            : clip.spoken,
-        annotations: [{ type: 'speech_metadata', style: clip.style }],
-      }));
+    try {
       resp = await fetch('https://generativelanguage.googleapis.com/v1beta/interactions', {
         method: 'POST',
         headers: { 'x-goog-api-key': API_KEY, 'Content-Type': 'application/json' },
         body: JSON.stringify({
-          model: cfg.id,
+          model: MODEL,
           input: [{ type: 'user_input', content }],
           response_format: { type: 'audio' },
-          generation_config: { speech_config: [{ voice: 'Puck' }] },
+          generation_config: { speech_config: [{ voice: voiceId }] },
         }),
+        signal: AbortSignal.timeout(120000),
       });
-    } else {
-      const sep = cfg.kind === 'generateContent31' ? '\n\n[long pause]\n\n' : '\n\n... ...\n\n';
-      const formatLine = (s) => (/[.!?]$/.test(s.trim()) ? s.trim() : `${s.trim()}.`);
-      const joined = batch.map((clip) => formatLine(clip.spoken)).join(sep);
-      const prompt =
-        cfg.kind === 'generateContent31'
-          ? `Speak each line below as Bofur, a warm, upbeat, playful, cheerful storybook puppy talking clearly to a 4-year-old child. ` +
-            `Observe every [long pause] cleanly as a full 2-second silent pause between lines, and speak every word verbatim without skipping or adding any words:\n\n${joined}`
-          : `Speak each line below as Bofur, a warm, upbeat, playful, cheerful storybook puppy talking clearly to a 4-year-old child. ` +
-            `Leave a crisp, completely silent 2-second pause at every "... ..." break between lines, and speak every line verbatim without skipping or adding any words:\n\n${joined}`;
-
-      resp = await fetch(
-        `https://generativelanguage.googleapis.com/v1beta/models/${cfg.id}:generateContent`,
-        {
-          method: 'POST',
-          headers: { 'x-goog-api-key': API_KEY, 'Content-Type': 'application/json' },
-          body: JSON.stringify({
-            contents: [{ role: 'user', parts: [{ text: prompt }] }],
-            generationConfig: {
-              responseModalities: ['AUDIO'],
-              speechConfig: {
-                voiceConfig: { prebuiltVoiceConfig: { voiceName: 'Puck' } },
-              },
-            },
-          }),
-        },
-      );
-    }
-
-    if (resp.status === 429 || resp.status === 404) {
-      const errText = await resp.text();
-      const info = parse429Info(errText);
-      const qSummary = info.quotaIds.length ? info.quotaIds.join(', ') : info.msg;
-
-      if (resp.status === 404 || info.isDaily || (!info.isRpm && rpmHits >= 1)) {
-        if (activeModelIdx + 1 < MODEL_POOL.length) {
-          activeModelIdx += 1;
-          rpmHits = 0;
-          console.warn(
-            `  [switch] ${cfg.id} (${resp.status}, daily=${info.isDaily}, retry=${info.retrySec}s, quota=${qSummary}) -> ${MODEL_POOL[activeModelIdx].id}`,
-          );
-          await sleep(1500);
-          continue;
-        }
-        throw new Error(`ALL_MODELS_QUOTA_EXHAUSTED: last=${cfg.id} (${resp.status}: ${qSummary})`);
-      }
-
-      rpmHits += 1;
-      const backoff = Math.min(68000, Math.max(25000, (info.retrySec + 3) * 1000));
-      console.warn(`  [429-RPM] ${cfg.id} (quota=${qSummary}) -> sleeping ${Math.round(backoff / 1000)}s...`);
+    } catch (err) {
+      const backoff = Math.min(20000, 2000 * Math.pow(1.6, attempt - 1)) + Math.floor(Math.random() * 500);
+      console.warn(`  [net-retry ${attempt}] batch ${label}: ${err.message} -> ${Math.round(backoff / 1000)}s`);
       await sleep(backoff);
       continue;
     }
 
-    if (resp.status >= 500) {
-      console.warn(`  [${resp.status}] Transient error on ${cfg.id}, retrying in 8s...`);
-      await sleep(8000);
+    if (resp.status === 429) {
+      const errText = await resp.text();
+      const retrySec = parseRetrySec(errText);
+      if (isHardDailyQuota(errText, retrySec)) {
+        throw new Error(`DAILY_QUOTA_EXCEEDED(${label}, HTTP 429, retry=${retrySec}s): ${errText.slice(0, 300)}`);
+      }
+      const pauseSec = Math.max(10, Math.min(68, retrySec > 0 ? retrySec + 2 : Math.round(10 * Math.pow(1.5, attempt - 1))));
+      console.warn(`  [429-RPM ${attempt}] batch ${label}: sleeping ${pauseSec}s...`);
+      await sleep(pauseSec * 1000);
       continue;
     }
 
-    const json = await resp.json();
+    if (resp.status >= 500) {
+      const errText = await resp.text();
+      const backoff = Math.min(25000, 3000 * Math.pow(1.6, attempt - 1)) + Math.floor(Math.random() * 500);
+      console.warn(`  [${resp.status}-retry ${attempt}] batch ${label}: ${errText.slice(0, 160)} -> ${Math.round(backoff / 1000)}s`);
+      await sleep(backoff);
+      continue;
+    }
+
+    const text = await resp.text();
     if (!resp.ok) {
-      const msg = JSON.stringify(json).slice(0, 300);
-      if (activeModelIdx + 1 < MODEL_POOL.length) {
-        activeModelIdx += 1;
-        rpmHits = 0;
-        console.warn(`  [switch] ${cfg.id} HTTP ${resp.status} (${msg}) -> ${MODEL_POOL[activeModelIdx].id}`);
-        continue;
-      }
-      throw new Error(`Gemini TTS HTTP ${resp.status}: ${msg}`);
+      throw new Error(`TTS_HTTP_${resp.status}(${label}): ${text.slice(0, 350)}`);
     }
 
-    if (cfg.kind === 'interactions') {
-      let b64 = json.output_audio?.data || null;
-      for (const s of json.steps || []) {
-        for (const c of s.content || []) {
-          if (c.type === 'audio' && c.data) b64 = c.data;
-        }
-      }
-      if (!b64) throw new Error(`No audio returned from ${cfg.id}`);
-      return Buffer.from(b64, 'base64');
-    } else {
-      const inline = json.candidates?.[0]?.content?.parts?.find((p) => p.inlineData?.data)?.inlineData;
-      if (!inline?.data) {
-        const finish = json.candidates?.[0]?.finishReason || 'unknown';
-        console.warn(`  [warn] Empty audio from ${cfg.id} (finishReason=${finish}), retrying...`);
-        await sleep(5000);
-        continue;
-      }
-      const raw = Buffer.from(inline.data, 'base64');
-      if (raw.subarray(0, 4).toString() === 'RIFF') return raw;
-      const rateM = (inline.mimeType || '').match(/rate=(\d+)/);
-      return wrapPcmToWav(raw, rateM ? Number(rateM[1]) : 24000);
+    const data = JSON.parse(text);
+    const audioObj = extractAudioFromInteraction(data);
+    if (!audioObj) {
+      console.warn(`  [no-audio retry ${attempt}] batch ${label}: keys=${Object.keys(data).join(',')}`);
+      await sleep(2500 * attempt);
+      continue;
     }
+    return Buffer.from(audioObj.data, 'base64');
   }
-
-  throw new Error(`Exhausted retries for batch starting with ${batch[0].id}`);
+  throw new Error(`EXHAUSTED_RETRIES(batch ${label})`);
 }
 
-async function probeDuration(wavPath) {
+async function probeDuration(filePath) {
   const { stdout } = await execFileAsync('ffprobe', [
     '-hide_banner',
     '-v', 'error',
     '-show_entries', 'format=duration',
     '-of', 'default=noprint_wrappers=1:nokey=1',
-    wavPath,
+    filePath,
   ]);
-  return parseFloat(stdout.trim());
+  const dur = parseFloat(stdout.trim());
+  return Number.isFinite(dur) ? dur : 0;
 }
 
 async function detectSilences(wavPath, minDur, noiseDb = -36) {
@@ -266,10 +254,6 @@ async function detectSilences(wavPath, minDur, noiseDb = -36) {
   return out;
 }
 
-/**
- * Validate SPEECH-ONLY durations (between silence end and next silence start),
- * NEVER including separator silence padding!
- */
 function buildAndValidateSegments(chosenSils, total, batch) {
   const ordered = [...chosenSils].sort((a, b) => a.start - b.start);
   if (ordered.length !== batch.length - 1) return null;
@@ -284,14 +268,14 @@ function buildAndValidateSegments(chosenSils, total, batch) {
     const speechEnd = sil ? sil.start : total;
     const speechDur = speechEnd - speechStart;
 
-    const words = batch[i].spoken.trim().split(/\s+/).length;
-    const minSpeech = Math.max(0.12, words * 0.11);
-    const maxSpeech = Math.max(4.5, words * 1.15 + 2.8);
+    const words = batch[i].wordCount;
+    const minSpeech = words <= 1 ? 0.14 : Math.max(0.28, words * 0.12);
+    const maxSpeech = Math.max(4.8, words * 1.15 + 2.8);
 
     if (speechDur < minSpeech || speechDur > maxSpeech) {
       return {
         ok: false,
-        reason: `clip[${i}] ${batch[i].id} ("${batch[i].spoken.slice(0, 28)}") speechDur=${speechDur.toFixed(2)}s outside [${minSpeech.toFixed(2)}, ${maxSpeech.toFixed(2)}]`,
+        reason: `clip[${i}] ${batch[i].id} speechDur=${speechDur.toFixed(2)}s outside [${minSpeech.toFixed(2)}, ${maxSpeech.toFixed(2)}]`,
       };
     }
 
@@ -305,10 +289,42 @@ function buildAndValidateSegments(chosenSils, total, batch) {
   return { ok: true, segs };
 }
 
-const DIGIT_WORDS = { '1': 'one', '2': 'two', '3': 'three', '4': 'four', '5': 'five', '6': 'six' };
+const DIGIT_WORDS = {
+  '0': 'zero', '1': 'one', '2': 'two', '3': 'three', '4': 'four',
+  '5': 'five', '6': 'six', '7': 'seven', '8': 'eight', '9': 'nine',
+  '10': 'ten', '11': 'eleven', '12': 'twelve', '13': 'thirteen', '14': 'fourteen',
+  '15': 'fifteen', '16': 'sixteen', '17': 'seventeen', '18': 'eighteen', '19': 'nineteen',
+  '20': 'twenty',
+};
+
+const LETTER_ALIAS_GROUPS = [
+  ['a', 'ay', 'eh'], ['c', 'see', 'sea'], ['d', 'dee'], ['e', 'ee'],
+  ['g', 'gee'], ['k', 'kay'], ['l', 'el'], ['m', 'em'], ['o', 'oh'],
+  ['p', 'pee'], ['q', 'cue', 'queue'], ['s', 'es', 'ess'], ['t', 'tee', 'tea'],
+  ['u', 'you'], ['v', 'vee'], ['w', 'doubleu'], ['x', 'ex'], ['y', 'why'], ['z', 'zee'],
+];
+const PHONEME_ALIAS_GROUPS = [
+  ['buh', 'ba', 'bah', 'b'], ['kuh', 'ka', 'kah', 'c', 'k'], ['duh', 'da', 'dah', 'd'],
+  ['fff', 'f', 'ff', 'eff'], ['guh', 'ga', 'gah', 'g'], ['ih', 'i', 'e', 'eh'],
+  ['juh', 'ja', 'jah', 'j'], ['lll', 'l', 'll', 'el'], ['mmm', 'm', 'mm', 'em', 'hmm'],
+  ['nnn', 'n', 'nn', 'en'], ['puh', 'pa', 'pah', 'p'], ['kwuh', 'kwa', 'qua', 'q'],
+  ['rrr', 'r', 'rr', 'er'], ['sss', 's', 'ss', 'es'], ['tuh', 'ta', 'tah', 't'],
+  ['uh', 'u', 'ah'], ['vvv', 'v', 'vv', 'vee'], ['wuh', 'wa', 'wah', 'w'],
+  ['ks', 'x', 'ex', 'cks'],
+];
+const LETTER_ALIAS_MAP = new Map();
+for (const g of LETTER_ALIAS_GROUPS) for (const w of g) LETTER_ALIAS_MAP.set(w, new Set(g));
+const PHONEME_ALIAS_MAP = new Map();
+for (const g of PHONEME_ALIAS_GROUPS) for (const w of g) PHONEME_ALIAS_MAP.set(w, new Set(g));
+
 function normWords(s) {
-  return s
+  return String(s)
     .toLowerCase()
+    .replace(/\bcolour(s|ed|ing)?\b/g, 'color$1')
+    .replace(/\bcosy\b/g, 'cozy')
+    .replace(/\bgrey\b/g, 'gray')
+    .replace(/\b(boh[-\s]?fur|bofer|bofor|bopher|beaufort|gopher|bofur|bo\s+fur)(['’]?s)?\b/g, (_, _n, poss) => (poss ? 'bofurs' : 'bofur'))
+    .replace(/\bzee\b/g, 'z')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
     .trim()
@@ -317,7 +333,20 @@ function normWords(s) {
     .map((w) => DIGIT_WORDS[w] ?? w);
 }
 
-function wordOverlapScore(aWords, bWords) {
+function tokenMatch(a, b, mode) {
+  if (a === b) return true;
+  if (mode === 'letter') {
+    const s = LETTER_ALIAS_MAP.get(b);
+    return Boolean(s && s.has(a));
+  }
+  if (mode === 'phoneme') {
+    const s = PHONEME_ALIAS_MAP.get(b);
+    return Boolean(s && s.has(a));
+  }
+  return false;
+}
+
+function wordOverlapScore(aWords, bWords, mode = 'normal') {
   if (!aWords.length || !bWords.length) return 0;
   const m = aWords.length;
   const n = bWords.length;
@@ -325,7 +354,7 @@ function wordOverlapScore(aWords, bWords) {
   for (let i = 1; i <= m; i++) {
     for (let j = 1; j <= n; j++) {
       dp[i][j] =
-        aWords[i - 1] === bWords[j - 1]
+        tokenMatch(aWords[i - 1], bWords[j - 1], mode)
           ? dp[i - 1][j - 1] + 1
           : Math.max(dp[i - 1][j], dp[i][j - 1]);
     }
@@ -376,48 +405,58 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
     );
   }
 
+  console.log(`  [align] batch ${label}: ${chunks.length} chunks (${total.toFixed(1)}s)`);
   const texts = new Array(chunks.length).fill('');
+  const hasLetterOrPhoneme = batch.some((c) => c.id.startsWith('ltr-') || c.id.startsWith('ph-snd-'));
+  const asrPrompt = hasLetterOrPhoneme
+    ? 'Transcribe this single short audio clip verbatim (may be a single English letter name or phonics sound like buh, fff, sss, kwuh). Return ONLY the spoken words or sound, or empty string if silent.'
+    : 'Transcribe this single short audio clip verbatim. Return ONLY the spoken words, or empty string if silent.';
   let cursor = 0;
   async function transcribeWorker() {
     while (cursor < chunks.length) {
       const idx = cursor++;
       for (let attempt = 0; attempt < 5; attempt++) {
-        const resp = await fetch(
-          'https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent',
-          {
-            method: 'POST',
-            headers: { 'x-goog-api-key': API_KEY, 'Content-Type': 'application/json' },
-            body: JSON.stringify({
-              contents: [
-                {
-                  role: 'user',
-                  parts: [
-                    { inlineData: { mimeType: 'audio/mp3', data: chunkB64s[idx] } },
-                    { text: 'Transcribe this single short audio clip verbatim. Return ONLY the spoken words, or empty string if silent.' },
-                  ],
-                },
-              ],
-              generationConfig: { temperature: 0 },
-            }),
-          },
-        );
-        if (resp.status === 503 || resp.status === 429) {
-          await sleep(3000 * (attempt + 1));
-          continue;
+        try {
+          const resp = await fetch(
+            `https://generativelanguage.googleapis.com/v1beta/models/${ASR_MODEL}:generateContent`,
+            {
+              method: 'POST',
+              headers: { 'x-goog-api-key': API_KEY, 'Content-Type': 'application/json' },
+              body: JSON.stringify({
+                contents: [
+                  {
+                    role: 'user',
+                    parts: [
+                      { inlineData: { mimeType: 'audio/mp3', data: chunkB64s[idx] } },
+                      { text: asrPrompt },
+                    ],
+                  },
+                ],
+                generationConfig: { temperature: 0 },
+              }),
+              signal: AbortSignal.timeout(25000),
+            },
+          );
+          if (resp.status === 503 || resp.status === 429) {
+            await sleep(2500 * (attempt + 1));
+            continue;
+          }
+          if (!resp.ok) break;
+          const json = await resp.json();
+          texts[idx] = (json.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
+          break;
+        } catch {
+          await sleep(1500 * (attempt + 1));
         }
-        if (!resp.ok) break;
-        const json = await resp.json();
-        texts[idx] = (json.candidates?.[0]?.content?.parts?.[0]?.text || '').trim();
-        break;
       }
     }
   }
   await Promise.all(Array.from({ length: 8 }, () => transcribeWorker()));
 
-  // Deterministic flexible DP aligning chunk transcripts to target lines
   const M = chunks.length;
   const N = batch.length;
   const lineW = batch.map((c) => normWords(c.spoken));
+  const lineModes = batch.map((c) => (c.id.startsWith('ltr-') ? 'letter' : c.id.startsWith('ph-snd-') ? 'phoneme' : 'normal'));
   const chunkW = texts.map((t) => normWords(t));
   const NEG = -1e9;
   const dp = Array.from({ length: N + 1 }, () => new Float64Array(M + 1).fill(NEG));
@@ -443,7 +482,7 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
         let merged = [];
         for (let len = 1; len <= maxLen; len++) {
           merged = merged.concat(chunkW[j + len - 1]);
-          const sc = wordOverlapScore(merged, lineW[i]);
+          const sc = wordOverlapScore(merged, lineW[i], lineModes[i]);
           if (sc >= 0.4 && dp[i][j] + sc > dp[i + 1][j + len]) {
             dp[i + 1][j + len] = dp[i][j] + sc;
             back[i + 1][j + len] = {
@@ -467,7 +506,7 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
   while (ci > 0 || cj > 0) {
     const b = back[ci][cj];
     if (!b) break;
-    if (b.type === 'match' && b.score >= 0.72) {
+    if (b.type === 'match' && b.score >= 0.68) {
       segs[b.pi] = {
         start: chunks[b.startChunk].sliceStart,
         end: chunks[b.endChunk].sliceEnd,
@@ -481,18 +520,20 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
   if (matched === 0) return null;
   return {
     segs,
+    matched,
     partial: matched < N,
     info: `aligned-dp (${matched}/${N} verified from ${M} chunks, total=${total.toFixed(1)}s)`,
   };
 }
 
-async function findSplitPoints(wavPath, batch, label = 'x') {
+async function findSplitPoints(wavPath, batch, label) {
   const total = await probeDuration(wavPath);
-  if (batch.length === 1) return { segs: [{ start: 0, end: total }], info: 'single' };
+  if (batch.length === 1) return { segs: [{ start: 0, end: total }], matched: 1, partial: false, info: 'single' };
 
   const need = batch.length - 1;
   let lastFail = '';
 
+  // Pass 1: fast unambiguous silence separation
   for (const noiseDb of [-36, -34, -38, -32]) {
     const allSils = (await detectSilences(wavPath, 0.22, noiseDb))
       .filter((s) => s.start > 0.08 && s.end < total - 0.08)
@@ -507,13 +548,12 @@ async function findSplitPoints(wavPath, batch, label = 'x') {
     const minSep = top[need - 1].dur;
     const maxIntra = allSils[need]?.dur ?? 0;
 
-    // Exact match OR unambiguously separated from the longest intra-clip pause
     const cleanlySeparated =
       minSep >= 0.55 &&
-      (maxIntra === 0 || (minSep >= maxIntra * 1.30 && minSep - maxIntra >= 0.15));
+      (maxIntra === 0 || (minSep >= maxIntra * 1.3 && minSep - maxIntra >= 0.15));
 
     if (!cleanlySeparated) {
-      lastFail = `ambiguous @${noiseDb}dB: found=${allSils.length} need=${need} minSep=${minSep.toFixed(2)}s maxIntra=${maxIntra.toFixed(2)}s`;
+      lastFail = `ambiguous @${noiseDb}dB: minSep=${minSep.toFixed(2)}s maxIntra=${maxIntra.toFixed(2)}s`;
       continue;
     }
 
@@ -521,13 +561,15 @@ async function findSplitPoints(wavPath, batch, label = 'x') {
     if (res?.ok) {
       return {
         segs: res.segs,
+        matched: batch.length,
+        partial: false,
         info: `sep>=${minSep.toFixed(2)}s intra<=${maxIntra.toFixed(2)}s @${noiseDb}dB total=${total.toFixed(1)}s`,
       };
     }
     lastFail = res?.reason || 'validation failed';
   }
 
-  // Pass 2: Audio-transcript chunk alignment via Gemini 3.5 Flash-Lite (0 TTS quota!)
+  // Pass 2: transcript-DP alignment via gemini-3.5-flash-lite (0 TTS quota!)
   try {
     const aligned = await alignWithGeminiFlash(wavPath, batch, label);
     if (aligned) return aligned;
@@ -535,113 +577,110 @@ async function findSplitPoints(wavPath, batch, label = 'x') {
     lastFail += `; align-err=${err.message}`;
   }
 
-  console.warn(`  [split-hold] need=${need} total=${total.toFixed(1)}s (${lastFail}) — WAV preserved at ${wavPath}`);
+  console.warn(`  [split-hold] batch ${label} need=${need} total=${total.toFixed(1)}s (${lastFail}) — WAV cached at ${wavPath}`);
   return null;
 }
 
-async function encodeSlice(wavPath, start, end, outMp3) {
-  const trimFilter = [
-    'silenceremove=start_periods=1:start_duration=0:start_threshold=-35dB',
+async function masterSliceToMp3(srcWav, mp3Path, minDur, startSec = null, endSec = null) {
+  const tmpMp3 = `${mp3Path}.tmp.mp3`;
+  // Avoid FFmpeg 6.x `start_silence` + `areverse` deadlock; use explicit adelay/apad padding instead
+  const af = [
+    'silenceremove=start_periods=1:start_duration=0:start_threshold=-42dB',
     'areverse',
-    'silenceremove=start_periods=1:start_duration=0:start_threshold=-35dB',
+    'silenceremove=start_periods=1:start_duration=0:start_threshold=-42dB',
     'areverse',
-    'adelay=15|15',
-    'apad=pad_dur=0.03',
+    'adelay=45|45',
+    'apad=pad_dur=0.07',
     'loudnorm=I=-16:TP=-1.5:LRA=11',
   ].join(',');
 
-  await execFileAsync('ffmpeg', [
-    '-hide_banner',
-    '-loglevel', 'error',
-    '-y',
-    '-i', wavPath,
-    '-ss', start.toFixed(3),
-    '-to', end.toFixed(3),
-    '-af', trimFilter,
-    '-ar', '24000',
-    '-ac', '1',
-    '-c:a', 'libmp3lame',
-    '-b:a', '32k',
-    outMp3,
-  ]);
+  const ffArgs = ['-y', '-loglevel', 'error'];
+  if (startSec !== null && endSec !== null) {
+    ffArgs.push('-ss', startSec.toFixed(3), '-to', endSec.toFixed(3));
+  }
+  ffArgs.push('-i', srcWav, '-af', af, '-ar', '24000', '-ac', '1', '-codec:a', 'libmp3lame', '-b:a', '40k', tmpMp3);
+
+  await execFileAsync('ffmpeg', ffArgs, { timeout: 25000 });
+  const st = await fs.stat(tmpMp3);
+  const dur = await probeDuration(tmpMp3);
+  if (st.size < 600 || dur < minDur) {
+    await fs.unlink(tmpMp3).catch(() => {});
+    throw new Error(`INVALID_MP3(size=${st.size}, dur=${dur.toFixed(2)}s, min=${minDur}s)`);
+  }
+  await fs.rename(tmpMp3, mp3Path);
+  return { size: st.size, dur };
 }
 
 function batchHash(batch) {
-  return crypto
-    .createHash('sha1')
-    .update(batch.map((c) => `${c.id}:${c.spoken}`).join('\n'))
-    .digest('hex')
-    .slice(0, 10);
+  return sha1(batch.map((c) => `${c.id}:${c.ttsText}`).join('\n')).slice(0, 10);
 }
 
-async function processBatch(batch, label) {
-  const wavPath = path.join(TMP_DIR, `cache_${label}_${batchHash(batch)}.wav`);
-  let cached = false;
-  try {
-    const st = await fs.stat(wavPath);
-    if (st.size > 4000) cached = true;
-  } catch {
-    // not cached yet
-  }
+function packBatches(pending, maxOtherClips = 16, maxOtherSec = 95, maxLetterOrPhoneme = 10) {
+  const letters = pending.filter((t) => t.id.startsWith('ltr-'));
+  const phonemes = pending.filter((t) => t.id.startsWith('ph-snd-'));
+  const others = pending.filter((t) => !t.id.startsWith('ltr-') && !t.id.startsWith('ph-snd-'));
 
-  if (!cached) {
-    const wavBuf = await callGeminiTts(batch);
-    await fs.writeFile(wavPath, wavBuf);
-  }
-
-  const split = await findSplitPoints(wavPath, batch, label);
-  if (!split) {
-    // Preserve cached WAV on disk — NEVER waste quota re-fetching!
-    return { ok: false, wavPath, batch, label };
-  }
-
-  const { segs, info, partial } = split;
-  let encoded = 0;
-  for (let i = 0; i < batch.length; i += 4) {
-    const chunk = batch.slice(i, i + 4);
-    await Promise.all(
-      chunk.map(async (clip, offset) => {
-        const idx = i + offset;
-        if (!segs[idx]) return;
-        const outMp3 = path.join(OUT_DIR, `${clip.id}.mp3`);
-        await encodeSlice(wavPath, segs[idx].start, segs[idx].end, outMp3);
-        if (!(await fileReady(outMp3))) {
-          throw new Error(`Encoded clip too small: ${outMp3}`);
-        }
-        encoded++;
-      }),
-    );
-  }
-  await fs.unlink(wavPath).catch(() => {});
-  const srcTag = cached ? 'CACHED' : `model=${MODEL_POOL[activeModelIdx].id}, calls=${apiCalls}`;
-  console.log(`  OK  batch ${label} (${encoded}/${batch.length} clips, ${info}, ${srcTag})`);
-  return { ok: !partial, wavPath, batch, label };
-}
-
-/** Pack clips into duration-bounded mega-batches (~160s audio each) to minimize API calls */
-function packMegaBatches(clips, maxEstSec = 165, maxClips = 55) {
-  const batches = [];
-  let cur = [];
-  let curSec = 0;
-
-  for (const c of clips) {
-    const words = c.spoken.trim().split(/\s+/).length;
-    const est = words / 2.5 + 1.9; // speech + 1.9s pause
-    if (cur.length > 0 && (curSec + est > maxEstSec || cur.length >= maxClips)) {
-      batches.push(cur);
-      cur = [];
-      curSec = 0;
+  const pack = (list, maxClips, maxEstSec) => {
+    const out = [];
+    let cur = [];
+    let est = 0;
+    for (const t of list) {
+      const clipEst = t.wordCount / 2.6 + 2.0;
+      if (cur.length > 0 && (cur.length >= maxClips || est + clipEst > maxEstSec)) {
+        out.push(cur);
+        cur = [];
+        est = 0;
+      }
+      cur.push(t);
+      est += clipEst;
     }
-    cur.push(c);
-    curSec += est;
+    if (cur.length) out.push(cur);
+    return out;
+  };
+
+  return [
+    ...pack(others, maxOtherClips, maxOtherSec),
+    ...pack(letters, maxLetterOrPhoneme, 55),
+    ...pack(phonemes, maxLetterOrPhoneme, 55),
+  ];
+}
+
+async function loadManifest() {
+  try {
+    return JSON.parse(await fs.readFile(MANIFEST_PATH, 'utf8'));
+  } catch {
+    return {};
   }
-  if (cur.length) batches.push(cur);
-  return batches;
+}
+
+async function saveManifestAtomic(manifest) {
+  const tmp = `${MANIFEST_PATH}.tmp`;
+  await fs.writeFile(tmp, JSON.stringify(manifest), 'utf8');
+  await fs.rename(tmp, MANIFEST_PATH);
 }
 
 async function main() {
+  const args = process.argv.slice(2);
+  const voiceKey = (args.find((a) => a.startsWith('--voice='))?.slice('--voice='.length) || DEFAULT_VOICE_KEY)
+    .trim()
+    .toUpperCase();
+  const limitArg = Number(args.find((a) => a.startsWith('--limit='))?.slice('--limit='.length) || 0);
+  const maxBatchesArg = Number(args.find((a) => a.startsWith('--max-batches='))?.slice('--max-batches='.length) || 0);
+
+  let voiceId = DEFAULT_VOICE_ID;
+  let displayName = 'Bofur Peppy Explorer (Lively Male Pup)';
+  try {
+    const saved = JSON.parse(await fs.readFile(STATE_PATH, 'utf8'));
+    if (saved?.[voiceKey]?.id) {
+      voiceId = saved[voiceKey].id;
+      displayName = saved[voiceKey].displayName || displayName;
+    }
+  } catch {
+    // use fallback Voice E ID
+  }
+
   await fs.mkdir(OUT_DIR, { recursive: true });
-  await fs.mkdir(TMP_DIR, { recursive: true });
+  await fs.mkdir(WAV_CACHE_DIR, { recursive: true });
 
   const server = await createServer({ server: { middlewareMode: true }, appType: 'custom', logLevel: 'silent' });
   let clips;
@@ -652,80 +691,198 @@ async function main() {
     await server.close();
   }
 
+  const manifest = await loadManifest();
+
   const canonicalByKey = new Map();
+  const uniqueTasks = [];
   const copies = [];
-  const uniqueClips = [];
+  const validIds = new Set();
+
   for (const c of clips) {
-    const key = `${c.style}|||${c.spoken.trim().toLowerCase()}`;
-    if (canonicalByKey.has(key)) {
-      copies.push({ fromId: canonicalByKey.get(key), toId: c.id });
+    validIds.add(c.id);
+    const ttsText = formatForTts(c.spoken);
+    const hash = sha1(`${voiceId}|${MODEL}|${ttsText}|${c.style}`);
+    const dedupeKey = `${ttsText}|||${c.style}`;
+    const wordCount = ttsText.split(/\s+/).filter(Boolean).length;
+    const minDur = wordCount <= 1 ? 0.22 : 0.5;
+
+    if (canonicalByKey.has(dedupeKey)) {
+      copies.push({ fromId: canonicalByKey.get(dedupeKey), toId: c.id, hash });
     } else {
-      canonicalByKey.set(key, c.id);
-      uniqueClips.push(c);
+      canonicalByKey.set(dedupeKey, c.id);
+      uniqueTasks.push({ id: c.id, spoken: c.spoken, ttsText, style: c.style, hash, wordCount, minDur });
     }
   }
 
-  const pending = [];
-  for (const c of uniqueClips) {
-    if (!(await fileReady(path.join(OUT_DIR, `${c.id}.mp3`)))) {
-      pending.push(c);
+  const getPending = async () => {
+    const out = [];
+    for (const t of uniqueTasks) {
+      const mp3Path = path.join(OUT_DIR, `${t.id}.mp3`);
+      const entry = manifest[t.id];
+      let ready = false;
+      if (entry && entry.voiceId === voiceId && entry.model === MODEL && entry.hash === t.hash) {
+        try {
+          const st = await fs.stat(mp3Path);
+          if (st.size >= 600) ready = true;
+        } catch {
+          ready = false;
+        }
+      }
+      if (!ready) out.push(t);
+    }
+    return out;
+  };
+
+  const startedAt = Date.now();
+  let lowMatchStreak = 0;
+
+  const runBatch = async (batch, label) => {
+    const wavPath = path.join(WAV_CACHE_DIR, `cache_${label}_${batchHash(batch)}.wav`);
+    let hasCached = false;
+    try {
+      const st = await fs.stat(wavPath);
+      if (st.size > 4000) hasCached = true;
+    } catch {
+      hasCached = false;
+    }
+
+    if (!hasCached) {
+      const maxValidSec = batch.length * 10 + 45;
+      for (let synthTry = 1; synthTry <= 2; synthTry++) {
+        const rawBuf = await synthesizeBatch(voiceId, batch, synthTry === 1 ? label : `${label}r`);
+        const isRiff = rawBuf.length >= 12 && rawBuf.subarray(0, 4).toString('ascii') === 'RIFF';
+        await fs.writeFile(wavPath, isRiff ? rawBuf : wrapPcmToWav(rawBuf, 24000, 1, 16));
+        const dur = await probeDuration(wavPath);
+        if (dur <= maxValidSec) break;
+        console.warn(`  [runaway-retry ${synthTry}] batch ${label} dur=${dur.toFixed(1)}s > ${maxValidSec}s, discarding artifact`);
+        await fs.unlink(wavPath).catch(() => {});
+        if (synthTry === 2) return { encoded: 0, partial: true };
+      }
+    }
+
+    const split = await findSplitPoints(wavPath, batch, label);
+    if (!split) {
+      lowMatchStreak += 1;
+      if (lowMatchStreak >= 3) {
+        throw new Error(`LOW_MATCH_STREAK: 3 consecutive batches failed splitting/alignment (last=${label})`);
+      }
+      return { encoded: 0, partial: true };
+    }
+
+    const ratio = split.matched / batch.length;
+    if (ratio < 0.7 && batch.length >= 8) {
+      lowMatchStreak += 1;
+      if (lowMatchStreak >= 3) {
+        throw new Error(`LOW_MATCH_STREAK: 3 consecutive batches matched <70% (last=${label}: ${split.matched}/${batch.length})`);
+      }
+    } else if (batch.length >= 8) {
+      lowMatchStreak = 0;
+    }
+
+    let encoded = 0;
+    for (let i = 0; i < batch.length; i += 6) {
+      await Promise.all(
+        batch.slice(i, i + 6).map(async (t, offset) => {
+          const idx = i + offset;
+          const seg = split.segs[idx];
+          if (!seg) return;
+          const mp3Path = path.join(OUT_DIR, `${t.id}.mp3`);
+          try {
+            await masterSliceToMp3(wavPath, mp3Path, t.minDur, seg.start, seg.end);
+            manifest[t.id] = { voiceId, model: MODEL, hash: t.hash };
+            encoded += 1;
+          } catch (err) {
+            console.warn(`  [slice-skip] ${t.id}: ${err.message}`);
+          }
+        }),
+      );
+    }
+
+    await saveManifestAtomic(manifest);
+    const allDone = encoded === batch.length;
+    if (allDone) await fs.unlink(wavPath).catch(() => {});
+
+    const elapsedSec = ((Date.now() - startedAt) / 1000).toFixed(1);
+    const tag = hasCached ? 'CACHED' : `calls=${apiCalls}`;
+    console.log(`  OK  [${label}] ${encoded}/${batch.length} clips · ${split.info} · ${elapsedSec}s · ${tag}`);
+    return { encoded, partial: !allDone };
+  };
+
+  let pending = await getPending();
+  const toRun = limitArg > 0 ? pending.slice(0, limitArg) : pending;
+  const mainBatches = packBatches(toRun);
+  console.log(
+    `Voice ${voiceKey} (${displayName}) · model=${MODEL} · aligner=${ASR_MODEL}\n` +
+      `Catalog: ${clips.length} total (${uniqueTasks.length} unique, ${copies.length} exact dupes, ` +
+      `${uniqueTasks.length - pending.length} already synced, ${pending.length} pending).\n` +
+      `Planned ${mainBatches.length} main batches for ${toRun.length} clips -> sizes: [${mainBatches.map((b) => b.length).join(', ')}]`,
+  );
+
+  const batchesToRun = maxBatchesArg > 0 ? mainBatches.slice(0, maxBatchesArg) : mainBatches;
+  for (let i = 0; i < batchesToRun.length; i++) {
+    await runBatch(batchesToRun[i], `M${String(i + 1).padStart(2, '0')}`);
+  }
+
+  const isPartialCap = limitArg > 0 || maxBatchesArg > 0;
+
+  // Up to 3 automatic straggler cleanup passes (only when running full pack)
+  if (!isPartialCap) {
+    for (let pass = 1; pass <= 3; pass++) {
+      lowMatchStreak = 0;
+      pending = await getPending();
+      if (!pending.length) break;
+      const cleanupBatches =
+        pending.length <= 6
+          ? pending.map((t) => [t])
+          : packBatches(pending, 10, 65, 8);
+      console.log(`\nCleanup pass ${pass}: ${pending.length} remaining -> ${cleanupBatches.length} batches [${cleanupBatches.map((b) => b.length).join(', ')}]`);
+      for (let i = 0; i < cleanupBatches.length; i++) {
+        await runBatch(cleanupBatches[i], `C${pass}_${String(i + 1).padStart(2, '0')}`);
+      }
     }
   }
 
-  console.log(
-    `Puck Voice Catalog: ${clips.length} total (${uniqueClips.length} unique, ${uniqueClips.length - pending.length} already done, ${pending.length} pending).`,
-  );
-
-  const shortClips = pending.filter((c) => c.spoken.trim().split(/\s+/).length <= 3);
-  const longClips = pending.filter((c) => c.spoken.trim().split(/\s+/).length > 3);
-
-  const batches = [
-    ...packMegaBatches(longClips, 175, 32),
-    ...packMegaBatches(shortClips, 150, 27),
-  ];
-
-  console.log(
-    `Planned ${batches.length} duration-packed mega-batches (${longClips.length} long in <=32s, ${shortClips.length} short in <=27s) -> sizes: [${batches.map((b) => b.length).join(', ')}]`,
-  );
-
-  const deferred = [];
-  for (let i = 0; i < batches.length; i++) {
-    const res = await processBatch(batches[i], String(i + 1).padStart(2, '0'));
-    if (!res.ok) deferred.push(res);
-  }
-
-  // Always copy any exact-text duplicates whose canonical file is ready
+  // Copy exact duplicates from canonical mastered files
+  let copiedCount = 0;
   for (const cp of copies) {
     const src = path.join(OUT_DIR, `${cp.fromId}.mp3`);
     const dst = path.join(OUT_DIR, `${cp.toId}.mp3`);
-    if (await fileReady(src)) {
-      await fs.copyFile(src, dst);
-    }
-  }
-
-  let missing = 0;
-  let totalBytes = 0;
-  for (const c of clips) {
-    const fp = path.join(OUT_DIR, `${c.id}.mp3`);
     try {
-      const st = await fs.stat(fp);
-      if (st.size < 500) missing++;
-      else totalBytes += st.size;
+      const st = await fs.stat(src);
+      if (st.size >= 600) {
+        await fs.copyFile(src, dst);
+        manifest[cp.toId] = { voiceId, model: MODEL, hash: cp.hash };
+        copiedCount += 1;
+      }
     } catch {
-      missing++;
+      // ignore
+    }
+  }
+  await saveManifestAtomic(manifest);
+
+  const remaining = await getPending();
+
+  // Clean up orphan MP3s when full pack succeeds
+  let removedOrphans = 0;
+  if (!isPartialCap && remaining.length === 0) {
+    const files = await fs.readdir(OUT_DIR);
+    for (const f of files) {
+      if (!f.endsWith('.mp3')) continue;
+      const id = f.slice(0, -4);
+      if (!validIds.has(id)) {
+        await fs.unlink(path.join(OUT_DIR, f));
+        removedOrphans += 1;
+      }
     }
   }
 
+  const elapsedMin = ((Date.now() - startedAt) / 60000).toFixed(2);
   console.log(
-    `\nSUMMARY: ${clips.length - missing}/${clips.length} Puck MP3 clips ready (${(totalBytes / 1024 / 1024).toFixed(2)} MB total, ${apiCalls} API calls used, ${deferred.length} deferred WAVs).`,
+    `\nDONE in ${elapsedMin}m · apiCalls=${apiCalls} · copiedDupes=${copiedCount} · ` +
+      `removedOrphans=${removedOrphans} · remainingUnique=${remaining.length}`,
   );
-  if (deferred.length > 0) {
-    for (const d of deferred) {
-      console.log(`  DEFERRED batch ${d.label} (${d.batch.length} clips): ${d.wavPath}`);
-    }
-  }
-  if (missing > 0) {
-    console.error(`INCOMPLETE: ${missing} clips remaining.`);
+  if (remaining.length > 0 && !isPartialCap) {
+    console.error(`Remaining clips (${remaining.length}): ${remaining.slice(0, 20).map((t) => t.id).join(', ')}`);
     process.exit(1);
   }
 }
