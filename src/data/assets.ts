@@ -37,8 +37,8 @@ export const ASSETS = {
   'intro-video': {
     id: 'intro-video',
     path: 'assets/video/intro-bofur-rocket.mp4',
-    width: 1280,
-    height: 720,
+    width: 1920,
+    height: 1080,
     aspectRatio: '16 / 9',
     transparent: false,
     ready: true,
