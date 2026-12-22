@@ -261,8 +261,8 @@ body[data-world="home"] .cosmic-horizon {
 
 /* ---- Shared Keyframes ---- */
 @keyframes float-hero {
-  0%, 100% { transform: translateY(0) rotate(-1deg); }
-  50% { transform: translateY(-12px) rotate(1.8deg); }
+  0%, 100% { transform: translateY(4px) rotate(-1deg); }
+  50% { transform: translateY(-6px) rotate(1.8deg); }
 }
 
 @keyframes float-rocket {
