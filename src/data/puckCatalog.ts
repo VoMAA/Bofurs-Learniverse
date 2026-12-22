@@ -583,17 +583,18 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
   }
 
   // ---- Memory templates ----
-  if ((m = trimmed.match(/^(Big|Little) ([a-z]), (.+?)! Find its match!$/i))) {
-    const size = m[1].toLowerCase() === 'big' ? 'w-big' : 'w-little';
+  if ((m = trimmed.match(/^(Big|Little|Letter) ([a-z]|zee), (.+?)! Find its match!$/i))) {
+    const head = m[1].toLowerCase();
+    const prefix = head === 'big' ? 'w-big' : head === 'little' ? 'w-little' : 'w-letter';
     const ltr = resolveLetterClip(m[2]);
     const snd = resolveWordOrToken(m[3]);
-    return ltr && snd ? [size, ltr, ...snd, 'mem-find-match'] : null;
+    return ltr && snd ? [prefix, ltr, ...snd, 'mem-find-match'] : null;
   }
   if ((m = trimmed.match(/^(.+?)! Find its match!$/i))) {
     const c = resolveWordOrToken(m[1]);
     return c ? [...c, 'mem-find-match'] : null;
   }
-  if ((m = trimmed.match(/^Yay! You matched letter ([a-z])!$/i))) {
+  if ((m = trimmed.match(/^Yay! You matched letter ([a-z]|zee)!$/i))) {
     const ltr = resolveLetterClip(m[1]);
     return ltr ? ['col-yay-matched', 'w-letter', ltr] : null;
   }

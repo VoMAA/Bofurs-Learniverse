@@ -385,8 +385,16 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['2 in the red box! Now how many are in the glowing blue box?'],
       ['That is 3. Tap 3!'],
       ['Pop the sound: aw, as in orange!'],
-      ['Big O, aw! Find its match!'],
+      ['Letter O, aw! Find its match!'],
+      ['Letter Z, zzz! Find its match!'],
+      ['Yay! You matched letter Z!'],
     ];
+
+    for (const ch of ALPHABET_ORDER) {
+      const upper = ch.toUpperCase();
+      dynamicChecks.push([`Letter ${upper}, ${PHONICS_LETTERS[ch].sound}! Find its match!`]);
+      dynamicChecks.push([`Yay! You matched letter ${upper}!`]);
+    }
 
     for (const [phrase, lineId] of dynamicChecks) {
       const seq = resolvePuckClipSequence(phrase, lineId);

@@ -13,7 +13,7 @@ import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { shuffle } from '../../core/utils';
 import { getAsset, type AssetAccent } from '../../data/assets';
-import { PHONICS_LETTERS } from '../../data/phonicsData';
+import { ALPHABET_ORDER, PHONICS_LETTERS } from '../../data/phonicsData';
 import { SHAPE_FILLS, shapeSVG, type ShapeKind } from '../../data/shapesData';
 import { SPACE_PLANETS } from '../../data/spaceData';
 import { createBalloonTitle } from '../../ui/BalloonTitle';
@@ -48,24 +48,18 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
   }
 
   if (deck === 'letters') {
-    const letters = shuffle(['a', 'b', 'c', 'd', 'e', 'f', 'm', 'o', 'p', 's', 't', 'r']).slice(0, pairCount);
+    const letters = shuffle(ALPHABET_ORDER).slice(0, pairCount);
     const out: CardFace[] = [];
     letters.forEach((ch) => {
       const L = PHONICS_LETTERS[ch];
-      out.push(
-        {
-          pairId: ch,
-          spoken: `Big ${ch.toUpperCase()}, ${L.sound}!`,
-          caption: `letter ${ch.toUpperCase()}`,
-          renderFront: () => `<span class="mem-big-text">${ch.toUpperCase()}</span><span class="mem-caption">${L.word}</span>`,
-        },
-        {
-          pairId: ch,
-          spoken: `Little ${ch}, ${L.sound}!`,
-          caption: `letter ${ch.toUpperCase()}`,
-          renderFront: () => `<span class="mem-big-text">${ch}</span><span class="mem-caption">${L.word}</span>`,
-        },
-      );
+      const upper = ch.toUpperCase();
+      const card: CardFace = {
+        pairId: ch,
+        spoken: `Letter ${upper}, ${L.sound}!`,
+        caption: `letter ${upper}`,
+        renderFront: () => `<span class="mem-big-text">${upper}</span><span class="mem-caption">${L.word}</span>`,
+      };
+      out.push(card, { ...card });
     });
     return shuffle(out);
   }
@@ -144,7 +138,7 @@ export function mountMemory(
         gridVariant: '4',
         destinations: [
           { id: 'space', label: 'SPACE FRIENDS', accent: 'sky', assetId: 'hub-memory-space', previewSymbol: '✦', onSelect: () => router.go('memory', 'space') },
-          { id: 'letters', label: 'LETTER PAIRS', accent: 'sunny', assetId: 'hub-memory-letters', previewSymbol: 'A·a', onSelect: () => router.go('memory', 'letters') },
+          { id: 'letters', label: 'LETTER PAIRS', accent: 'sunny', assetId: 'hub-memory-letters', previewSymbol: 'A·A', onSelect: () => router.go('memory', 'letters') },
           { id: 'numbers', label: 'NUMBERS & DOTS', accent: 'mint', assetId: 'hub-memory-numbers', previewSymbol: '3·•••', onSelect: () => router.go('memory', 'numbers') },
           { id: 'shapes', label: 'SHAPES & COLOURS', accent: 'coral', assetId: 'hub-memory-shapes', previewSymbol: '△ □', onSelect: () => router.go('memory', 'shapes') },
         ],
