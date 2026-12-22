@@ -149,12 +149,12 @@
   outline-offset: 8px;
 }
 
-.planet-dest--phonics { transform: translateY(-10px) rotate(-2deg) scale(1.06); }
-.planet-dest--counting { transform: translateY(10px) rotate(1.5deg) scale(0.96); }
-.planet-dest--space { transform: translateY(-8px) rotate(1.8deg) scale(1.05); }
-.planet-dest--colours { transform: translateY(6px) rotate(-1.6deg) scale(1.04); }
-.planet-dest--shapes { transform: translateY(-8px) rotate(2deg) scale(0.95); }
-.planet-dest--memory { transform: translateY(9px) rotate(-1.8deg) scale(1.02); }
+.planet-dest--phonics { transform: translateY(-10px) rotate(-1.5deg) scale(1.08); }
+.planet-dest--counting { transform: translateY(10px) rotate(1.5deg) scale(0.95); }
+.planet-dest--space { transform: translateY(-8px) rotate(1.6deg) scale(1.09); }
+.planet-dest--colours { transform: translateY(6px) rotate(-1.4deg) scale(1.05); }
+.planet-dest--shapes { transform: translateY(-8px) rotate(1.8deg) scale(0.96); }
+.planet-dest--memory { transform: translateY(8px) rotate(-1.6deg) scale(1.04); }
 
 .planet-bob {
   display: flex;
@@ -176,21 +176,21 @@
   display: flex;
   align-items: center;
   justify-content: center;
-  width: clamp(176px, 17vw, 248px);
-  height: clamp(146px, 20vh, 204px);
+  width: clamp(178px, 17.4vw, 252px);
+  height: clamp(148px, 20.5vh, 208px);
 }
 
 .planet-dest--counting .planet-art-wrap,
 .planet-dest--shapes .planet-art-wrap {
-  width: clamp(168px, 16.5vw, 236px);
-  height: clamp(140px, 19vh, 194px);
+  width: clamp(172px, 16.8vw, 242px);
+  height: clamp(144px, 19.5vh, 200px);
 }
 
 .planet-dest--space .planet-art-wrap,
 .planet-dest--colours .planet-art-wrap,
 .planet-dest--memory .planet-art-wrap {
-  width: clamp(192px, 19vw, 272px);
-  height: clamp(144px, 20vh, 202px);
+  width: clamp(196px, 19.4vw, 276px);
+  height: clamp(148px, 20.5vh, 208px);
 }
 
 .planet-glow {

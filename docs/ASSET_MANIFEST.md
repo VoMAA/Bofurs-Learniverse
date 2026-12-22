@@ -458,13 +458,14 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 
 | Group | Count | Target Folder | Ready Now | Remaining |
 |---|---:|---|---:|---:|
-| Home, Planets, Space World & Core UI | 25 | `public/assets/` | 25 | 0 *(3 moon-phase assets retired)* |
+| Home, Planets, Space World & Core UI | 25 | `public/assets/` | 25 | 0 *(6 celestial bodies upgraded Dec 22; 3 moon-phase assets retired)* |
 | Batch 1 — Bofur 6 Expressive Poses | 6 | `public/assets/bofur/` | 6 | 0 |
 | Batch 2 — World Hub Icons (Phonics, Counting, Colours, Shapes, Memory) | 23 | `public/assets/hubs/` | 23 | 0 *(2 hub icons retired)* |
-| Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 |
+| Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 *(unbroken `card-back.webp` upgraded Dec 22)* |
 | Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 *(Voice E dubbed; 1080p Flow prompt ready)* |
 | Part B — Play Store & Android Launch Art | 5 | `store-assets/` + `android/.../res/` | 5 | 0 |
 | Part C — Bofur Offline Voice E Pack | 1,062 | `public/assets/audio/bofur/` | 1,062 | 0 live *(1,089 after Dec 23 2:03 AM CST: 16 `'Bo-fur'` + 35 `mk-*`, retiring 8 temp stems)* |
 | Part D — Bonus Polish Wave (5 Space Hub + 6 Colours Props) | 11 | `public/assets/{hubs,colours}/` | 11 | 0 *(1 space hub icon retired)* |
 | Part E — Storybook Colouring Book Pages | 8 | `public/assets/colouring/` | 8 | 0 *(replaced 12 Pastelki pages)* |
+| Part F — Play Store Screenshots (7 Phone + 7 Tablet) | 14 | `store-assets/screenshots/` | 14 | 0 *(`1080×1920` phone + `1920×1200` tablet)* |
 

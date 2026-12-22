@@ -20,12 +20,12 @@ interface PlanetConfig {
 }
 
 const HOME_PLANETS: readonly PlanetConfig[] = [
-  { world: 'phonics', label: 'PHONICS', assetId: 'planet-phonics', pill: 'sunny', alt: 'Smiling yellow planet with letter A' },
-  { world: 'counting', label: 'COUNTING', assetId: 'planet-counting', pill: 'mint', alt: 'Smiling mint ringed planet with number 3' },
-  { world: 'space', label: 'SPACE', assetId: 'planet-space', pill: 'sky', alt: 'Smiling blue ringed planet with stars and moon' },
-  { world: 'colours', label: 'COLOURS', assetId: 'planet-colours', pill: 'coral', alt: 'Smiling rainbow paint-splash planet' },
-  { world: 'shapes', label: 'SHAPES', assetId: 'planet-shapes', pill: 'sunny', alt: 'Smiling yellow and mint planet with star and triangle shapes' },
-  { world: 'memory', label: 'MEMORY', assetId: 'planet-memory', pill: 'grape', alt: 'Smiling purple ringed planet with matching star cards' },
+  { world: 'phonics', label: 'PHONICS', assetId: 'planet-phonics', pill: 'sunny', alt: 'Smiling sunny yellow Sun with letters A and single-storey a' },
+  { world: 'counting', label: 'COUNTING', assetId: 'planet-counting', pill: 'mint', alt: 'Smiling mint crescent moon cradling counting spheres 1, 2, and 3' },
+  { world: 'space', label: 'SPACE', assetId: 'planet-space', pill: 'sky', alt: 'Smiling blue ringed gas giant with a coral toy rocket' },
+  { world: 'colours', label: 'COLOURS', assetId: 'planet-colours', pill: 'coral', alt: 'Smiling rainbow paint nebula cloud with a wooden paintbrush' },
+  { world: 'shapes', label: 'SHAPES', assetId: 'planet-shapes', pill: 'sunny', alt: 'Smiling yellow star-asteroid with blue square, coral triangle, and mint circle' },
+  { world: 'memory', label: 'MEMORY', assetId: 'planet-memory', pill: 'grape', alt: 'Smiling purple shooting comet carrying matching star cards' },
 ];
 
 export function mountHome(container: HTMLElement, signal: AbortSignal): void {

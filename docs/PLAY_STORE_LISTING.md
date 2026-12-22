@@ -21,18 +21,18 @@ Everything in this guide is written in plain, step-by-step English so you can pu
   Bofur's Learniverse turns early Kindergarten readiness into joyful, zero-pressure play across six interactive planet worlds — with zero ads, zero in-app purchases, zero accounts, and 100% offline reliability for car rides, flights, and quiet time.
 
   SIX INTERACTIVE LEARNING WORLDS:
-  • Phonics Planet: Science-of-Reading letter sounds (guided SATPIN order), interactive letter tracing with helpful sparkle hints, sound blending, word spelling, and phonics mini-games.
-  • Counting Planet: Tap-to-count space toys, Give Bofur basket play, quick-peek dot subitizing, Make 5 number bonds, Number Hop stepping stones, Catch Silly Bofur, and Count Up place value (+1, +10, +100).
-  • Space Planet: Build the Solar System, spin Earth to discover Day & Night, identify Moon shapes, sort rocky vs. giant planets, and decorate your own Space Station.
-  • Colours Planet: Realistic painterly colour mixing, musical seven-band rainbow play, Draw & Colour with 24 friendly pictures and an offline "My Art Shelf", plus a glowing Red-Green-Blue light lab.
-  • Shapes Planet: Count sides and corners, build shapes with star-bolt sticks, solve tangram puzzles, test what rolls or stacks in 3D, spot hidden shapes, and build your own Shape City.
-  • Memory Planet: Gentle, untimed matching card decks featuring Space Friends, Letter Pairs, Numbers & Dots, and Shapes & Colours.
+  • Phonics Planet: Pure A–Z letter sounds with single-storey lowercase letters, interactive letter tracing with helpful sparkle hints, sound blending, word spelling, and phonics mini-games.
+  • Counting Planet: Tap-to-count space toys, Give Bofur basket play, quick-peek dot subitizing, visual Make 5 / Make 10 number bonds, Number Hop stepping stones, and Count Up place value (+1, +5, +10, +100).
+  • Space Planet: Panoramic 8-planet Solar System builder, spin Earth to discover Day & Night, Space Detective, sort rocky vs. giant planets, and decorate your own lunar Space Station.
+  • Colours Planet: Focused 4-paint (Red, Yellow, Blue, Green) two-at-a-time colour mixing, musical seven-band rainbow play, Draw & Colour with 8 crisp storybook colouring pages and an offline "My Art Shelf", plus a glowing Red-Green-Blue light lab with true Black & White presets.
+  • Shapes Planet: Count sides and corners, build shapes with star-bolt sticks, solve clean geometric tangram puzzles, test what rolls, stacks, or slides in 3D, stamp flat-bottom solids, and build your own Shape City from a fresh blank skyline.
+  • Memory Planet: Gentle, untimed matching card decks featuring Space Friends, Letter Pairs, Numbers & Dots, and Shapes & Colours with golden starry card backs.
 
   DESIGNED FOR LITTLE HANDS & PEACE OF MIND FOR GROWN-UPS:
   • 100% Free & Ad-Free Forever: No ads, no subscriptions, no locked paywalls, no tracking SDKs.
   • 100% Offline & Private: Works without Wi-Fi and collects zero personal data. Every progress record, optional custom tracing name, and saved drawing stays strictly on your device.
   • Kind, Non-Punitive Feedback: No red Xs, no harsh buzzers, and no countdown timers — just warm encouragement from Bofur.
-  • Parental-Gated Grown-Ups Corner: Protected by an adult multiplication check, featuring a Calm Mode (gentle motion), Bofur's Voice Speed toggle (Slow-Friendly or Normal), an optional local custom name for tracing practice, and a clear Kindergarten readiness progress view.
+  • Parental-Gated Grown-Ups Corner: Protected by an adult multiplication check, featuring a Calm Mode (gentle motion), Bofur's Voice Speed toggle (Slow-Friendly or Normal), an optional local custom name for tracing practice, and a clear Kindergarten readiness progress view (A–Z order).
   ```
 - **App Category:** `Apps` → `Education` *(choose **App**, not Game)*
 - **Tags (up to 5):** `Education`, `Early Learning`, `Phonics`, `Kids`, `Preschool`
@@ -65,11 +65,11 @@ https://vomaa.github.io/Bofurs-Learniverse/privacy.html
 - **Target age group:** Check **ONLY `5 and under`** (matches your locked product positioning).
 - **Appeal to children:** **Yes** — complies fully with Google Play's Families Policy:
   - Zero ads or third-party ad/analytics SDKs
-  - Advertising ID (`com.google.android.gms.permission.AD_ID`) explicitly removed in `AndroidManifest.xml`
+  - Advertising ID (`com.google.android.gms.permission.AD_ID`) explicitly removed from the merged release manifest
   - Zero dangerous Android permissions (no Camera, Microphone, Location, Contacts, or Photo Gallery access)
   - Adult multiplication parental gate (`4×4`–`9×9`) protecting the Grown-Ups screen
   - Zero external web links inside gameplay
-- **Teacher Approved (optional):** Opt in if offered — the app is specifically built around Science-of-Reading phonics, early numeracy, and non-punitive early-childhood UX.
+- **Teacher Approved (optional):** Opt in if offered — the app is specifically built around early phonics, numeracy, and non-punitive early-childhood UX.
 
 ### F. Data Safety
 - **Does your app collect or share any of the required user data types?** → **No**.
@@ -77,70 +77,55 @@ https://vomaa.github.io/Bofurs-Learniverse/privacy.html
 - **Android Backup:** `android:allowBackup="false"` is already set so local progress/drawings are never silently uploaded to cloud backups.
 
 ### G. Advertising ID
-- **Does your app use advertising ID?** → **No** (`AD_ID` is explicitly stripped from the merged Android manifest).
+- **Does your app use advertising ID?** → **No** (`AD_ID` is absent from the merged Android manifest).
 
 ---
 
 ## 3. Store Graphics Checklist (`store-assets/`)
 
-All 5 required Google Play Store & Android launcher/splash PNGs are **100% complete** in `store-assets/` and already wired into `android/app/src/main/res/` via `npm run android:icons`:
+All **5** required Google Play Store & Android launcher/splash PNGs **plus 14 upload-ready screenshots** are complete in `store-assets/` (and launcher/splash densities are wired into `android/app/src/main/res/` via `npm run android:icons`):
 
-| Play Console Field | Required Size | File in Repo |
+| Play Console Field | Required Size | File(s) in Repo |
 | :--- | :--- | :--- |
 | **App Icon** | `512 × 512` PNG (32-bit, opaque square) | `store-assets/play-store-icon.png` |
 | **Feature Graphic** | `1024 × 500` PNG (opaque) | `store-assets/play-store-feature-graphic.png` |
 | **Android Adaptive Icon** | `1024 × 1024` Foreground + Background | `store-assets/android-icon-foreground.png` & `store-assets/android-icon-background.png` |
 | **Android Launch Splash** | `2732 × 2732` PNG | `store-assets/android-splash.png` |
-| **Phone Screenshots (2–8)** | `16:9` or `9:16` (min 320px, max 3840px) | Capture 5–6 screenshots on your Android phone (Home, Phonics Tracing, Counting, Space Orrery, Draw & Colour, Shapes) |
-| **7-inch & 10-inch Tablet Screenshots** | Landscape `16:10` / `16:9` | Capture 4–6 tablet screenshots (greatly boosts Play Store visibility for Kids & Families!) |
+| **Phone Screenshots (7)** | Portrait `1080 × 1920` PNG | `store-assets/screenshots/phone/01-home.png` .. `07-memory-cards.png` |
+| **10-Inch Tablet Screenshots (7)** | Landscape `1920 × 1200` PNG | `store-assets/screenshots/tablet/01-home.png` .. `07-memory-cards.png` |
+
+*(Re-capture anytime with `/opt/pyenv/shims/python scripts/capture-store-screenshots.py http://localhost:4173` while running `vite preview`.)*
 
 ---
 
 ## 4. Plain-English Guide: Testing & Building Your Android `.aab` (Linux Laptop)
 
-### Step 1: Test Locally in Your Linux Browser (Fastest Check)
-Open a terminal in your project folder and run:
-```bash
-npm install
-npm run dev
-```
-Click the local link shown in the terminal to play through every world with your mouse or touchscreen.
+### Verified Native Android Build Status (Dec 22, 2026)
+- **Target & Compile SDK:** Android 16 (**API 36**), `minSdkVersion 23`, Java 21
+- **Native Gradle Compile Check:** `npm run android:apk` (`app-debug.apk`: **27 MB**) and `npm run android:aab` (`app-release.aab`: **25 MB**) both succeed cleanly (`BUILD SUCCESSFUL`).
+- **16 KB Memory Page-Size Compliance:** Verified **0 native `.so` libraries** bundled inside `app-release.aab` (automatically 16 KB compliant).
+- **Merged Release Manifest:** `targetSdkVersion="36"`, `allowBackup="false"`, `usesCleartextTraffic="false"`, `extractNativeLibs="false"`, zero `AD_ID`, zero dangerous permissions.
 
-### Step 2: Test on Your Real Android Phone or Tablet (USB Cable)
-The easiest, most reliable tool for Android testing and `.aab` signing on Linux is **Android Studio** (free official tool from Google — handles Java, Android SDK, USB drivers, and visual `.aab` signing automatically with zero tricky command-line setup).
-
-1. **Install Android Studio** on your Linux laptop (from `https://developer.android.com/studio` or your distro's software store / Flatpak). Open it once and let its Setup Wizard install the default Android SDK.
-2. **Turn on USB Debugging on your Android phone/tablet:**
-   - Open **Settings → About phone** (or **About tablet**).
-   - Tap **Build number** 7 times until it says *"You are now a developer!"*
-   - Go back to **Settings → System → Developer options** and turn **USB debugging** ON.
-   - Plug your Android device into your Linux laptop with a USB data cable and tap **Allow** on the *"Allow USB debugging?"* popup on your phone.
-3. **Sync the latest app into Android and open Android Studio:**
+### Step 1: Test on Your Real Android Phone or Tablet (USB Cable)
+1. **Pull the latest `main`**, sync web assets, and open Android Studio:
    ```bash
+   git pull origin main
+   npm install
    npm run android:sync
    npm run android:open
    ```
-4. Wait ~20 seconds for Android Studio's bottom progress bar (*Gradle sync*) to finish.
-5. Make sure your plugged-in phone/tablet appears in the top toolbar dropdown, then click the **green Play ▶ button**! **Bofur's Learniverse** installs and opens right on your real device for touch, tracing, sound, and back-button testing.
+2. Turn on **USB Debugging** on your Android phone/tablet (**Settings → About phone → tap Build number 7× → Developer options → USB debugging**), plug it in, and tap **Allow**.
+3. Wait ~20 seconds for Gradle sync, select your device in the toolbar, and press **Run ▶**.
+4. Test **offline (Airplane Mode ON)**: intro video, Bofur's voice across all 6 worlds (including Slow-Friendly vs Normal in Grown-Ups), real-finger letter tracing, drag-and-drop in Space/Counting/Shapes, Home-button audio pause, and hardware Back double-tap exit.
 
-### Step 3: Build Your Signed Android App Bundle (`.aab`) for Google Play
-Google Play requires an **Android App Bundle (`.aab`)** signed with your private upload key.
-1. Inside Android Studio, click the top menu: **Build → Generate Signed App Bundle / APK...**
-2. Select **Android App Bundle** and click **Next**.
-3. Under **Key store path**, click **Create new...** *(only needed the very first time!)*:
-   - Choose a safe folder **outside** your git repo (for example `/home/<your-user>/play-keys/bofur-upload-key.jks`).
-   - Pick a strong **Key store password** and **Key password** (write them down in a password manager!).
-   - Set **Alias** to `bofur-upload` and fill in your name / country (`CA`), then click **OK**.
-   - **IMPORTANT:** Back up that `.jks` file and password in two safe places (e.g., encrypted cloud drive + USB stick). You will reuse it for every future update.
-4. Click **Next**, choose the **`release`** build variant, and click **Create**.
-5. When the popup says *Generated Signed Bundle*, click **locate** — your finished Play Store file is:
-   ```text
-   android/app/release/app-release.aab
-   ```
+### Step 2: Build Your Signed Android App Bundle (`.aab`) for Google Play
+1. In Android Studio: **Build → Generate Signed App Bundle / APK... → Android App Bundle → Next**.
+2. Click **Create new...** *(first time only)* and save your keystore **outside** the git repo (e.g. `~/play-keys/bofur-upload-key.jks`, alias `bofur-upload`). Back up the `.jks` file and passwords in two safe places!
+3. Choose the **`release`** build variant and click **Create** → outputs `android/app/release/app-release.aab`.
 
-### Step 4: Upload & Publish on Google Play Console
-1. Sign in to **Google Play Console** (`https://play.google.com/console`) → **Create app** (`Bofur's Learniverse`, English (Canada), **App**, **Free**).
-2. Complete the **App content** checklist using Section 2 above.
-3. Fill in **Main store listing** using Section 1 & Section 3 above.
-4. Go to **Testing → Internal testing** (or **Closed testing** if required for new personal Play accounts) → **Create new release** → upload `app-release.aab` → test on your Android phone via the Play Store install link!
-5. Once tested and happy, promote the release to **Production** and submit for Google Play review (Families reviews typically take 3–7 days).
+### Step 3: Upload, Closed Testing & Production Launch
+1. In [Google Play Console](https://play.google.com/console), create **Bofur's Learniverse** (`English (Canada)`, **App**, **Free**, **Education**).
+2. Paste Section 1 copy, Section 2 policy answers, and live Privacy Policy URL (`https://vomaa.github.io/Bofurs-Learniverse/privacy.html`).
+3. Upload `play-store-icon.png`, `play-store-feature-graphic.png`, and all 14 PNGs from `store-assets/screenshots/phone/` & `store-assets/screenshots/tablet/`.
+4. **Closed Testing Requirement (new personal Play accounts created after Nov 13, 2023):** Upload `app-release.aab` to the **Closed testing** track and have **at least 12 real testers** (aim for 14–16 friends/family as a buffer) opt in via the Play link and stay opted in continuously for **14 consecutive days**, then click **Apply for production** *(typical Families review: 3–7 days)*.
+5. *(Older personal or Organization accounts can go straight from Internal testing to Production.)*
