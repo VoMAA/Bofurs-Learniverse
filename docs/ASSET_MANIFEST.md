@@ -434,28 +434,22 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 | `space-moon-crescent` | `public/assets/space/moon-phase-crescent.webp` | Moon phases removed per user feedback |
 | `hub-shapes-spotter` | `public/assets/hubs/shapes-spotter.webp` | *Find the Shape* removed per user feedback |
 
-## Bundled Draw & Colour Lineart Pages (12 MIT-Licensed Illustrations)
-- **Source Repository:** `https://github.com/tobob/pastelki-assets`
-- **License:** **MIT License** — `Copyright (c) 2026 Pastelki (pastelki.club)`
-- **Processing:** Converted from raw vector SVGs to `1000×750` transparent-background solid `#141B3D` ink alpha PNGs (all `<g fill>` / blush / shine attributes normalized for closed white fillable regions and crisp `alpha=255` flood-fill barriers). Drop-in ready to swap with Flow pages (`docs/FLOW_OVERHAUL_PROMPTS.md`).
+## Bundled Draw & Colour Lineart Pages (8 Storybook Illustrations)
+- **Processing:** Generated bespoke children's storybook ink lineart converted via `scripts/process-colouring-pages.mjs` to crisp `1000×750` transparent-background solid `#141B3D` ink alpha PNGs (zero grey haze, crisp flood-fill barriers, 2×4 picker grid). Retired 4 older Pastelki slots (`puppy`, `dolphin`, `elephant`, `lion`).
 
-| Page ID | Display Title | Local Asset Path | Upstream SVG |
-|---|---|---|---|
-| `astronaut-dog` | Space Dog | `public/assets/colouring/astronaut-dog.png` | `svg/kosmos/kosmiczny-pies-w-helmie.svg` |
-| `space-cat` | Space Cat | `public/assets/colouring/space-cat.png` | `svg/kosmos/kosmiczny-kot.svg` |
-| `rocket` | Rocket | `public/assets/colouring/rocket.png` | `svg/pojazdy/rakieta.svg` |
-| `dinosaur` | Dinosaur | `public/assets/colouring/dinosaur.png` | `svg/dinozaury/dinozaurek-z-balonikiem.svg` |
-| `unicorn` | Unicorn | `public/assets/colouring/unicorn.png` | `svg/zwierzeta/jednorozec.svg` |
-| `puppy` | Puppy | `public/assets/colouring/puppy.png` | `svg/maluchy/maly-pies-szczeniak-z-pilka.svg` |
-| `butterfly` | Butterfly | `public/assets/colouring/butterfly.png` | `svg/owady/bielinek.svg` |
-| `turtle` | Turtle | `public/assets/colouring/turtle.png` | `svg/maluchy/zolw-w-skorupie-z-kwiatkiem.svg` |
-| `dolphin` | Dolphin | `public/assets/colouring/dolphin.png` | `svg/morze/delfinek-skaczacy.svg` |
-| `elephant` | Elephant | `public/assets/colouring/elephant.png` | `svg/maluchy/mlody-slon.svg` |
-| `lion` | Lion | `public/assets/colouring/lion.png` | `svg/maluchy/maly-lew.svg` |
-| `train` | Train | `public/assets/colouring/train.png` | `svg/pojazdy/parowoz.svg` |
+| Page ID | Display Title | Local Asset Path |
+|---|---|---|
+| `astronaut-dog` | Space Dog | `public/assets/colouring/astronaut-dog.png` |
+| `space-cat` | Space Cat | `public/assets/colouring/space-cat.png` |
+| `rocket` | Rocket | `public/assets/colouring/rocket.png` |
+| `dinosaur` | Dinosaur | `public/assets/colouring/dinosaur.png` |
+| `unicorn` | Unicorn | `public/assets/colouring/unicorn.png` |
+| `butterfly` | Butterfly | `public/assets/colouring/butterfly.png` |
+| `turtle` | Turtle | `public/assets/colouring/turtle.png` |
+| `train` | Train | `public/assets/colouring/train.png` |
 
 ## Overhaul Art & Completed Voice Pack
-- **Voice Design (`gemini-3.8-flash-tts`, COMPLETE):** **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** is 100% live (`1,043 / 1,043` MP3 clips + dubbed intro video, zero model mixing).
+- **Voice Design (`gemini-3.8-flash-tts`):** **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** with verified `"Bo-fur"` (`/boʊfər/`) pronunciation (16/32 primary clips live; 16 secondary clips + 35 Make 5/10 clips queued for 2:03 AM CST Dec 23), single-clip whole-sentence Phonics + Make 5/10 clips, retired *Feed Bofur*, and dubbed intro video (zero model mixing).
 - **Flow Replacements:** Copy-paste prompts documented in [`docs/FLOW_OVERHAUL_PROMPTS.md`](./FLOW_OVERHAUL_PROMPTS.md).
 
 ---
@@ -470,7 +464,7 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 | Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 |
 | Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 *(Voice E dubbed; 1080p Flow prompt ready)* |
 | Part B — Play Store & Android Launch Art | 5 | `store-assets/` + `android/.../res/` | 5 | 0 |
-| Part C — Bofur Offline Voice E Pack | 1,043 | `public/assets/audio/bofur/` | 1,043 | 0 *(single-model `gemini-3.8-flash-tts`)* |
+| Part C — Bofur Offline Voice E Pack | 1,062 | `public/assets/audio/bofur/` | 1,062 | 0 live *(1,089 after Dec 23 2:03 AM CST: 16 `'Bo-fur'` + 35 `mk-*`, retiring 8 temp stems)* |
 | Part D — Bonus Polish Wave (5 Space Hub + 6 Colours Props) | 11 | `public/assets/{hubs,colours}/` | 11 | 0 *(1 space hub icon retired)* |
-| Part E — MIT Colouring Book Pages (Pastelki) | 12 | `public/assets/colouring/` | 12 | 0 |
+| Part E — Storybook Colouring Book Pages | 8 | `public/assets/colouring/` | 8 | 0 *(replaced 12 Pastelki pages)* |
 

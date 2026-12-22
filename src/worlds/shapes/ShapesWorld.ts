@@ -18,12 +18,11 @@ import {
   SHAPE_FILLS,
   SHAPE_PUZZLES,
   STAMP_SOLIDS,
-  STARTER_CITY,
   basePoints,
   ptsAttr,
   rampSolidSVG,
   shapeSVG,
-  solidSVG,
+  stampSolidSVG,
   xformPoints,
   type ShapeKind,
 } from '../../data/shapesData';
@@ -215,7 +214,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
         chip.className = 'sort-chip';
         chip.dataset.bin = item.bin;
         chip.dataset.kind = item.k;
-        chip.innerHTML = shapeSVG(item.k, pick(CANDY_FILLS), { rot: randInt(-14, 14) });
+        chip.innerHTML = shapeSVG(item.k, pick(CANDY_FILLS));
         chip.addEventListener('click', () => {
           if (isClickSuppressed() || chip.classList.contains('is-sorted')) return;
           pile.querySelectorAll('.sort-chip').forEach((c) => c.classList.remove('is-selected'));
@@ -246,13 +245,12 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
       return;
     }
 
-    // COUNT SIDES or COUNT CORNERS (clean simple shapes, zero stretching, zero faces)
-    const lvl = Math.max(storage.levelOf('attributes_sides_corners'), storage.levelOf('shapes_2d_varied'));
+    // COUNT SIDES or COUNT CORNERS (clean simple upright shapes, zero tilting, zero faces)
     const pool: ShapeKind[] = mode === 'sides' ? CORE_SHAPES.slice() : ['triangle', 'square', 'rectangle'];
     const kind = pick(pool);
     const fill = pick(CANDY_FILLS);
-    const rot = storage.guidesOn('attributes_sides_corners') || lvl === 1 ? 0 : randInt(-20, 20);
-    const lean: '' | 'right' = lvl >= 3 && kind === 'triangle' ? pick(['', 'right'] as const) : '';
+    const rot = 0;
+    const lean: '' | 'right' = '';
 
     const stageBox = document.createElement('div'); stageBox.className = 'space-panel det-stage';
     const banner = document.createElement('div'); banner.className = 'toy-pill toy-pill--sunny toy-pill--banner'; banner.style.alignSelf = 'center';
@@ -873,32 +871,32 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
 
       const markSvg =
         st.face === 'circle'
-          ? `<circle r="54" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`
+          ? `<circle r="48" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`
           : st.face === 'square'
-            ? `<rect x="-54" y="-54" width="108" height="108" rx="4" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`
-            : `<rect x="-76" y="-42" width="152" height="84" rx="4" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`;
+            ? `<rect x="-46" y="-46" width="92" height="92" rx="4" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`
+            : `<rect x="-74" y="-36" width="148" height="72" rx="4" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>`;
 
       const buildStampSvg = () =>
         `<svg viewBox="0 0 640 340">` +
         // Glowing Paint Pad (left)
-        `<ellipse cx="145" cy="252" rx="86" ry="26" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>` +
-        `<ellipse cx="145" cy="246" rx="70" ry="18" fill="rgba(255,246,229,0.28)"/>` +
-        `<text x="145" y="302" text-anchor="middle" font-family="inherit" font-size="20" font-weight="800" fill="#FFF6E5">PAINT PAD</text>` +
-        // White Paper Card (right)
-        `<rect class="stamp-paper" x="315" y="168" width="260" height="114" rx="22" transform="skewX(-8)"/>` +
-        // Revealed 2D footprint directly underneath press zone (initially hidden)
-        `<g id="stamp-mark" transform="translate(455 215) scale(1 0.52)" opacity="0">${markSvg}</g>` +
-        // Animated splash rings
-        `<ellipse id="stamp-ring" cx="455" cy="215" rx="40" ry="20" fill="none" stroke="${st.colour}" stroke-width="6" opacity="0"/>` +
-        // 3D Solid Block (moves: hover left -> dip onto paint pad -> arc right -> press down -> lift straight up!)
-        `<g id="stamp-solid" transform="translate(145 148)" style="cursor:grab">${solidSVG(st.solid)}</g>` +
+        `<ellipse cx="145" cy="262" rx="86" ry="26" fill="${st.colour}" stroke="#141B3D" stroke-width="6"/>` +
+        `<ellipse cx="145" cy="256" rx="70" ry="18" fill="rgba(255,246,229,0.28)"/>` +
+        `<text x="145" y="314" text-anchor="middle" font-family="inherit" font-size="20" font-weight="800" fill="#FFF6E5">PAINT PAD</text>` +
+        // Clean upright Cream Paper Sheet (right — zero skew distortion!)
+        `<rect class="stamp-paper" x="332" y="148" width="244" height="168" rx="22"/>` +
+        // Revealed exact 1:1 un-squashed 2D footprint centered on paper
+        `<g id="stamp-mark" transform="translate(454 232)" opacity="0">${markSvg}</g>` +
+        // Animated splash pulse ring
+        `<circle id="stamp-ring" cx="454" cy="232" r="42" fill="none" stroke="${st.colour}" stroke-width="6" opacity="0"/>` +
+        // Flat-bottomed 3D Solid Block (dip -> arc -> press -> lift clear above paper!)
+        `<g id="stamp-solid" transform="translate(145 158)" style="cursor:grab">${stampSolidSVG(st.solid)}</g>` +
         `</svg>`;
 
       labBox.innerHTML = buildStampSvg();
 
       const solidEl = labBox.querySelector<SVGGElement>('#stamp-solid')!;
       const markEl = labBox.querySelector<SVGGElement>('#stamp-mark')!;
-      const ringEl = labBox.querySelector<SVGEllipseElement>('#stamp-ring')!;
+      const ringEl = labBox.querySelector<SVGCircleElement>('#stamp-ring')!;
       const paperEl = labBox.querySelector<SVGElement>('.stamp-paper');
 
       const showChoices = () => {
@@ -946,32 +944,32 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
           if (sSig.aborted) return;
           if (!t0) t0 = ts;
           const u = Math.min(1, (ts - t0) / dur);
-          let x = 145, y = 148, sx = 1, sy = 1;
+          let x = 145, y = 158, sx = 1, sy = 1;
           if (u < 0.22) {
-            // Stage 1: Dip down onto paint pad
+            // Stage 1: Dip flat bottom onto paint pad
             const p = Math.sin((u / 0.22) * Math.PI);
-            y = lerp(148, 200, p);
+            y = lerp(158, 210, p);
             sx = 1 + p * 0.08;
             sy = 1 - p * 0.08;
           } else if (u < 0.48) {
-            // Stage 2a: Arc smoothly over to the paper
+            // Stage 2a: Arc smoothly over to the upright paper
             const p = (u - 0.22) / 0.26;
             const e = p * p * (3 - 2 * p);
-            x = lerp(145, 455, e);
-            y = lerp(148, 128, e) - Math.sin(p * Math.PI) * 34;
+            x = lerp(145, 454, e);
+            y = lerp(158, 134, e) - Math.sin(p * Math.PI) * 34;
           } else if (u < 0.68) {
-            // Stage 2b: Press straight down onto paper!
+            // Stage 2b: Press straight down onto paper center!
             const p = (u - 0.48) / 0.2;
             const e = p * p;
-            x = 455;
-            y = lerp(128, 192, e);
+            x = 454;
+            y = lerp(134, 198, e);
             if (p > 0.78) {
               const sq = (p - 0.78) / 0.22;
               sx = 1 + sq * 0.12;
               sy = 1 - sq * 0.12;
             }
           } else if (u < 0.88) {
-            // Stage 3: Lift straight up revealing wet painted footprint underneath!
+            // Stage 3: Lift straight up clear above paper revealing exact 1:1 painted footprint!
             if (!splashPlayed) {
               splashPlayed = true;
               audio.playNote(320, 0.14, 0, 'triangle', 0.16);
@@ -979,24 +977,19 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
             }
             const p = (u - 0.68) / 0.2;
             const e = 1 - (1 - p) * (1 - p);
-            x = 455;
-            y = lerp(192, 92, e);
+            x = 454;
+            y = lerp(198, 86, e);
             ringEl.setAttribute('opacity', String(Math.max(0, 1 - p)));
-            ringEl.setAttribute('rx', String(40 + p * 68));
-            ringEl.setAttribute('ry', String(20 + p * 28));
+            ringEl.setAttribute('r', String(42 + p * 48));
           } else {
-            // Settle nicely above footprint so child sees both block & print clearly!
-            x = 455;
-            y = 92;
+            // Rest clearly above paper so both flat-bottom solid & exact footprint stay visible!
+            x = 454;
+            y = 86;
             ringEl.setAttribute('opacity', '0');
           }
           solidEl.setAttribute('transform', `translate(${x.toFixed(1)} ${y.toFixed(1)}) scale(${sx.toFixed(3)} ${sy.toFixed(3)})`);
           if (u < 1) animRaf = requestAnimationFrame(step);
-          else {
-            // Gently open print flat for crisp shape recognition!
-            markEl.setAttribute('transform', 'translate(455 215) scale(1 0.82)');
-            showChoices();
-          }
+          else showChoices();
         };
         animRaf = requestAnimationFrame(step);
       };
@@ -1007,7 +1000,7 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
         createGhost: () => {
           const g = document.createElement('div');
           g.style.width = '140px'; g.style.height = '140px';
-          g.innerHTML = `<svg viewBox="-95 -95 190 190">${solidSVG(st.solid)}</svg>`;
+          g.innerHTML = `<svg viewBox="-105 -85 210 170">${stampSolidSVG(st.solid)}</svg>`;
           return g;
         },
         getDropTargets: () => (paperEl ? [{ el: paperEl, pad: 24 }] : [{ el: labBox, pad: 0 }]),
@@ -1032,8 +1025,15 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
 function renderCity(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('MY SHAPE CITY', 'sunny', 'Drag blocks onto the skyline to build your Shape City!', signal));
 
-  if (storage.getShapeCity().length === 0) {
-    storage.setShapeCity(STARTER_CITY.map((p) => ({ ...p })));
+  // Clear legacy Wave 1 auto-seeded 3-stamp starter city if untouched
+  const savedCity = storage.getShapeCity();
+  if (
+    savedCity.length === 3 &&
+    savedCity[0].kind === 'house' && savedCity[0].x === 16 && savedCity[0].y === 60 &&
+    savedCity[1].kind === 'tower' && savedCity[1].x === 44 && savedCity[1].y === 58 &&
+    savedCity[2].kind === 'dome' && savedCity[2].x === 70 && savedCity[2].y === 62
+  ) {
+    storage.setShapeCity([]);
   }
 
   const canvas = document.createElement('div');
@@ -1045,7 +1045,7 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
   const resetBtn = document.createElement('button');
   resetBtn.type = 'button';
   resetBtn.className = 'toy-pill toy-pill--sky toy-pill--sm';
-  resetBtn.textContent = '↻ STARTER TOWN';
+  resetBtn.textContent = '↻ CLEAR';
   trayRow.append(tray, resetBtn);
   stage.append(canvas, trayRow);
 
@@ -1194,7 +1194,7 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
   resetBtn.addEventListener('click', () => {
     popElement(resetBtn);
     audio.happyChime();
-    storage.setShapeCity(STARTER_CITY.map((p) => ({ ...p })));
+    storage.setShapeCity([]);
     drawAll();
   }, { signal });
 

@@ -48,8 +48,8 @@ const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
 
 function formatForTts(spoken) {
   return String(spoken)
-    .replace(/\bBofur([’']s)\b/gi, 'Boh-fur$1')
-    .replace(/\bBofur\b/gi, 'Boh-fur')
+    .replace(/\bBofur([’']s)\b/gi, 'Bo-fur$1')
+    .replace(/\bBofur\b/gi, 'Bo-fur')
     .replace(/[’‘]/g, "'")
     .replace(/[“”]/g, '"')
     .replace(/\s*[—–]\s*/g, ', ')
@@ -323,7 +323,7 @@ function normWords(s) {
     .replace(/\bcolour(s|ed|ing)?\b/g, 'color$1')
     .replace(/\bcosy\b/g, 'cozy')
     .replace(/\bgrey\b/g, 'gray')
-    .replace(/\b(boh[-\s]?fur|bofer|bofor|bopher|beaufort|gopher|bofur|bo\s+fur)(['’]?s)?\b/g, (_, _n, poss) => (poss ? 'bofurs' : 'bofur'))
+    .replace(/\b(boe[-\s]?fur|bowe[-\s]?fur|bow[-\s]?fur|boh[-\s]?fur|bo[-\s]?fur|bowfer|bover|boofer|boffer|buffer|bofer|bofor|bopher|beaufort|gopher|bofur)(['’]?s)?\b/g, (_, _n, poss) => (poss ? 'bofurs' : 'bofur'))
     .replace(/\bzee\b/g, 'z')
     .replace(/['’]/g, '')
     .replace(/[^a-z0-9\s]/g, ' ')
@@ -809,6 +809,7 @@ async function main() {
   };
 
   let pending = await getPending();
+  pending.sort((a, b) => Number(/bofur/i.test(b.spoken)) - Number(/bofur/i.test(a.spoken)));
   const toRun = limitArg > 0 ? pending.slice(0, limitArg) : pending;
   const mainBatches = packBatches(toRun);
   console.log(

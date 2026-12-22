@@ -32,11 +32,10 @@ import { numberToWords } from '../src/core/utils';
 import { makeMultiplicationGate } from '../src/ui/TopBar';
 
 describe('Phonics & Tracing Data', () => {
-  it('defines all 26 phonics lessons in SATPIN LESSON_ORDER and A–Z ALPHABET_ORDER', () => {
+  it('defines all 26 phonics lessons in pure alphabetical A–Z LESSON_ORDER and ALPHABET_ORDER', () => {
     expect(ALPHABET_ORDER).toHaveLength(26);
     expect(ALPHABET_ORDER.slice(0, 6)).toEqual(['a', 'b', 'c', 'd', 'e', 'f']);
-    expect(LESSON_ORDER).toHaveLength(26);
-    expect(LESSON_ORDER.slice(0, 6)).toEqual(['s', 'a', 't', 'p', 'i', 'n']);
+    expect(LESSON_ORDER).toEqual(ALPHABET_ORDER);
     expect(new Set(LESSON_ORDER).size).toBe(26);
     for (const ch of LESSON_ORDER) {
       expect(PHONICS_LETTERS[ch]).toBeDefined();
@@ -123,12 +122,14 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
     return p;
   };
 
-  it('provides focused palettes for Mix (4), Draw (12), Colouring Pages (12), RGB presets (16) and targets (20)', () => {
+  it('provides focused palettes for Mix (4), Draw (12), Colouring Pages (8), RGB presets (16) and targets (20)', () => {
     expect(PAINTS).toHaveLength(4);
     expect(PAINTS.map((p) => p.name)).toEqual(['Red', 'Yellow', 'Blue', 'Green']);
     expect(DRAW_PALETTE).toHaveLength(12);
-    expect(COLOURING_PAGES).toHaveLength(12);
+    expect(COLOURING_PAGES).toHaveLength(8);
     expect(RGB_PRESETS).toHaveLength(16);
+    expect(RGB_PRESETS).toContainEqual([0, 0, 0]);
+    expect(RGB_PRESETS).toContainEqual([255, 255, 255]);
     expect(RGB_TARGETS).toHaveLength(20);
   });
 
@@ -150,7 +151,7 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
     }
   });
 
-  it('bundles all 12 MIT colouring book PNGs on disk', () => {
+  it('bundles all 8 storybook colouring book PNGs on disk', () => {
     for (const page of COLOURING_PAGES) {
       const diskPath = join(process.cwd(), 'public', page.path);
       expect(existsSync(diskPath), `missing colouring page PNG: ${diskPath}`).toBe(true);
@@ -380,6 +381,8 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['Yes! Stamping it makes a circle!'],
       ['Big A, ah! Find its match!'],
       ['Yay! You matched 3 dots!'],
+      ['2 in the red box! Now how many are in the glowing blue box?'],
+      ['That is 3. Tap 3!'],
     ];
 
     for (const [phrase, lineId] of dynamicChecks) {
@@ -391,7 +394,7 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       }
     }
 
-    // Whole-sentence Phonics lines must resolve to 1 single clip (zero stitched seams)
+    // Whole-sentence Phonics & Make 5/10 lines must resolve to 1 single clip (zero stitched seams)
     const singleClipChecks = [
       'Awesome big S! Now trace little s beside it!',
       'Great little a! Now big A!',
@@ -401,6 +404,10 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       'Awesome! You spelled cat!',
       'Let’s write Bofur! Start with B!',
       'Yay! You wrote Bofur!',
+      'Let’s make 5! How many spaceships are in the glowing red box?',
+      'Hooray! 3 and 2 make 5!',
+      'There are 5 altogether! We see 2. How many are hiding behind the question mark?',
+      'We see 2, and altogether there are 5. How many are hiding?',
     ];
     for (const phrase of singleClipChecks) {
       const seq = resolvePuckClipSequence(phrase);

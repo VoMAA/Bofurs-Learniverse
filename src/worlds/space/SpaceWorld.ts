@@ -166,7 +166,7 @@ function makeHead(title: string, color: string, initialText: string, signal: Abo
   return head;
 }
 
-/* ================= 1. BUILD SOLAR SYSTEM (ORRERY) ================= */
+/* ================= 1. BUILD SOLAR SYSTEM (PANORAMIC VISTA) ================= */
 function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('BUILD IT!', 'sunny', 'Drag each planet onto its ring around the Sun!', signal));
 
@@ -176,7 +176,8 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   orrery.className = 'space-panel orrery';
   const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
   svg.setAttribute('class', 'orrery-rings');
-  svg.setAttribute('viewBox', '0 0 740 740');
+  svg.setAttribute('viewBox', '0 0 1120 420');
+  svg.setAttribute('preserveAspectRatio', 'none');
   const sunDiv = document.createElement('div');
   sunDiv.className = 'orrery-sun';
   sunDiv.innerHTML = `<img src="${getAsset('space-sun').path}" alt="The Sun">`;
@@ -200,54 +201,38 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   layout.append(orrery, side);
   stage.appendChild(layout);
 
-  const BOX = 740;
-  const C = 370;
+  const BOX_W = 1120;
+  const BOX_H = 420;
+  const SUN_X = -130;
+  const SUN_Y = 210;
   let roundCtrl: AbortController | null = null;
   let placedMap: Record<string, HTMLElement> = {};
-  const angles: Record<string, number> = {};
-  let moonAngle = 300;
-  let earthPos: { x: number; y: number } | null = null;
-  let lastTs = 0;
+  let startTs = 0;
 
   const placeDesign = (el: HTMLElement, x: number, y: number, size: number) => {
-    el.style.left = `${(x / BOX) * 100}%`;
-    el.style.top = `${(y / BOX) * 100}%`;
-    el.style.width = `${(size / BOX) * 100}%`;
+    el.style.left = `${(x / BOX_W) * 100}%`;
+    el.style.top = `${(y / BOX_H) * 100}%`;
+    el.style.width = `${(size / BOX_W) * 100}%`;
   };
 
-  const orbitPos = (p: PlanetInfo) => {
-    const a = ((angles[p.id] ?? p.angle) * Math.PI) / 180;
-    return { x: C + p.orbitR * Math.cos(a), y: C + p.orbitR * Math.sin(a) };
+  const vistaPos = (p: PlanetInfo, angleDeg: number) => {
+    const a = (angleDeg * Math.PI) / 180;
+    return { x: SUN_X + p.vistaR * Math.cos(a), y: SUN_Y + p.vistaR * Math.sin(a) };
   };
 
   const tick = (ts: number) => {
     if (signal.aborted) return;
     requestAnimationFrame(tick);
-    if (!lastTs) lastTs = ts;
-    const dt = Math.min(0.05, (ts - lastTs) / 1000);
-    lastTs = ts;
-    const scale = prefersReducedMotion() ? 0.25 : 1;
-    for (const [id, el] of Object.entries(placedMap)) {
-      const p = planetById(id);
-      if (!p) continue;
-      angles[id] = ((angles[id] ?? p.angle) + p.speed * dt * scale) % 360;
-      const pos = orbitPos(p);
-      placeDesign(el, pos.x, pos.y, p.placedSize);
-      if (id === 'earth') earthPos = pos;
-    }
-    moonAngle = (moonAngle + 55 * dt * scale) % 360;
-    if (earthPos) {
-      const ep = planetById('earth')!;
-      const rad = (moonAngle * Math.PI) / 180;
-      const mx = earthPos.x + Math.cos(rad) * ep.placedSize * 0.72;
-      const my = earthPos.y + Math.sin(rad) * ep.placedSize * 0.72;
-      const hint = placedLayer.querySelector<HTMLElement>('.moon-ring-hint');
-      if (hint) placeDesign(hint, earthPos.x, earthPos.y, ep.placedSize * 1.44);
-      const mg = placedLayer.querySelector<HTMLElement>('.moon-ghost');
-      if (mg) placeDesign(mg, mx, my, 44);
-      const mp = placedLayer.querySelector<HTMLElement>('.placed-moon');
-      if (mp) placeDesign(mp, mx, my, 44);
-    }
+    if (!startTs) startTs = ts;
+    const tSec = (ts - startTs) / 1000;
+    const amp = prefersReducedMotion() ? 1.2 : 5.2;
+    SPACE_PLANETS.forEach((p, idx) => {
+      const el = placedMap[p.id];
+      if (!el) return;
+      const sway = Math.sin(tSec * (0.45 + p.speed * 0.025) + idx * 1.1) * amp;
+      const pos = vistaPos(p, p.vistaAngle + sway);
+      placeDesign(el, pos.x, pos.y, p.vistaSize);
+    });
   };
   requestAnimationFrame(tick);
 
@@ -257,16 +242,12 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
 
     const buildSet = SPACE_PLANETS.map((p) => p.id);
-    const moonNeeded = false;
     placedMap = {};
-    earthPos = null;
-    SPACE_PLANETS.forEach((p) => { angles[p.id] = p.angle; });
-    let moonPlaced = false;
     let mistakes = 0;
-    let moonMistakes = 0;
     let selected: string | null = null;
 
     nextBtn.hidden = true;
+    tray.hidden = false;
     svg.innerHTML = '';
     ghostLayer.innerHTML = '';
     placedLayer.innerHTML = '';
@@ -274,26 +255,52 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
 
     const NS = 'http://www.w3.org/2000/svg';
     const orbitCircles: Record<string, SVGCircleElement> = {};
-    buildSet.forEach((id) => {
+    buildSet.forEach((id, idx) => {
       const p = planetById(id)!;
       const c = document.createElementNS(NS, 'circle');
-      c.setAttribute('cx', String(C));
-      c.setAttribute('cy', String(C));
-      c.setAttribute('r', String(p.orbitR));
+      c.setAttribute('cx', String(SUN_X));
+      c.setAttribute('cy', String(SUN_Y));
+      c.setAttribute('r', String(p.vistaR));
       c.setAttribute('fill', 'none');
       c.setAttribute('stroke', 'rgba(255,246,229,0.5)');
-      c.setAttribute('stroke-width', '3');
-      c.setAttribute('stroke-dasharray', '10 12');
+      c.setAttribute('stroke-width', '3.5');
+      c.setAttribute('stroke-dasharray', '12 12');
       svg.appendChild(c);
       orbitCircles[id] = c;
+
+      // Crisp orbit number pill near the bottom of each arc (1–8)
+      const labelY = 392;
+      const dy = labelY - SUN_Y;
+      if (p.vistaR > dy) {
+        const lx = SUN_X + Math.sqrt(p.vistaR * p.vistaR - dy * dy);
+        const badge = document.createElementNS(NS, 'circle');
+        badge.setAttribute('cx', lx.toFixed(1));
+        badge.setAttribute('cy', String(labelY));
+        badge.setAttribute('r', '16');
+        badge.setAttribute('fill', '#1F2A5C');
+        badge.setAttribute('stroke', 'rgba(255,246,229,0.7)');
+        badge.setAttribute('stroke-width', '3');
+        svg.appendChild(badge);
+        const txt = document.createElementNS(NS, 'text');
+        txt.setAttribute('x', lx.toFixed(1));
+        txt.setAttribute('y', String(labelY + 1));
+        txt.setAttribute('text-anchor', 'middle');
+        txt.setAttribute('dominant-baseline', 'central');
+        txt.setAttribute('fill', '#FFC93C');
+        txt.setAttribute('font-size', '20');
+        txt.setAttribute('font-weight', '800');
+        txt.setAttribute('font-family', 'inherit');
+        txt.textContent = String(idx + 1);
+        svg.appendChild(txt);
+      }
 
       if (storage.guidesOn('planet_order_8')) {
         const g = document.createElement('div');
         g.className = 'ghost-planet';
         g.dataset.ghost = id;
         g.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="">`;
-        const pos = orbitPos(p);
-        placeDesign(g, pos.x, pos.y, p.placedSize);
+        const pos = vistaPos(p, p.vistaAngle);
+        placeDesign(g, pos.x, pos.y, p.vistaSize);
         ghostLayer.appendChild(g);
       }
     });
@@ -301,42 +308,31 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
     const clearOrbitHover = () => {
       for (const c of Object.values(orbitCircles)) {
         c.setAttribute('stroke', 'rgba(255,246,229,0.5)');
-        c.setAttribute('stroke-width', '3');
-        c.setAttribute('stroke-dasharray', '10 12');
+        c.setAttribute('stroke-width', '3.5');
+        c.setAttribute('stroke-dasharray', '12 12');
       }
-      placedLayer.querySelector<HTMLElement>('.moon-ring-hint')?.classList.remove('is-over');
     };
 
-    const previewHover = (id: string, clientX: number, clientY: number) => {
+    const previewHover = (clientX: number, clientY: number) => {
       clearOrbitHover();
       const r = orrery.getBoundingClientRect();
       if (clientX < r.left - 34 || clientX > r.right + 34 || clientY < r.top - 34 || clientY > r.bottom + 34) return;
-      const dx = ((clientX - r.left) * BOX) / Math.max(1, r.width);
-      const dy = ((clientY - r.top) * BOX) / Math.max(1, r.height);
-
-      if (id === 'moon') {
-        if (!placedMap.earth) return;
-        const ep = earthPos ?? orbitPos(planetById('earth')!);
-        if (Math.hypot(dx - ep.x, dy - ep.y) < 115) {
-          placedLayer.querySelector<HTMLElement>('.moon-ring-hint')?.classList.add('is-over');
-        }
-        return;
-      }
-
-      const dist = Math.hypot(dx - C, dy - C);
+      const dx = ((clientX - r.left) * BOX_W) / Math.max(1, r.width);
+      const dy = ((clientY - r.top) * BOX_H) / Math.max(1, r.height);
+      const dist = Math.hypot(dx - SUN_X, dy - SUN_Y);
       let nearestId: string | null = null;
       let nearestDiff = Infinity;
       for (const oid of buildSet) {
         if (placedMap[oid]) continue;
         const op = planetById(oid)!;
-        const diff = Math.abs(dist - op.orbitR);
+        const diff = Math.abs(dist - op.vistaR);
         if (diff < nearestDiff) { nearestDiff = diff; nearestId = oid; }
       }
-      if (nearestId && nearestDiff <= 32) {
+      if (nearestId && nearestDiff <= 54) {
         const ring = orbitCircles[nearestId];
         if (ring) {
           ring.setAttribute('stroke', '#FFC93C');
-          ring.setAttribute('stroke-width', '6');
+          ring.setAttribute('stroke-width', '7');
           ring.removeAttribute('stroke-dasharray');
         }
       }
@@ -344,11 +340,11 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
 
     const checkDone = () => {
       if (Object.keys(placedMap).length < buildSet.length) return;
-      if (moonNeeded && !moonPlaced) return;
       storage.recordSkill('planet_order_8', mistakes === 0);
       audio.celebrateChime();
       burstElement(orrery, 22);
       audio.sayText(winWithTreasure('Yay! You built the whole solar system!'), 'happy');
+      tray.hidden = true;
       nextBtn.hidden = false;
     };
 
@@ -364,111 +360,65 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       el.addEventListener('click', () => { popElement(el); audio.sayText(p.fact, 'happy'); }, { signal: rSig });
       placedLayer.appendChild(el);
       placedMap[p.id] = el;
-      const pos = orbitPos(p);
-      placeDesign(el, pos.x, pos.y, p.placedSize);
-      if (p.id === 'earth') earthPos = pos;
+      const pos = vistaPos(p, p.vistaAngle);
+      placeDesign(el, pos.x, pos.y, p.vistaSize);
       audio.happyChime();
       burstElement(el, 12);
-
-      if (p.id === 'earth' && moonNeeded && !moonPlaced) {
-        const hint = document.createElement('div');
-        hint.className = 'moon-ring-hint';
-        placedLayer.appendChild(hint);
-        if (storage.guidesOn('planet_order_8')) {
-          const mg = document.createElement('div');
-          mg.className = 'moon-ghost';
-          mg.style.opacity = '0.45';
-          mg.innerHTML = `<img src="${getAsset('space-moon').path}" alt="">`;
-          placedLayer.appendChild(mg);
-        }
-        audio.sayText(`${p.fact} Now place the Moon right beside Earth!`, 'happy');
-      } else {
-        audio.sayText(p.fact, 'happy');
-      }
-      checkDone();
-    };
-
-    const placeMoon = () => {
-      tray.querySelector('[data-tray="moon"]')?.remove();
-      placedLayer.querySelector('.moon-ghost')?.remove();
-      placedLayer.querySelector('.moon-ring-hint')?.remove();
-      const el = document.createElement('div');
-      el.className = 'placed-moon';
-      el.innerHTML = `<img src="${getAsset('space-moon').path}" alt="The Moon">`;
-      placedLayer.appendChild(el);
-      moonPlaced = true;
-      audio.happyChime();
-      burstElement(el, 12);
-      storage.recordSkill('sun_earth_moon', moonMistakes === 0);
-      audio.sayText('The Moon! It travels around Earth, again and again!', 'happy');
+      audio.sayText(p.fact, 'happy');
       checkDone();
     };
 
     const attemptPlace = (id: string, clientX: number, clientY: number) => {
       const r = orrery.getBoundingClientRect();
       if (clientX < r.left - 34 || clientX > r.right + 34 || clientY < r.top - 34 || clientY > r.bottom + 34) return;
-      const dx = ((clientX - r.left) * BOX) / Math.max(1, r.width);
-      const dy = ((clientY - r.top) * BOX) / Math.max(1, r.height);
-
-      if (id === 'moon') {
-        if (!placedMap.earth) { moonMistakes++; audio.tryChime(); audio.sayId('space.buildMoonFirst'); return; }
-        const ep = earthPos ?? orbitPos(planetById('earth')!);
-        if (Math.hypot(dx - ep.x, dy - ep.y) < 115) placeMoon();
-        else { moonMistakes++; audio.tryChime(); audio.sayId('space.buildMoonClose'); }
-        return;
-      }
-
+      const dx = ((clientX - r.left) * BOX_W) / Math.max(1, r.width);
+      const dy = ((clientY - r.top) * BOX_H) / Math.max(1, r.height);
       const p = planetById(id);
       if (!p || placedMap[id]) return;
-      const dist = Math.hypot(dx - C, dy - C);
+      const dist = Math.hypot(dx - SUN_X, dy - SUN_Y);
       let nearestId: string | null = null;
       let nearestDiff = Infinity;
       for (const oid of buildSet) {
         if (placedMap[oid]) continue;
         const op = planetById(oid)!;
-        const diff = Math.abs(dist - op.orbitR);
+        const diff = Math.abs(dist - op.vistaR);
         if (diff < nearestDiff) { nearestDiff = diff; nearestId = oid; }
       }
-      // Normalized snap tolerance (32 design units on nearest unplaced ring for 8 tight orbits)
-      if (nearestId === id && Math.abs(dist - p.orbitR) <= 32) {
+      if (nearestId === id && Math.abs(dist - p.vistaR) <= 54) {
         placePlanet(p);
         return;
       }
       mistakes++;
-      audio.gentleTry(`${p.name} is ${p.orderWord} from the Sun! ${dist < p.orbitR ? 'Try a ring farther out!' : 'Try a ring closer to the Sun!'}`);
+      audio.gentleTry(`${p.name} is ${p.orderWord} from the Sun! ${dist < p.vistaR ? 'Try a ring farther out!' : 'Try a ring closer to the Sun!'}`);
     };
 
-    const items = shuffle(buildSet);
-    if (moonNeeded) items.push('moon');
-    items.forEach((id) => {
-      const isMoon = id === 'moon';
-      const p = isMoon ? null : planetById(id)!;
-      const name = isMoon ? 'Moon' : p!.name;
-      const src = getAsset(isMoon ? 'space-moon' : p!.assetId).path;
+    shuffle(buildSet).forEach((id) => {
+      const p = planetById(id)!;
+      const src = getAsset(p.assetId).path;
 
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tray-planet';
       b.dataset.tray = id;
-      b.innerHTML = `<img src="${src}" alt=""><span>${name.toUpperCase()}</span>`;
+      b.innerHTML = `<img src="${src}" alt=""><span>${p.name.toUpperCase()}</span>`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
         selected = selected === id ? null : id;
         tray.querySelectorAll('.tray-planet').forEach((x) => x.classList.toggle('is-selected', x === b && selected === id));
         popElement(b);
         audio.happyChime();
-        audio.sayText(isMoon ? 'The Moon! It orbits Earth!' : p!.fact, 'listening');
+        audio.sayText(p.fact, 'listening');
       }, { signal: rSig });
 
       attachGhostDrag({
         handle: b,
         createGhost: () => {
           const g = document.createElement('div');
-          g.style.width = '88px'; g.style.height = '88px';
+          g.style.width = '92px'; g.style.height = '92px';
           g.innerHTML = `<img src="${src}" alt="">`;
           return g;
         },
-        onMove: (x, y) => previewHover(id, x, y),
+        onMove: (x, y) => previewHover(x, y),
         onCancel: clearOrbitHover,
         onDrop: (x, y) => { clearOrbitHover(); attemptPlace(id, x, y); },
         signal: rSig,
@@ -523,7 +473,7 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   skyLabel.className = 'toy-pill toy-pill--sunny toy-pill--sm toy-pill--banner';
   const holdBtn = document.createElement('button');
   holdBtn.type = 'button';
-  holdBtn.className = 'toy-pill toy-pill--coral toy-pill--action';
+  holdBtn.className = 'toy-pill toy-pill--coral toy-pill--sm spin-hold-btn';
   holdBtn.textContent = 'HOLD TO SPIN ↻';
   holdBtn.style.touchAction = 'none';
   skyWin.append(skyImg, skyLabel, holdBtn);

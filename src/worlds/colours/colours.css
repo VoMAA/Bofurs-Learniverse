@@ -464,7 +464,7 @@
 
 .pics-blank-btn { min-height: 44px; font-size: 16px; width: 100%; flex: none; }
 .pics-blank-btn.is-active { outline: 3px solid var(--starlight); }
-.pics-grid { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(6, minmax(0, 1fr)); gap: 6px; min-height: 0; }
+.pics-grid { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 0; }
 .pic-btn {
   min-height: 0;
   border-radius: 18px;
@@ -629,9 +629,9 @@
   width: 44px;
   height: 44px;
   border-radius: 50%;
-  border: var(--border-chunky);
+  border: 4px solid rgba(255, 246, 229, 0.72);
   cursor: pointer;
-  box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.45), 0 4px 0 rgba(0, 0, 0, 0.25);
+  box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.28), 0 0 0 2px var(--space), 0 4px 0 rgba(0, 0, 0, 0.28);
   transition: transform 0.12s ease;
 }
 .rgb-preset:hover { transform: scale(1.1); }

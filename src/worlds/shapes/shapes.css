@@ -107,8 +107,8 @@
 .build-num { font-family: inherit; font-weight: 800; font-size: 20px; fill: var(--space); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 
 .build-tray { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; min-height: 44px; }
-.tray-stick { width: 58px; height: 16px; border-radius: 999px; background: var(--coral); border: 4px solid var(--space); display: block; transform: rotate(-10deg); box-shadow: inset 0 3px 0 rgba(255, 246, 229, 0.45), 0 4px 0 rgba(0, 0, 0, 0.24); }
-.tray-stick:nth-child(2n) { transform: rotate(8deg); background: var(--sky); }
+.tray-stick { width: 58px; height: 16px; border-radius: 999px; background: var(--coral); border: 4px solid var(--space); display: block; box-shadow: inset 0 3px 0 rgba(255, 246, 229, 0.45), 0 4px 0 rgba(0, 0, 0, 0.24); }
+.tray-stick:nth-child(2n) { background: var(--sky); }
 .tray-stick:nth-child(3n) { background: var(--mint); }
 .build-tray-label { font-weight: 800; font-size: 21px; color: var(--sunny); text-shadow: 0 2px 0 var(--space); }
 

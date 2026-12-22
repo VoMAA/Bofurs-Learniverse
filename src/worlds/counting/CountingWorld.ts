@@ -743,7 +743,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
                 podA.badge.textContent = String(a);
                 podA.badge.classList.add('is-filled');
                 popElement(podA.badge);
-                audio.sayText(`${a} in the red box! Now how many ${labelPlural} are in the glowing blue box?`, 'thinking');
+                audio.sayText(`${a} in the red box! Now how many are in the glowing blue box?`, 'thinking');
                 window.setTimeout(() => { if (!sSig.aborted) ask('b'); }, 650);
               } else {
                 done = true;
@@ -823,7 +823,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
           if (done) return;
           wobbleElement(lid);
           audio.playNote(520, 0.14, 0, 'sine', 0.11);
-          audio.sayText(`There are ${total} ${labelPlural} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
+          audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
         },
         { signal: sSig },
       );
@@ -859,7 +859,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
 
       body.append(eq, choices, nextRow);
 
-      audio.sayText(`There are ${total} ${labelPlural} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
+      audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
       makeNumChoices(
         choices,
         hiddenN,
@@ -885,7 +885,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
             burstElement(mysteryPod, 20);
             popElement(totalBadge);
             countAloudSequence(hidEls, visible + 1, sSig, () => {
-              audio.sayText(`Yay! ${visible} and ${hiddenN} make ${total}!`, 'happy');
+              audio.sayText(`Hooray! ${visible} and ${hiddenN} make ${total}!`, 'happy');
             });
           } else {
             wrongTries++;

@@ -29,13 +29,8 @@ export const ALPHABET_ORDER: readonly string[] = [
   't', 'u', 'v', 'w', 'x', 'y', 'z',
 ];
 
-/** Science-of-Reading SATPIN teaching progression (unlocks sat/pat/tap/nap/pin after first 6 letters) */
-export const LESSON_ORDER: readonly string[] = [
-  's', 'a', 't', 'p', 'i', 'n',
-  'm', 'd', 'g', 'o', 'c', 'k',
-  'e', 'u', 'r', 'h', 'b', 'f',
-  'l', 'j', 'v', 'w', 'x', 'y', 'z', 'q',
-];
+/** Pure alphabetical A–Z teaching order */
+export const LESSON_ORDER: readonly string[] = [...ALPHABET_ORDER];
 
 export const PHONICS_LETTERS: Record<string, LetterLesson> = {
   a: { ch: 'a', sound: 'ah', say: 'ah, as in apple', word: 'apple', wordSay: 'apple', glyph: '🍎', action: 'Pretend to bite a crunchy apple!' },

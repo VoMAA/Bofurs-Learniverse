@@ -336,7 +336,7 @@ export const RGB_PRESETS: readonly RgbTuple[] = [
   [255, 45, 45], [255, 138, 0], [255, 196, 36], [255, 222, 0],
   [120, 230, 32], [46, 204, 64], [94, 220, 198], [0, 212, 240],
   [72, 168, 255], [42, 118, 255], [78, 42, 206], [155, 86, 228],
-  [236, 42, 186], [255, 128, 178], [255, 246, 229], [44, 41, 56],
+  [236, 42, 186], [255, 128, 178], [255, 255, 255], [0, 0, 0],
 ];
 
 /** 20 diverse RGB Copy-Me targets covering primaries, secondaries, pastels & jewel tones */
@@ -355,9 +355,8 @@ export interface ColouringPage {
 }
 
 /**
- * 12 real kids' colouring book lineart pages (MIT-licensed Pastelki illustrations,
- * cleaned into 1000×750 solid #141B3D transparent-alpha lineart PNGs).
- * Drop-in ready: replace any PNG in public/assets/colouring/<id>.png with Flow art later!
+ * 8 storybook kids' colouring book lineart pages (1000×750 solid #141B3D
+ * transparent-alpha lineart PNGs for crisp flood-fill colouring).
  */
 export const COLOURING_PAGES: readonly ColouringPage[] = [
   { id: 'astronaut-dog', name: 'Space Dog', path: 'assets/colouring/astronaut-dog.png' },
@@ -365,11 +364,7 @@ export const COLOURING_PAGES: readonly ColouringPage[] = [
   { id: 'rocket', name: 'Rocket', path: 'assets/colouring/rocket.png' },
   { id: 'dinosaur', name: 'Dinosaur', path: 'assets/colouring/dinosaur.png' },
   { id: 'unicorn', name: 'Unicorn', path: 'assets/colouring/unicorn.png' },
-  { id: 'puppy', name: 'Puppy', path: 'assets/colouring/puppy.png' },
   { id: 'butterfly', name: 'Butterfly', path: 'assets/colouring/butterfly.png' },
   { id: 'turtle', name: 'Turtle', path: 'assets/colouring/turtle.png' },
-  { id: 'dolphin', name: 'Dolphin', path: 'assets/colouring/dolphin.png' },
-  { id: 'elephant', name: 'Elephant', path: 'assets/colouring/elephant.png' },
-  { id: 'lion', name: 'Lion', path: 'assets/colouring/lion.png' },
   { id: 'train', name: 'Train', path: 'assets/colouring/train.png' },
 ];

@@ -153,9 +153,9 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
     nameSec.appendChild(form);
     panel.appendChild(nameSec);
 
-    // 3. Phonics Letters A–Z (guided by SATPIN order inside Letter Sounds)
+    // 3. Phonics Letters A–Z (pure alphabetical order)
     const phSec = document.createElement('div');
-    phSec.innerHTML = `<h2 class="gu-section-title">Phonics Letters (${snap.phonics.taught.length} / 26 Learned · SATPIN Guided Order)</h2>`;
+    phSec.innerHTML = `<h2 class="gu-section-title">Phonics Letters (${snap.phonics.taught.length} / 26 Learned · A–Z Order)</h2>`;
     const letterGrid = document.createElement('div');
     letterGrid.className = 'gu-letters-grid';
     ALPHABET_ORDER.forEach((ch) => {

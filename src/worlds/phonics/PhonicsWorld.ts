@@ -85,7 +85,7 @@ export function mountPhonics(
       renderSounds(stage, signal);
       break;
     case 'letter':
-      renderLesson(stage, param && PHONICS_LETTERS[param.toLowerCase()] ? param.toLowerCase() : 's', signal);
+      renderLesson(stage, param && PHONICS_LETTERS[param.toLowerCase()] ? param.toLowerCase() : 'a', signal);
       break;
     case 'blend':
       renderBlend(stage, signal);
@@ -950,7 +950,7 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
 function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSignal): void {
   stage.appendChild(makeViewHead('GAMES WITH BOFUR', 'grape', 'Pick a phonics game to play!', signal));
 
-  let gameName = ['pop', 'first', 'feed'].includes(initialGame) ? initialGame : 'pop';
+  let gameName = ['pop', 'first'].includes(initialGame) ? initialGame : 'pop';
   let wins = 0;
   let roundController: AbortController | null = null;
 
@@ -959,7 +959,6 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
   const tabDefs = [
     { id: 'pop', label: 'POP THE SOUND', color: 'sunny' },
     { id: 'first', label: 'FIRST SOUND', color: 'mint' },
-    { id: 'feed', label: 'FEED BOFUR', color: 'coral' },
   ];
   const tabEls: HTMLButtonElement[] = [];
 
@@ -1072,71 +1071,6 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
       });
       gameStage.appendChild(row);
       audio.sayText(`What sound does ${w.word} start with?`, 'thinking');
-    } else {
-      // Feed Bofur (tap or drag word tile)
-      const pool = getWordPool();
-      const w = pick(pool);
-      const choices = shuffle([w, ...sample(pool, 2, [w])]);
-      const prompt = document.createElement('p');
-      prompt.className = 'game-prompt';
-      prompt.textContent = `Feed Bofur: ${w.word}!`;
-      const glyph = document.createElement('span');
-      glyph.className = 'game-glyph';
-      glyph.textContent = w.glyph;
-
-      const row = document.createElement('div');
-      row.className = 'game-choices';
-      let locked = false;
-
-      const pickFeed = (btn: HTMLButtonElement, cand: CvcWord) => {
-        if (locked) return;
-        popElement(btn);
-        if (cand.word === w.word) {
-          locked = true;
-          btn.classList.add('is-right');
-          winRound(`Yum! Bofur gobbled ${w.word}!`, renderCurrentGame, rSig);
-        } else {
-          wobbleElement(btn);
-          audio.gentleTry(`That says ${cand.word}. Bofur wants ${w.word}!`);
-        }
-      };
-
-      choices.forEach((cand) => {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'game-choice is-word';
-        b.textContent = cand.word;
-        b.addEventListener('click', () => { if (!isClickSuppressed()) pickFeed(b, cand); }, { signal: rSig });
-
-        attachGhostDrag({
-          handle: b,
-          canDrag: () => !locked,
-          createGhost: () => {
-            const g = document.createElement('div');
-            g.className = 'game-choice is-word';
-            const r = b.getBoundingClientRect();
-            g.style.width = `${r.width}px`;
-            g.style.height = `${r.height}px`;
-            g.textContent = cand.word;
-            return g;
-          },
-          getDropTargets: () => {
-            const targets = [{ el: glyph, pad: 34 }];
-            const avatar = stage.querySelector<HTMLElement>('.bofur-avatar-btn');
-            if (avatar) targets.push({ el: avatar, pad: 24 });
-            return targets;
-          },
-          onDrop: (_x, _y, hit) => {
-            if (hit) pickFeed(b, cand);
-          },
-          signal: rSig,
-        });
-
-        row.appendChild(b);
-      });
-
-      gameStage.append(prompt, glyph, row);
-      audio.sayText(`Feed Bofur! Drag or tap ${w.word}!`, 'happy');
     }
   };
 

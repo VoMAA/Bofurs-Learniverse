@@ -181,6 +181,36 @@ export function solidSVG(kind: SolidKind): string {
   );
 }
 
+/** Flat-bottomed front-3/4 table-view 3D solids so each block's bottom clearly matches its 2D stamp */
+export function stampSolidSVG(kind: SolidKind): string {
+  if (kind === 'cube') {
+    return (
+      `<rect class="solid-face" x="-42" y="-26" width="84" height="84" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="-42,-26 -20,-48 64,-48 42,-26" fill="${SHAPE_FILLS.mint}"/>` +
+      `<polygon class="solid-face" points="42,-26 64,-48 64,36 42,58" fill="${SHAPE_FILLS.grape}"/>`
+    );
+  }
+  if (kind === 'cuboid') {
+    return (
+      `<rect class="solid-face" x="-72" y="-14" width="144" height="66" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="-72,-14 -52,-36 92,-36 72,-14" fill="${SHAPE_FILLS.sunny}"/>` +
+      `<polygon class="solid-face" points="72,-14 92,-36 92,30 72,52" fill="${SHAPE_FILLS.mint}"/>`
+    );
+  }
+  if (kind === 'cylinder') {
+    return (
+      `<path class="solid-face" d="M-46 -40 L-46 42 A46 15 0 0 0 46 42 L46 -40 Z" fill="${SHAPE_FILLS.grape}"/>` +
+      `<rect x="-44" y="-8" width="88" height="18" fill="${SHAPE_FILLS.sunny}" opacity="0.92"/>` +
+      `<ellipse class="solid-face" cx="0" cy="-40" rx="46" ry="15" fill="${SHAPE_FILLS.mint}"/>`
+    );
+  }
+  return (
+    `<polygon class="solid-face" points="0,-62 50,40 -50,40" fill="${SHAPE_FILLS.sunny}"/>` +
+    `<polygon points="-24,-12 24,-12 34,10 -34,10" fill="${SHAPE_FILLS.sky}" opacity="0.82"/>` +
+    `<ellipse class="solid-face" cx="0" cy="40" rx="50" ry="14" fill="${SHAPE_FILLS.coral}"/>`
+  );
+}
+
 /** Side-view SVG for realistic rolling on a ramp (ball, sideways cylinder, square block, sliding cone) */
 export function rampSolidSVG(kind: 'sphere' | 'cube' | 'cylinder' | 'cone'): string {
   if (kind === 'sphere') {
@@ -241,10 +271,4 @@ export const CITY_PIECES: readonly CityPieceDef[] = [
   { id: 'arch', name: 'arch', svg: '<svg viewBox="0 0 200 200"><path d="M28 180 L28 96 A72 68 0 0 1 172 96 L172 180 L126 180 L126 108 A26 26 0 0 0 74 108 L74 180 Z" fill="#9B5DE5" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/></svg>' },
   { id: 'window', name: 'window', svg: '<svg viewBox="0 0 200 200"><rect x="38" y="38" width="124" height="124" fill="#FFC93C" stroke="#141B3D" stroke-width="8"/><line x1="100" y1="38" x2="100" y2="162" stroke="#141B3D" stroke-width="8"/><line x1="38" y1="100" x2="162" y2="100" stroke="#141B3D" stroke-width="8"/></svg>' },
   { id: 'house', name: 'house', svg: '<svg viewBox="0 0 200 200"><rect x="38" y="78" width="124" height="96" fill="#4EA8FF" stroke="#141B3D" stroke-width="8"/><polygon points="28,82 100,22 172,82" fill="#FF6B6B" stroke="#141B3D" stroke-width="8" stroke-linejoin="round"/><rect x="84" y="118" width="32" height="56" fill="#FFF6E5" stroke="#141B3D" stroke-width="6"/></svg>' },
-];
-
-export const STARTER_CITY: ReadonlyArray<{ kind: string; x: number; y: number }> = [
-  { kind: 'house', x: 16, y: 60 },
-  { kind: 'tower', x: 44, y: 58 },
-  { kind: 'dome', x: 70, y: 62 },
 ];

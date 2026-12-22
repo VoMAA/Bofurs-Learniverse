@@ -92,6 +92,9 @@ const POSE_STYLE: Record<string, string> = {
   idle: STYLE_CHEERFUL,
 };
 
+/** Flip to true once the final 35 Make 5/10 clips synthesize after daily quota reset */
+const MAKE_WHOLE_WAVE2_READY = false;
+
 function buildCatalog(): PuckClipSpec[] {
   const clips: PuckClipSpec[] = [];
   const seenIds = new Set<string>();
@@ -164,9 +167,33 @@ function buildCatalog(): PuckClipSpec[] {
     add(`ph-tw-win-${slug(tw)}`, `Yay! You wrote ${tw}!`, STYLE_EXCITED);
   }
 
-  // 5. Counting: countable nouns (singular & plural)
-  for (const w of ['moon', 'moons', 'rocket', 'rockets', 'star', 'stars', 'spaceship', 'spaceships']) {
+  // 5. Counting: countable nouns (singular & plural) + whole-sentence Make 5 / Make 10 clips
+  const COUNTABLES = ['moon', 'moons', 'rocket', 'rockets', 'star', 'stars', 'spaceship', 'spaceships'];
+  for (const w of COUNTABLES) {
     add(`cnt-${w}`, w, STYLE_CLEAR);
+  }
+  for (const total of [5, 10]) {
+    for (const plural of ['moons', 'rockets', 'stars', 'spaceships']) {
+      add(`mk-start-${total}-${plural}`, `Let’s make ${total}! How many ${plural} are in the glowing red box?`, STYLE_CURIOUS);
+    }
+    for (let a = 1; a < total; a++) {
+      const b = total - a;
+      const winReady = MAKE_WHOLE_WAVE2_READY || total === 5 || a <= 4;
+      const hideRecapReady = MAKE_WHOLE_WAVE2_READY || total === 5 || a <= 3;
+      if (winReady) {
+        add(`mk-win-${total}-${a}-${b}`, `Hooray! ${a} and ${b} make ${total}!`, STYLE_EXCITED);
+      }
+      if (hideRecapReady) {
+        add(`mk-hide-${total}-${a}`, `There are ${total} altogether! We see ${a}. How many are hiding behind the question mark?`, STYLE_CURIOUS);
+        add(`mk-recap-${total}-${a}`, `We see ${a}, and altogether there are ${total}. How many are hiding?`, STYLE_CURIOUS);
+      }
+    }
+  }
+  if (MAKE_WHOLE_WAVE2_READY) {
+    for (let n = 1; n <= 9; n++) {
+      add(`mk-blue-${n}`, `${n} in the red box! Now how many are in the glowing blue box?`, STYLE_CURIOUS);
+      add(`mk-tap-${n}`, `That is ${n}. Tap ${n}!`, STYLE_GENTLE);
+    }
   }
 
   // 6. Space: 8 planets (name, fact, clue, trait, orderWord), treasures
@@ -181,7 +208,7 @@ function buildCatalog(): PuckClipSpec[] {
     add(`sp-tr-${tr.id}`, tr.name, STYLE_CLEAR, [`${tr.name}!`]);
   }
 
-  // 7. Colours: all colour names, 12 colouring pages, 3 draw tools
+  // 7. Colours: all colour names, 8 colouring pages, 3 draw tools
   for (const col of ALL_COLOUR_NAMES) {
     add(`col-${slug(col)}`, col, STYLE_CHEERFUL, [`${col}!`]);
   }
@@ -228,7 +255,6 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-hooray', 'Hooray!', STYLE_EXCITED],
     ['st-yes', 'Yes!', STYLE_EXCITED],
     ['st-thats', 'That’s', STYLE_GENTLE],
-    ['st-that-is', 'That is', STYLE_CLEAR],
     ['st-tap', 'Tap', STYLE_CLEAR],
 
     // Phonics stems
@@ -266,10 +292,6 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-very-first-sound', 'What is the very first sound?', STYLE_CURIOUS],
     ['st-what-sound-does', 'What sound does', STYLE_CURIOUS],
     ['st-start-with-q', 'start with?', STYLE_CURIOUS],
-    ['st-yum-gobbled', 'Yum! Bofur gobbled', STYLE_EXCITED],
-    ['st-that-says', 'That says', STYLE_GENTLE],
-    ['st-bofur-wants', 'Bofur wants', STYLE_GENTLE],
-    ['st-feed-bofur', 'Feed Bofur! Drag or tap', STYLE_CHEERFUL],
 
     // Counting stems
     ['st-last-number-how-many', 'The last number tells how many!', STYLE_EXCITED],
@@ -287,16 +309,18 @@ function buildCatalog(): PuckClipSpec[] {
     ['st-drag-into-basket', 'Drag or tap them into my basket, then tap Done!', STYLE_CHEERFUL],
     ['st-awesome-space-eyes', 'Awesome space eyes! It was', STYLE_EXCITED],
     ['st-it-was', 'It was', STYLE_CLEAR],
-    ['st-in-red-box-now-how-many', 'in the red box! Now how many', STYLE_CURIOUS],
-    ['st-in-glowing-blue-box', 'are in the glowing blue box?', STYLE_CURIOUS],
-    ['st-lets-make', 'Let’s make', STYLE_CHEERFUL],
-    ['st-how-many', 'How many', STYLE_CURIOUS],
-    ['st-in-glowing-red-box', 'are in the glowing red box?', STYLE_CURIOUS],
-    ['st-altogether-we-see', 'altogether! We see', STYLE_CURIOUS],
-    ['st-hiding-question-mark', 'How many are hiding behind the question mark?', STYLE_CURIOUS],
-    ['st-we-see', 'We see', STYLE_CLEAR],
-    ['st-altogether-there-are', 'and altogether there are', STYLE_CURIOUS],
-    ['st-how-many-hiding', 'How many are hiding?', STYLE_CURIOUS],
+    ...(!MAKE_WHOLE_WAVE2_READY
+      ? ([
+          ['st-that-is', 'That is', STYLE_CLEAR],
+          ['st-in-red-box-now-how-many', 'in the red box! Now how many', STYLE_CURIOUS],
+          ['st-in-glowing-blue-box', 'are in the glowing blue box?', STYLE_CURIOUS],
+          ['st-altogether-we-see', 'altogether! We see', STYLE_CURIOUS],
+          ['st-hiding-question-mark', 'How many are hiding behind the question mark?', STYLE_CURIOUS],
+          ['st-we-see', 'We see', STYLE_CLEAR],
+          ['st-altogether-there-are', 'and altogether there are', STYLE_CURIOUS],
+          ['st-how-many-hiding', 'How many are hiding?', STYLE_CURIOUS],
+        ] as Array<[string, string, string]>)
+      : []),
     ['st-yay-landed', 'Yay! You landed right on', STYLE_EXCITED],
     ['st-we-landed-on', 'We landed on', STYLE_CLEAR],
     ['st-start-on', 'Start on', STYLE_CHEERFUL],
@@ -695,19 +719,6 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const w = resolveWordOrToken(m[1]);
     return w ? ['st-what-sound-does', ...w, 'st-start-with-q'] : null;
   }
-  if ((m = trimmed.match(/^Yum! Bofur gobbled ([a-z]+)!$/i))) {
-    const w = resolveWordOrToken(m[1]);
-    return w ? ['st-yum-gobbled', ...w] : null;
-  }
-  if ((m = trimmed.match(/^That says ([a-z]+)\. Bofur wants ([a-z]+)!$/i))) {
-    const a = resolveWordOrToken(m[1]);
-    const b = resolveWordOrToken(m[2]);
-    return a && b ? ['st-that-says', ...a, 'st-bofur-wants', ...b] : null;
-  }
-  if ((m = trimmed.match(/^Feed Bofur! Drag or tap ([a-z]+)!$/i))) {
-    const w = resolveWordOrToken(m[1]);
-    return w ? ['st-feed-bofur', ...w] : null;
-  }
   if ((m = trimmed.match(/^Added (.+?) to Phonics Tracing!$/i))) {
     const w = resolveWordOrToken(m[1]);
     return w ? ['st-added', ...w, 'st-to-phonics-tracing'] : null;
@@ -763,38 +774,62 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     const b = numberToClipIds(Number(m[2]));
     return a && b ? ['st-it-was', ...a, 'st-tap', ...b] : null;
   }
-  if ((m = trimmed.match(/^(\d+) in the red box! Now how many ([a-z]+) are in the glowing blue box\?$/i))) {
-    const a = numberToClipIds(Number(m[1]));
-    const w = resolveWordOrToken(m[2]);
-    return a && w ? [...a, 'st-in-red-box-now-how-many', ...w, 'st-in-glowing-blue-box'] : null;
+  if ((m = trimmed.match(/^(\d+) in the red box! Now how many(?: [a-z]+)? are in the glowing blue box\?$/i))) {
+    const a = Number(m[1]);
+    if (a >= 1 && a <= 9 && CLIP_ID_SET.has(`mk-blue-${a}`)) return [`mk-blue-${a}`];
+    const na = numberToClipIds(a);
+    return na ? [...na, 'st-in-red-box-now-how-many', 'st-in-glowing-blue-box'] : null;
   }
   if ((m = trimmed.match(/^(Hooray|Yay)! (\d+) and (\d+) make (\d+)!$/i))) {
+    const a = Number(m[2]);
+    const b = Number(m[3]);
+    const total = Number(m[4]);
+    if ((total === 5 || total === 10) && a + b === total && a >= 1 && b >= 1 && CLIP_ID_SET.has(`mk-win-${total}-${a}-${b}`)) {
+      return [`mk-win-${total}-${a}-${b}`];
+    }
     const lead = m[1].toLowerCase() === 'hooray' ? 'st-hooray' : 'st-yay';
-    const a = numberToClipIds(Number(m[2]));
-    const b = numberToClipIds(Number(m[3]));
-    const c = numberToClipIds(Number(m[4]));
-    return a && b && c ? [lead, ...a, 'w-and', ...b, 'w-make', ...c] : null;
+    const ca = numberToClipIds(a);
+    const cb = numberToClipIds(b);
+    const cc = numberToClipIds(total);
+    return ca && cb && cc ? [lead, ...ca, 'w-and', ...cb, 'w-make', ...cc] : null;
   }
   if ((m = trimmed.match(/^That is (\d+)\. Tap (\d+)!$/i))) {
-    const a = numberToClipIds(Number(m[1]));
+    const n = Number(m[1]);
+    if (n >= 1 && n <= 9 && Number(m[2]) === n && CLIP_ID_SET.has(`mk-tap-${n}`)) return [`mk-tap-${n}`];
+    const a = numberToClipIds(n);
     const b = numberToClipIds(Number(m[2]));
-    return a && b ? ['st-that-is', ...a, 'st-tap', ...b] : null;
+    if (a && b) return CLIP_ID_SET.has('st-that-is') ? ['st-that-is', ...a, 'st-tap', ...b] : ['st-tap', ...b];
+    return null;
   }
   if ((m = trimmed.match(/^Let's make (\d+)! How many ([a-z]+) are in the glowing red box\?$/i))) {
-    const n = numberToClipIds(Number(m[1]));
-    const w = resolveWordOrToken(m[2]);
-    return n && w ? ['st-lets-make', ...n, 'st-how-many', ...w, 'st-in-glowing-red-box'] : null;
+    const total = Number(m[1]);
+    const plural = m[2].toLowerCase();
+    if ((total === 5 || total === 10) && ['moons', 'rockets', 'stars', 'spaceships'].includes(plural)) {
+      return [`mk-start-${total}-${plural}`];
+    }
+    return null;
   }
-  if ((m = trimmed.match(/^There are (\d+) ([a-z]+) altogether! We see (\d+)\. How many are hiding behind the question mark\?$/i))) {
-    const a = numberToClipIds(Number(m[1]));
-    const w = resolveWordOrToken(m[2]);
-    const b = numberToClipIds(Number(m[3]));
-    return a && w && b ? ['st-there-are', ...a, ...w, 'st-altogether-we-see', ...b, 'st-hiding-question-mark'] : null;
+  if ((m = trimmed.match(/^There are (\d+)(?: [a-z]+)? altogether! We see (\d+)\. How many are hiding behind the question mark\?$/i))) {
+    const total = Number(m[1]);
+    const visible = Number(m[2]);
+    if ((total === 5 || total === 10) && visible >= 1 && visible < total) {
+      if (CLIP_ID_SET.has(`mk-hide-${total}-${visible}`)) return [`mk-hide-${total}-${visible}`];
+      const nt = numberToClipIds(total);
+      const nv = numberToClipIds(visible);
+      return nt && nv ? ['st-there-are', ...nt, 'st-altogether-we-see', ...nv, 'st-hiding-question-mark'] : null;
+    }
+    return null;
   }
   if ((m = trimmed.match(/^We see (\d+), and altogether there are (\d+)\. How many are hiding\?$/i))) {
-    const a = numberToClipIds(Number(m[1]));
-    const b = numberToClipIds(Number(m[2]));
-    return a && b ? ['st-we-see', ...a, 'st-altogether-there-are', ...b, 'st-how-many-hiding'] : null;
+    const visible = Number(m[1]);
+    const total = Number(m[2]);
+    if ((total === 5 || total === 10) && visible >= 1 && visible < total) {
+      if (CLIP_ID_SET.has(`mk-recap-${total}-${visible}`)) return [`mk-recap-${total}-${visible}`];
+      const nv = numberToClipIds(visible);
+      const nt = numberToClipIds(total);
+      return nv && nt ? ['st-we-see', ...nv, 'st-altogether-there-are', ...nt, 'st-how-many-hiding'] : null;
+    }
+    return null;
   }
   if ((m = trimmed.match(/^Yay! You landed right on (\d+)!$/i))) {
     const n = numberToClipIds(Number(m[1]));
