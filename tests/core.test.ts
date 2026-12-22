@@ -41,6 +41,7 @@ describe('Phonics & Tracing Data', () => {
       expect(PHONICS_LETTERS[ch]).toBeDefined();
       expect(PHONICS_LETTERS[ch].word.length).toBeGreaterThan(0);
     }
+    expect(PHONICS_LETTERS.o.sound).toBe('aw');
   });
 
   it('defines authored stroke paths for all 52 A–Z and a–z glyphs', () => {
@@ -383,6 +384,8 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['Yay! You matched 3 dots!'],
       ['2 in the red box! Now how many are in the glowing blue box?'],
       ['That is 3. Tap 3!'],
+      ['Pop the sound: aw, as in orange!'],
+      ['Big O, aw! Find its match!'],
     ];
 
     for (const [phrase, lineId] of dynamicChecks) {

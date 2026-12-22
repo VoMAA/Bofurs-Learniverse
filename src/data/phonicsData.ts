@@ -47,7 +47,7 @@ export const PHONICS_LETTERS: Record<string, LetterLesson> = {
   l: { ch: 'l', sound: 'lll', say: 'lll, as in lion', word: 'lion', wordSay: 'lion', glyph: '🦁', action: 'Lick a pretend lollipop — lll!' },
   m: { ch: 'm', sound: 'mmm', say: 'mmm, as in moon', word: 'moon', wordSay: 'moon', glyph: '🌙', action: 'Rub your tummy — mmm, yummy!' },
   n: { ch: 'n', sound: 'nnn', say: 'nnn, as in nest', word: 'nest', wordSay: 'nest', glyph: '🪺', action: 'Flap like a baby bird — nnn!' },
-  o: { ch: 'o', sound: 'oh', say: 'oh, as in orange', word: 'orange', wordSay: 'orange', glyph: '🍊', action: 'Make a round orange with your arms — oh!' },
+  o: { ch: 'o', sound: 'aw', say: 'aw, as in orange', word: 'orange', wordSay: 'orange', glyph: '🍊', action: 'Make a round orange with your arms — aw!' },
   p: { ch: 'p', sound: 'puh', say: 'puh, as in pig', word: 'pig', wordSay: 'pig', glyph: '🐷', action: 'Puff your cheeks — puh, puh!' },
   q: { ch: 'q', sound: 'kwuh', say: 'kwuh, as in queen', word: 'queen', wordSay: 'queen', glyph: '👑', action: 'Wave like a queen — kwuh!' },
   r: { ch: 'r', sound: 'rrr', say: 'rrr, as in rabbit', word: 'rabbit', wordSay: 'rabbit', glyph: '🐰', action: 'Wrinkle your nose like a rabbit — rrr!' },
