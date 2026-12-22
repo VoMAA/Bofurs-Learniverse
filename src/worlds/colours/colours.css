@@ -676,7 +676,9 @@
   .mix-bowl-stage.has-cauldron .mix-bowl { width: clamp(102px, 19dvh, 150px); height: clamp(102px, 19dvh, 150px); }
   .mix-cauldron-art { width: clamp(82px, 14dvh, 118px); }
   .rainbow-layout { grid-template-columns: minmax(0, 1fr) minmax(168px, 26%); gap: 10px; }
+  .rainbow-side .toy-pill--action { min-width: 0; max-width: 100%; padding: 8px 12px; font-size: 16px; white-space: normal; text-align: center; }
   .rainbow-dot { width: clamp(50px, 7.2vw, 68px); height: clamp(50px, 7.2vw, 68px); }
+  .rainbow-dot span { font-size: 11.5px; padding: 1px 5px; }
   .draw-layout { grid-template-columns: 162px minmax(0, 1fr) 172px; gap: 8px; }
   .draw-tools, .draw-pics { padding: 6px; gap: 6px; }
   .tool-btn { min-height: 52px; font-size: 14px; border-radius: 16px; padding: 4px; }
@@ -712,25 +714,29 @@
   /* Mix Paints — hero bowl & 2 slots on top, big 2x2 paints + buttons inside tray */
   .mix-layout { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
   .mix-bowl-wrap { order: 1; flex: none; gap: 6px; }
+  .mix-bowl-wrap > .toy-pill--banner { min-height: 46px; padding: 6px 16px; font-size: 18px; }
   .mix-slots { gap: 10px; }
   .mix-slot { width: 54px; height: 54px; font-size: 22px; }
   .mix-plus { font-size: 28px; }
   .mix-bowl { width: 112px; height: 112px; }
   .mix-bowl-stage.has-cauldron .mix-bowl { width: 92px; height: 92px; }
   .mix-cauldron-art { width: 82px; margin-top: -6px; }
-  .mix-tray { order: 2; flex: 1 1 auto; min-height: 0; padding: 12px; gap: 10px; justify-content: space-evenly; }
-  .paint-grid { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; max-width: 240px; }
-  .paint-btn { min-width: 84px; min-height: 84px; max-width: 98px; font-size: 18px; }
+  .mix-tray { order: 2; flex: 1 1 auto; min-height: 0; padding: 8px 10px; gap: 8px; justify-content: space-evenly; }
+  .paint-grid { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 228px; }
+  .paint-btn { min-width: 80px; min-height: 80px; max-width: 94px; font-size: 18px; }
+  .mix-tray .action-row { flex-wrap: nowrap; gap: 8px; width: 100%; }
+  .mix-tray .action-row .toy-pill--action { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 10px; font-size: 16px; }
 
   /* Rainbow — full arch + side badge & sing pill + dots with zero scroll */
-  .rainbow-layout { display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+  .rainbow-layout { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
   .rainbow-cloud { width: 78px; bottom: 2%; }
   .rainbow-wrap { flex: 1 1 auto; min-height: 0; height: auto; padding: 8px; }
   .rainbow-svg { max-height: 34dvh; }
-  .rainbow-side { flex: none; flex-direction: row; align-items: center; justify-content: center; gap: 12px; }
-  .rainbow-big { width: 104px; font-size: 20px; }
+  .rainbow-side { flex: none; flex-direction: row; align-items: center; justify-content: center; gap: 8px; max-width: 100%; }
+  .rainbow-big { width: 84px; font-size: 18px; flex: none; }
+  .rainbow-side .toy-pill--action { min-width: 0; padding: 8px 14px; font-size: 17px; min-height: 48px; }
   .rainbow-dots { gap: 6px; }
-  .rainbow-dot { width: 48px; height: 48px; padding-bottom: 0; align-items: center; }
+  .rainbow-dot { width: 46px; height: 46px; padding-bottom: 0; align-items: center; }
   .rainbow-dot span { display: none; }
 
   /* Draw & Colour — large 4:3 paper, swipeable 12-swatch bar, 3 big tools, horizontal strip of 12 pages */

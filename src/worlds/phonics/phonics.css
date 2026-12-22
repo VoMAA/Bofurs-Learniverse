@@ -646,8 +646,31 @@
   }
   .letter-btn:nth-child(even),
   .letter-btn:nth-child(3n) { transform: none; }
-  .lesson-layout { grid-template-columns: 1fr 1fr; overflow-y: auto; }
-  .lesson-trace { grid-column: 1 / -1; }
+  .lesson-layout {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+    gap: 10px;
+    overflow-y: auto;
+    align-items: start;
+  }
+  .lesson-left, .lesson-mid { min-width: 0; gap: 8px; }
+  .letter-planet { width: clamp(96px, 32vw, 148px); font-size: clamp(46px, 14vw, 72px); }
+  .word-card { min-height: 112px; padding: 8px; border-radius: 24px; }
+  .word-glyph { font-size: clamp(44px, 13vw, 64px); }
+  .word-text { font-size: clamp(22px, 6.8vw, 32px); }
+  .word-action { font-size: 15px; }
+  .step-paw { font-size: 14px; padding: 4px 10px; }
+  .lesson-left .action-row { gap: 6px; }
+  .lesson-left .action-row .toy-pill--sm,
+  .lesson-mid .toy-pill--action {
+    min-width: 0;
+    padding: 6px 12px;
+    font-size: 15px;
+    min-height: 44px;
+    white-space: normal;
+    text-align: center;
+  }
+  .lesson-trace { grid-column: 1 / -1; height: auto; padding: 10px; }
+  .lesson-trace .tracer-frame { flex: none; height: clamp(160px, 46vw, 240px); }
   .trace-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
   .trace-picker { padding: 8px 10px; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
   .trace-letters {

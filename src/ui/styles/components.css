@@ -1043,6 +1043,30 @@
   }
 }
 
+@media (max-width: 400px) {
+  .top-bar {
+    padding: max(8px, env(safe-area-inset-top)) 6px 2px;
+    gap: 4px;
+  }
+
+  .top-bar-left,
+  .top-bar-right {
+    gap: 4px;
+  }
+
+  .top-back-btn {
+    min-height: 44px;
+    padding: 6px 10px;
+    font-size: 14px;
+  }
+
+  .top-utility-btn {
+    min-height: 44px;
+    padding: 6px 9px;
+    font-size: 13.5px;
+  }
+}
+
 @media (max-height: 540px) {
   .top-bar { padding-top: 6px; padding-bottom: 2px; }
   .top-back-btn, .top-utility-btn { min-height: 48px; font-size: 20px; padding: 6px 14px; }
