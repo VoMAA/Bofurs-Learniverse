@@ -267,8 +267,12 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   againBtn.className = 'toy-pill toy-pill--mint toy-pill--sm';
   againBtn.textContent = 'AGAIN';
 
+  const mountFrame = document.createElement('div');
+  mountFrame.className = 'tracer-frame';
+  mountFrame.appendChild(mount);
+
   bar.append(meterWrap, watchBtn, againBtn);
-  tracePanel.append(mount, bar);
+  tracePanel.append(mountFrame, bar);
 
   const tracedMap: Record<string, boolean> = {};
   const tracer = createTracer(mount, meterFill, {
@@ -812,8 +816,12 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
   const wordLine = document.createElement('p');
   wordLine.className = 'trace-word-line';
 
+  const mountFrame = document.createElement('div');
+  mountFrame.className = 'tracer-frame';
+  mountFrame.appendChild(mount);
+
   bar.append(crayons, meterWrap, watchBtn, againBtn);
-  mainPanel.append(mount, bar, wordLine);
+  mainPanel.append(mountFrame, bar, wordLine);
   pickerPanel.append(lettersGrid, namesRow);
   layout.append(pickerPanel, mainPanel);
   stage.appendChild(layout);

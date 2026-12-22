@@ -225,7 +225,20 @@
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.26);
 }
 
-@media (max-width: 900px) {
+/* ---- Foldable Unfolded / Compact-Height Wide ---- */
+@media (min-width: 601px) and (max-width: 960px), (min-width: 601px) and (max-height: 700px) {
+  .det-stage { min-height: 0; }
+  .det-stage svg { width: clamp(148px, 28dvh, 236px); }
+  .shape-choice { width: clamp(66px, 12.5dvh, 92px); height: clamp(66px, 12.5dvh, 92px); }
+  .puzzle-box svg { max-height: 46dvh; }
+  .lab-stage { min-height: 0; }
+  .lab-stage svg { max-height: 36dvh; }
+  .city-canvas { min-height: 0; }
+  .tray-piece { width: 68px; height: 68px; }
+  .city-piece-placed { width: clamp(82px, 11vw, 112px); height: clamp(82px, 11vw, 112px); }
+}
+
+@media (max-width: 600px) {
   .shape-sort-layout { grid-template-columns: minmax(0, 1fr); overflow-y: auto; }
   .city-piece-placed { width: 88px; height: 88px; }
   .tray-piece { width: 68px; height: 68px; }

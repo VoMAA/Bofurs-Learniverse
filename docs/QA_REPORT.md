@@ -158,3 +158,17 @@ Triggered by a live-test catch in Blend It (`PET` playing `"E... eh"` instead of
 | 7 | **Action Clips Missing Trailing Phoneme** | `7` | Appended crisp Voice E `ph-snd-<ch>` demos (`1×` for `f, l, q, z`; `2×` for `p, t, u`) to `ph-act-{f,l,p,q,t,u,z}`. |
 | 8 | **Clean Baselines Verified** | `48 + 11 + 23` | **48 / 48** CVC words (`ph-w-*`), **11 / 11** static `phonics-*.mp3` prompts, and **23 / 26** existing `ph-snd-*` phonemes (including short `/æ/` `a`, `/ɪ/` `i`, `/ʌ/` `u`) verified spotless. Full `1,062`-clip sweep: **`0` integrity/size/duration/volume anomalies**; `tests/core.test.ts` updated with short-`o` `'aw'` assertions. |
 
+---
+
+## Foldable & Compact-Height Responsive Layout Overhaul (Dec 22, 2026 — `PASS`)
+
+Triggered by live Samsung Galaxy Z Fold 6 unfolded screenshots (Chrome Custom Tabs + taskbar, `~800×590` landscape and `~712×780` unfolded portrait). Blanket `@media (max-width: 900px)` rules previously forced wide foldables into single-column phone layouts and let flex shrinking squash the `112:62` tracing canvas.
+
+- **3-tier responsive breakpoints** applied across `components.css`, `balloon-title.css`, `home.css`, `phonics.css`, `counting.css`, `space.css`, `colours.css`, `shapes.css`, and `memory.css`:
+  1. Full tablet / desktop (`min-width: 961px` & `min-height: 701px`) — unchanged.
+  2. Foldable unfolded / compact-height wide (`601–960px` wide or `<= 700px` tall wide) — keeps single-row headers, `3×2` / `3+2` hubs, `7×4` letter grid, and side-by-side activities with compact chrome; wraps `#colours/draw` palette into 2 clean rows of 6 on `601–760px`.
+  3. Narrow portrait phone (`<= 600px`) — keeps stacked `390×844` / cover-screen layouts.
+- **`container-type: size` geometric locks** on `.tracer-frame` / `.tracer-mount` (`PhonicsWorld.ts`, `phonics.css`), `.letter-grid` (`phonics.css`), and `.paper-frame` / `.paper-wrap` (`colours.css`).
+- **Playwright 4-viewport verification (`26` captures):** **`0` DOM/bounding-box issues, `0` overlaps, `0` console errors, `0` viewport overflow**, exact **`1.81`** (`112:62`) tracing canvas ratios and **`1.33`** (`4:3`) colouring canvas ratios across `800×590`, `712×780`, `1280×800`, and `390×844` (`clippedSw: 0` on `800×590`, `712×780`, and `1280×800`).
+
+

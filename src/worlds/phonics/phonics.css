@@ -13,18 +13,20 @@
 .letter-grid {
   flex: 1 1 auto;
   min-height: 0;
+  container-type: size;
   display: grid;
   grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: clamp(10px, 1.3vw, 16px);
+  gap: clamp(8px, 1.8cqh, 14px) clamp(8px, 1.3cqw, 16px);
   align-content: center;
   justify-items: center;
-  padding: 6px 8px;
+  padding: 8px 8px 18px;
+  overflow: hidden;
 }
 
 .letter-btn {
-  width: min(100%, clamp(72px, 11.2vh, 102px));
-  aspect-ratio: 1;
-  min-height: clamp(66px, 10.6vh, 96px);
+  width: min(calc((100cqw - 104px) / 7), calc((100cqh - 72px) / 4), 102px);
+  height: min(calc((100cqw - 104px) / 7), calc((100cqh - 72px) / 4), 102px);
+  min-height: 0;
   border-radius: 50%;
   border: 5px solid var(--space);
   cursor: pointer;
@@ -33,7 +35,7 @@
   color: var(--space);
   position: relative;
   overflow: visible;
-  font-size: clamp(28px, 3.1vw, 44px);
+  font-size: clamp(22px, min(4.2cqw, 8.2cqh), 42px);
   line-height: 1;
   box-shadow:
     inset 0 8px 0 rgba(255, 246, 229, 0.5),
@@ -213,11 +215,21 @@
   height: 100%;
 }
 
+.tracer-frame {
+  flex: 1 1 auto;
+  width: 100%;
+  min-height: 0;
+  container-type: size;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
 .tracer-mount {
   position: relative;
-  width: 100%;
-  max-width: min(360px, 42dvh);
-  aspect-ratio: 56 / 62;
+  flex: none;
+  width: min(100cqw, calc(100cqh * 56 / 62), 360px);
+  height: min(100cqh, calc(100cqw * 62 / 56), 399px);
   background: var(--starlight);
   border: 5px solid var(--space);
   border-radius: 30px;
@@ -229,8 +241,8 @@
 }
 
 .tracer-mount.is-pair {
-  aspect-ratio: 112 / 62;
-  max-width: min(820px, 82dvh);
+  width: min(100cqw, calc(100cqh * 112 / 62), 820px);
+  height: min(100cqh, calc(100cqw * 62 / 112), 454px);
 }
 
 .tracer-mount canvas {
@@ -584,8 +596,54 @@
   box-shadow: inset 0 4px 0 rgba(255, 246, 229, 0.55), 0 0 14px rgba(255, 201, 60, 0.72);
 }
 
-@media (max-width: 900px) {
-  .letter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 8px; }
+/* ---- Foldable Unfolded / Compact-Height Wide (stays multi-column) ---- */
+@media (min-width: 601px) and (max-width: 960px), (min-width: 601px) and (max-height: 700px) {
+  .next-line { font-size: 18px; }
+  .lesson-layout { grid-template-columns: minmax(150px, 24%) minmax(160px, 24%) minmax(0, 1fr); gap: 10px; }
+  .letter-planet { width: clamp(106px, 16vw, 164px); font-size: clamp(54px, 7.5vw, 86px); }
+  .word-card { min-height: 112px; padding: 8px; }
+  .word-glyph { font-size: clamp(44px, 6vw, 64px); }
+  .word-text { font-size: clamp(24px, 3vw, 34px); }
+  .word-action { font-size: 16px; }
+  .step-paw { font-size: 15px; padding: 4px 10px; }
+  .trace-layout { grid-template-columns: minmax(194px, 29%) minmax(0, 1fr); gap: 10px; }
+  .trace-picker { padding: 8px; gap: 6px; }
+  .trace-letters { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; }
+  .trace-letter-btn { min-height: 38px; font-size: 16px; border-radius: 13px; }
+  .trace-names { gap: 5px; }
+  .trace-names .toy-pill--sm { min-height: 36px; padding: 4px 10px; font-size: 15px; }
+  .trace-main { padding: 8px 10px; gap: 6px; }
+  .crayon { width: 40px; height: 40px; min-width: 40px; }
+  .paw-meter { height: 22px; min-width: 72px; }
+  .trace-word-line { font-size: 18px; min-height: 22px; }
+  .blend-main, .spell-main { gap: 8px; }
+  .word-hero-glyph { font-size: clamp(48px, 10dvh, 78px); }
+  .word-hero-word { font-size: clamp(34px, 6.5dvh, 52px); }
+  .sound-box { width: clamp(68px, 13.5dvh, 104px); font-size: clamp(34px, 6dvh, 54px); border-radius: 22px; }
+  .tile-pool .sound-box { width: clamp(64px, 12.5dvh, 92px); }
+  .sweep-track { height: clamp(60px, 12dvh, 78px); }
+  .sweep-star { width: 54px; height: 54px; font-size: 30px; }
+  .sweep-chevrons { font-size: 36px; }
+  .game-stage { padding: 10px 14px; gap: 8px; overflow: hidden; }
+  .game-prompt { font-size: clamp(20px, 3.6dvh, 30px); }
+  .game-glyph { font-size: clamp(46px, 10dvh, 78px); }
+  .game-choices { gap: 16px; }
+  .game-choice { min-width: clamp(82px, 16dvh, 112px); min-height: clamp(82px, 16dvh, 112px); font-size: clamp(34px, 6dvh, 52px); padding: 8px 14px; }
+  .round-dots { gap: 8px; }
+  .round-dot { width: 18px; height: 18px; }
+}
+
+@media (max-width: 600px) {
+  .letter-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: clamp(6px, 1.4cqh, 10px) clamp(6px, 1.6cqw, 10px);
+    padding: 6px 4px 16px;
+  }
+  .letter-btn {
+    width: min(calc((100cqw - 48px) / 5), calc((100cqh - 78px) / 6), 76px);
+    height: min(calc((100cqw - 48px) / 5), calc((100cqh - 78px) / 6), 76px);
+    font-size: clamp(20px, min(6cqw, 6cqh), 32px);
+  }
   .letter-btn:nth-child(even),
   .letter-btn:nth-child(3n) { transform: none; }
   .lesson-layout { grid-template-columns: 1fr 1fr; overflow-y: auto; }

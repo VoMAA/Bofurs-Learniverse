@@ -209,7 +209,7 @@
   .mem-card-inner { transition: transform 0.12s ease; }
 }
 
-@media (max-width: 700px) {
+@media (max-width: 600px) {
   .memory-grid--4 .mem-card { height: min(40cqh, 176px); }
   .memory-grid--6 .mem-card { height: min(36cqh, calc(30cqw * 6 / 5), 148px); }
   .memory-grid--12 { grid-template-columns: repeat(3, auto); }
