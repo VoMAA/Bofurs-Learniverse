@@ -133,7 +133,7 @@
 /* Solids Lab */
 .lab-stage {
   flex: 1 1 auto;
-  min-height: 210px;
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -142,7 +142,7 @@
   background: radial-gradient(circle at 50% 45%, rgba(78, 168, 255, 0.18) 0%, rgba(35, 48, 108, 0.68) 68%);
 }
 
-.lab-stage svg { width: min(94%, 720px); height: auto; max-height: 42dvh; overflow: visible; touch-action: none; }
+.lab-stage svg { width: min(94%, 720px); height: auto; max-height: min(100%, 38dvh); overflow: visible; touch-action: none; }
 .solid-face { stroke: var(--space); stroke-width: 6; stroke-linejoin: round; }
 .stamp-paper { fill: var(--starlight); stroke: var(--space); stroke-width: 6; transition: stroke 0.15s ease, stroke-width 0.15s ease; }
 .stamp-paper.is-over { stroke: var(--sunny); stroke-width: 10; }

@@ -22,12 +22,8 @@ import { createWorldHub } from '../../ui/HubLayout';
 import { createTopBar } from '../../ui/TopBar';
 import './space.css';
 
-const TREASURE_IDS = STATION_TREASURES.map((t) => t.id);
-
 function winWithTreasure(base: string): string {
-  const id = storage.awardStationItem(TREASURE_IDS);
-  const item = id ? STATION_TREASURES.find((t) => t.id === id) : null;
-  return item ? `${base} You won a ${item.name} for your Space Station!` : base;
+  return base;
 }
 
 function makeSpaceHubVisual(html: string): () => HTMLElement {
@@ -751,12 +747,12 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       bins.className = 'space-sort-bins';
 
       const binRocky = document.createElement('button');
-      binRocky.type = 'button'; binRocky.className = 'space-panel space-sort-bin';
-      binRocky.innerHTML = `<span class="bin-head"><img src="${getAsset('space-mercury').path}" alt=""><img src="${getAsset('space-earth').path}" alt=""><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">SMALL &amp; ROCKY</span></span><span class="bin-items"></span>`;
+      binRocky.type = 'button'; binRocky.className = 'space-panel space-sort-bin space-sort-bin--rocky';
+      binRocky.innerHTML = '<span class="bin-head"><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">SMALL &amp; ROCKY</span></span><span class="bin-items"></span>';
 
       const binGiant = document.createElement('button');
-      binGiant.type = 'button'; binGiant.className = 'space-panel space-sort-bin';
-      binGiant.innerHTML = `<span class="bin-head"><img src="${getAsset('space-jupiter').path}" alt=""><img src="${getAsset('space-saturn').path}" alt=""><span class="toy-pill toy-pill--grape toy-pill--sm toy-pill--banner">GIANT GAS &amp; ICE</span></span><span class="bin-items"></span>`;
+      binGiant.type = 'button'; binGiant.className = 'space-panel space-sort-bin space-sort-bin--giant';
+      binGiant.innerHTML = '<span class="bin-head"><span class="toy-pill toy-pill--grape toy-pill--sm toy-pill--banner">GIANT GAS &amp; ICE</span></span><span class="bin-items"></span>';
 
       bins.append(binRocky, binGiant);
 
@@ -784,8 +780,15 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
           audio.happyChime();
           burstElement(targetBin, 12);
           current = null;
-          audio.sayText(kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a giant ball of gas and ice!`, 'happy');
-          window.setTimeout(() => { if (!sSig.aborted) nextItem(); }, prefersReducedMotion() ? 250 : 680);
+          curHost.innerHTML = '';
+          prog.textContent = `${sortedN} of ${total} sorted`;
+          void audio.sayText(
+            kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a giant ball of gas and ice!`,
+            'happy',
+          ).then(() => {
+            if (sSig.aborted) return;
+            window.setTimeout(() => { if (!sSig.aborted) nextItem(); }, prefersReducedMotion() ? 180 : 320);
+          });
         } else {
           mistakes++;
           wobbleElement(curHost.firstElementChild);
@@ -808,14 +811,20 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
         current = queue.shift()!;
         const p = current;
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'big-planet'; b.setAttribute('aria-label', p.name);
+        b.type = 'button'; b.className = `big-planet big-planet--${p.kind}`; b.setAttribute('aria-label', p.name);
         b.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="${p.name}">`;
-        b.addEventListener('click', () => { if (!isClickSuppressed()) { popElement(b); audio.sayText(p.fact, 'listening'); } }, { signal: sSig });
+        b.addEventListener('click', () => {
+          if (!isClickSuppressed()) {
+            popElement(b);
+            void audio.sayText(`${p.name}! Rocky or giant? Drag it or tap its home!`, 'thinking');
+          }
+        }, { signal: sSig });
         attachGhostDrag({
           handle: b,
           createGhost: () => {
             const g = document.createElement('div');
-            g.style.width = '104px'; g.style.height = '104px';
+            const sz = p.kind === 'giant' ? 120 : 90;
+            g.style.width = `${sz}px`; g.style.height = `${sz}px`;
             g.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="">`;
             return g;
           },
@@ -933,6 +942,8 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
 }
 
 /* ================= 5. MY SPACE STATION SANDBOX ================= */
+const MAX_STATION_STICKERS = 24;
+
 function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('MY STATION', 'sunny', 'Drag your space treasures into the sky!', signal));
 
@@ -950,26 +961,8 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   layout.append(scene, trayPanel);
   stage.appendChild(layout);
 
-  const initSt = storage.getStation();
-  if (initSt.placed.length === 0 && Object.keys(initSt.unlocked).length === 0) {
-    initSt.unlocked.rover = 1;
-    initSt.unlocked.satellite = 1;
-    initSt.placed.push(
-      { kind: 'rover', x: 34, y: 74 },
-      { kind: 'satellite', x: 70, y: 30 },
-    );
-    storage.save();
-  }
-
   let selected: string | null = null;
   let renderCtrl: AbortController | null = null;
-
-  const stockOf = (id: string) => {
-    const st = storage.getStation();
-    const unlocked = st.unlocked[id] ?? 0;
-    const placed = st.placed.filter((p) => p.kind === id).length;
-    return Math.max(0, unlocked - placed);
-  };
 
   const drawAll = () => {
     renderCtrl?.abort();
@@ -981,7 +974,9 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
     scene.innerHTML = '';
 
     const placeTreasure = (kind: string, xPct: number, yPct: number) => {
-      if (stockOf(kind) <= 0) { audio.tryChime(); audio.sayId('space.stationEmpty'); return; }
+      if (st.placed.length >= MAX_STATION_STICKERS) {
+        st.placed.shift();
+      }
       st.placed.push({ kind, x: Math.min(95, Math.max(5, xPct)), y: Math.min(92, Math.max(8, yPct)) });
       storage.save();
       selected = null;
@@ -991,17 +986,15 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
     };
 
     STATION_TREASURES.forEach((item) => {
-      const unlocked = st.unlocked[item.id] ?? 0;
-      const stock = stockOf(item.id);
       const src = getAsset(item.assetId).path;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `station-item${unlocked === 0 ? ' is-locked' : ''}${selected === item.id ? ' is-selected' : ''}`;
-      b.innerHTML = `<img src="${src}" alt="${item.name}"><span>${unlocked === 0 ? '🔒' : `×${stock}`}</span>`;
+      b.className = `station-item${selected === item.id ? ' is-selected' : ''}`;
+      const label = item.name.toUpperCase();
+      b.innerHTML = `<img src="${src}" alt="${item.name}"><span>${label}</span>`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
         popElement(b);
-        if (unlocked === 0) { audio.tryChime(); audio.sayId('space.stationLocked'); return; }
         selected = selected === item.id ? null : item.id;
         drawAll();
         audio.happyChime();
@@ -1010,7 +1003,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
 
       attachGhostDrag({
         handle: b,
-        canDrag: () => stockOf(item.id) > 0,
+        canDrag: () => true,
         createGhost: () => {
           const g = document.createElement('div');
           const gw = Math.round(item.w * 1.25);

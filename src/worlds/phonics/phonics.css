@@ -296,8 +296,8 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 14px;
+  justify-content: space-evenly;
+  gap: clamp(8px, 1.5dvh, 14px);
 }
 
 .word-hero {
@@ -307,9 +307,9 @@
   gap: 20px;
 }
 
-.word-hero-glyph { font-size: clamp(72px, 9vw, 114px); line-height: 1; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.38)); }
+.word-hero-glyph { font-size: clamp(56px, min(8.2vw, 11.4dvh), 108px); line-height: 1; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.38)); }
 .word-hero-word {
-  font-size: clamp(48px, 6vw, 76px);
+  font-size: clamp(44px, min(5.6vw, 8.2dvh), 74px);
   font-weight: 800;
   color: var(--starlight);
   text-transform: lowercase;
@@ -320,20 +320,20 @@
 
 .sound-boxes {
   display: flex;
-  gap: 18px;
+  gap: clamp(12px, 1.8vw, 18px);
   justify-content: center;
 }
 
 .sound-box {
-  width: clamp(92px, 11vw, 136px);
+  width: clamp(78px, min(10.5vw, 14.2dvh), 130px);
   aspect-ratio: 1;
-  border-radius: 32px;
+  border-radius: 30px;
   cursor: pointer;
   border: 5px solid var(--space);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   color: var(--space);
   font-family: inherit;
-  font-size: clamp(48px, 5.6vw, 74px);
+  font-size: clamp(42px, min(5.2vw, 7.6dvh), 72px);
   font-weight: 800;
   line-height: 1;
   box-shadow:

@@ -603,6 +603,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
     sSig: AbortSignal,
     startNum = 1,
   ) => {
+    host.classList.toggle('bond-items--many', count >= 4);
     const els: HTMLButtonElement[] = [];
     for (let i = 0; i < count; i++) {
       const el = makeItemBtn(type);

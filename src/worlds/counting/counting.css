@@ -74,9 +74,9 @@
 
 /* Numeral cards — plump glossy 3D candy medallions */
 .num-card {
-  width: clamp(90px, 10.4vw, 114px);
-  height: clamp(90px, 10.4vw, 114px);
-  border-radius: 32px;
+  width: clamp(74px, min(9.8vw, 12.6dvh), 108px);
+  height: clamp(74px, min(9.8vw, 12.6dvh), 108px);
+  border-radius: 28px;
   border: 5px solid var(--space);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 84%, var(--sunny)) 100%);
   color: var(--space);
@@ -98,7 +98,7 @@
 
 .num-card:hover { transform: translateY(-4px) scale(1.04); }
 .num-card:active { transform: translateY(3px) scale(0.96); }
-.num-card .num { font-size: clamp(36px, 4vw, 46px); line-height: 1; }
+.num-card .num { font-size: clamp(32px, min(3.8vw, 5.2dvh), 44px); line-height: 1; }
 .num-card .dots { display: flex; flex-wrap: wrap; gap: 3px; justify-content: center; max-width: 82px; }
 .num-card .dots i { width: 10px; height: 10px; border-radius: 50%; background: var(--coral); display: block; box-shadow: 0 1px 0 var(--space); }
 .num-card.is-correct { background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%); transform: scale(1.1); outline: 5px solid var(--starlight); box-shadow: inset 0 8px 0 rgba(255, 246, 229, 0.6), 0 0 28px rgba(255, 201, 60, 0.7), 0 8px 0 rgba(20, 27, 61, 0.42); }
@@ -110,6 +110,10 @@
   grid-template-columns: minmax(0, 1fr) minmax(260px, 38%);
   gap: 16px;
   flex: 1 1 auto;
+  min-height: 0;
+}
+
+.give-layout .count-field {
   min-height: 0;
 }
 
@@ -220,8 +224,8 @@
   min-height: 0;
   display: flex;
   flex-direction: column;
-  gap: 24px;
-  justify-content: center;
+  gap: clamp(8px, 1.8dvh, 18px);
+  justify-content: space-evenly;
 }
 
 .subtab-q {
@@ -240,18 +244,21 @@
   width: 100%;
   max-width: 1120px;
   margin: 0 auto;
+  flex: 0 1 auto;
+  min-height: 0;
 }
 
 .bond-pod {
   flex: 1 1 0;
   min-width: 0;
-  height: clamp(216px, 31vh, 256px);
-  padding: 16px 14px 14px;
+  height: clamp(164px, 26.5dvh, 236px);
+  padding: clamp(10px, 1.4dvh, 14px) 12px clamp(10px, 1.4dvh, 14px);
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: space-between;
-  gap: 12px;
+  gap: clamp(6px, 1dvh, 10px);
+  overflow: hidden;
   transition: transform 0.25s ease, opacity 0.25s ease, box-shadow 0.25s ease, border-color 0.25s ease;
 }
 
@@ -312,24 +319,30 @@
 
 .bond-items {
   flex: 1 1 auto;
+  min-height: 0;
   width: 100%;
   display: flex;
   flex-wrap: wrap;
-  gap: clamp(8px, 1.2vw, 14px);
+  gap: clamp(6px, 1vw, 12px);
   align-items: center;
   justify-content: center;
   align-content: center;
 }
 
 .bond-sprite {
-  width: clamp(64px, 7.6vw, 92px);
-  height: clamp(64px, 7.6vw, 92px);
+  width: clamp(48px, min(6.2vw, 9.4dvh), 76px);
+  height: clamp(48px, min(6.2vw, 9.4dvh), 76px);
   border: none;
   background: transparent;
   padding: 2px;
   cursor: pointer;
   touch-action: manipulation;
   transition: transform 0.14s ease, filter 0.14s ease;
+}
+
+.bond-items--many .bond-sprite {
+  width: clamp(40px, min(5.2vw, 7.2dvh), 58px);
+  height: clamp(40px, min(5.2vw, 7.2dvh), 58px);
 }
 
 .bond-sprite:hover { transform: translateY(-3px) scale(1.08); }
@@ -345,18 +358,18 @@
 
 .bond-badge {
   flex: none;
-  min-width: 72px;
-  height: 54px;
-  padding: 0 18px;
+  min-width: clamp(56px, 6vw, 72px);
+  height: clamp(38px, 5.8dvh, 50px);
+  padding: 0 16px;
   border-radius: 999px;
   border: 4px solid var(--space);
   display: flex;
   align-items: center;
   justify-content: center;
   font-weight: 800;
-  font-size: 32px;
+  font-size: clamp(24px, 3.3dvh, 30px);
   line-height: 1;
-  box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.42), 0 6px 0 rgba(0, 0, 0, 0.28);
+  box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.42), 0 5px 0 rgba(0, 0, 0, 0.28);
 }
 
 .bond-badge--coral { background: var(--coral); color: var(--starlight); text-shadow: 0 2px 0 var(--space); }
@@ -376,12 +389,12 @@
 
 @keyframes bond-q-pulse {
   0%, 100% { transform: scale(1); box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.5), 0 0 16px rgba(255, 201, 60, 0.6), 0 6px 0 rgba(0, 0, 0, 0.28); }
-  50% { transform: scale(1.1); box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.6), 0 0 30px rgba(255, 201, 60, 0.9), 0 6px 0 rgba(0, 0, 0, 0.28); }
+  50% { transform: scale(1.08); box-shadow: inset 0 5px 0 rgba(255, 246, 229, 0.6), 0 0 30px rgba(255, 201, 60, 0.9), 0 6px 0 rgba(0, 0, 0, 0.28); }
 }
 
 .bond-op {
   flex: none;
-  font-size: clamp(44px, 5vw, 64px);
+  font-size: clamp(40px, 4.6vw, 60px);
   font-weight: 800;
   color: var(--sunny);
   -webkit-text-stroke: 4px var(--space);
@@ -392,9 +405,9 @@
 
 .bond-total {
   flex: none;
-  width: clamp(112px, 12.4vw, 142px);
-  min-height: clamp(128px, 15vh, 152px);
-  border-radius: 34px;
+  width: clamp(104px, 11.8vw, 138px);
+  min-height: clamp(108px, 14dvh, 146px);
+  border-radius: 32px;
   border: 5px solid var(--space);
   background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%);
   color: var(--space);
@@ -438,7 +451,7 @@
   position: relative;
   flex: 1 1 auto;
   width: 100%;
-  min-height: clamp(118px, 18vh, 156px);
+  min-height: 0;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -625,7 +638,7 @@
 }
 
 .up-total {
-  font-size: clamp(50px, 6.4vw, 78px);
+  font-size: clamp(40px, min(6vw, 7.2dvh), 74px);
   font-weight: 800;
   line-height: 1;
   color: var(--sunny);
@@ -640,9 +653,9 @@
   display: grid;
   grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr) minmax(0, 0.85fr);
   gap: 14px;
-  padding: 14px;
+  padding: clamp(8px, 1.3dvh, 14px);
   flex: 1 1 auto;
-  min-height: 110px;
+  min-height: 84px;
 }
 
 .up-zone {
@@ -694,11 +707,11 @@
 .up-buttons { display: flex; gap: clamp(12px, 2vw, 24px); justify-content: center; flex-wrap: wrap; }
 .up-btn {
   width: clamp(118px, 16vw, 168px);
-  height: clamp(74px, 10vh, 92px);
+  height: clamp(56px, 8.2dvh, 86px);
   border-radius: 999px;
   border: 5px solid var(--space);
   font-family: inherit;
-  font-size: clamp(28px, 3vw, 36px);
+  font-size: clamp(26px, 3vw, 34px);
   font-weight: 800;
   cursor: pointer;
   box-shadow: inset 0 7px 0 rgba(255, 246, 229, 0.36), var(--shadow-toy);
