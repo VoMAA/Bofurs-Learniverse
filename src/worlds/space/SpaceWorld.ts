@@ -985,12 +985,22 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       if (scene.lastElementChild) burstElement(scene.lastElementChild, 10);
     };
 
+    const SHORT_LABELS: Record<string, string> = {
+      rocket: 'ROCKET',
+      bofur: 'BOFUR',
+      rover: 'ROVER',
+      satellite: 'SATELLITE',
+      'shooting-star': 'STAR',
+      constellation: 'CORGI',
+      'moon-buddy': 'MOON',
+    };
+
     STATION_TREASURES.forEach((item) => {
       const src = getAsset(item.assetId).path;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `station-item${selected === item.id ? ' is-selected' : ''}`;
-      const label = item.name.toUpperCase();
+      const label = SHORT_LABELS[item.id] ?? item.name.toUpperCase();
       b.innerHTML = `<img src="${src}" alt="${item.name}"><span>${label}</span>`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
