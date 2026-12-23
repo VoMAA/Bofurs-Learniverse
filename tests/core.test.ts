@@ -425,6 +425,11 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       'Hooray! 3 and 2 make 5!',
       'There are 5 altogether! We see 2. How many are hiding behind the question mark?',
       'We see 2, and altogether there are 5. How many are hiding?',
+      '2 in the red box! Now how many are in the glowing blue box?',
+      'That is 3. Tap 3!',
+      'Hooray! 7 and 3 make 10!',
+      'There are 10 altogether! We see 6. How many are hiding behind the question mark?',
+      'We see 6, and altogether there are 10. How many are hiding?',
     ];
     for (const phrase of singleClipChecks) {
       const seq = resolvePuckClipSequence(phrase);

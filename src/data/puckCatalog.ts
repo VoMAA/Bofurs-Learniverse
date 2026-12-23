@@ -93,7 +93,7 @@ const POSE_STYLE: Record<string, string> = {
 };
 
 /** Flip to true once the final 35 Make 5/10 clips synthesize after daily quota reset */
-const MAKE_WHOLE_WAVE2_READY = false;
+const MAKE_WHOLE_WAVE2_READY = true;
 
 function buildCatalog(): PuckClipSpec[] {
   const clips: PuckClipSpec[] = [];

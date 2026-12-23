@@ -383,15 +383,15 @@ To keep **every** illustration feeling like one cohesive, hand-crafted space-adv
 
 ---
 
-# PART C — Bofur Offline Voice E Pack (**100% Complete — 1,043 / 1,043 Clips Live!**)
+# PART C — Bofur Offline Voice E Pack (**100% Complete — 1,089 / 1,089 Clips Live!**)
 
-Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Space**, **Colours**, **Shapes**, **Memory**, and **Grown-Ups** — plus the intro video — now uses one single consistent voice: **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** synthesized exclusively on **`gemini-3.8-flash-tts`** with `"Boh-fur"` pronunciation normalization (**zero model mixing**, **zero runtime API calls**, **zero API keys shipped**, **100% offline-ready for Google Play Store**):
+Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Space**, **Colours**, **Shapes**, **Memory**, and **Grown-Ups** — plus the intro video — now uses one single consistent voice: **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** synthesized exclusively on **`gemini-3.8-flash-tts`** with `"Bo-fur"` (`/boʊfər/`) pronunciation normalization (**zero model mixing**, **zero runtime API calls**, **zero API keys shipped**, **100% offline-ready for Google Play Store**):
 
-- **Catalog & Composer:** [`src/data/puckCatalog.ts`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/data/puckCatalog.ts) (`1,043` clips = `1,037` unique + `6` exact duplicates covering all static [`BOFUR_LINES`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/data/bofurVoice.ts), all 26 letter names & isolated phonemes, **single whole-sentence clips** for all 26 letter lessons/tracing, 48 CVC Blend It/Spell It words, and 4 default trace words — zero stitched seams! — plus numbers, planets, 71 OKLab colour names, 2D/3D shapes, and dynamic templates).
-- **Gapless Playback Engine:** [`src/core/audio.ts`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/core/audio.ts) plays single clips via `HTMLAudioElement` (`preservesPitch = true` for Slow-Friendly `0.9×` vs Normal `1.0×`) and stitches multi-clip dynamic templates gaplessly via decoded WebAudio `AudioBufferSourceNode` scheduling (with offline OS TTS kept solely as a fallback for custom user-typed tracing names).
-- **Intro Video Dub:** `public/assets/video/intro-bofur-rocket.mp4` (`6.87s`, `1.1 MB`, `-c:v copy` lossless video) dubbed with Voice E (`"Welcome to my Learniverse!"` + `"Woof!"` over continuous sparkle chimes with zero old-voice bleed) via [`scripts/dub-intro-video.mjs`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/scripts/dub-intro-video.mjs).
-- **Format & Footprint:** `public/assets/audio/bofur/*.mp3` — **1,043 MP3 clips** (`24 kHz` mono, `40 kbps`, deadlock-free `adelay`/`apad` gentle `-42 dB` trim with `45 ms` lead / `70 ms` tail, `-16 LUFS` loudnorm mastered, `~43 min` total speech, **`~12.6 MB`** payload / `15 MB` on disk; `0` missing, `0` orphans, `0` corrupt, `0` long outliers).
-- **Regeneration Script:** `npm run generate-voice` ([`scripts/generate-puck-voice.mjs`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/scripts/generate-puck-voice.mjs)) — paced 10-RPM single-model `<long pause>` batcher with cached WAVs and `gemini-3.5-flash-lite` transcript-DP alignment.
+- **Catalog & Composer:** [`src/data/puckCatalog.ts`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/data/puckCatalog.ts) (`1,089` clips = `1,083` unique + `6` exact duplicates covering all static [`BOFUR_LINES`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/data/bofurVoice.ts), all 26 letter names & isolated phonemes, **single whole-sentence clips** for all 26 letter lessons/tracing, 48 CVC Blend It/Spell It words, 4 default trace words, and all 65 Make 5 / Make 10 prompts — zero stitched seams! — plus numbers, planets, 71 OKLab colour names, 2D/3D shapes, dynamic templates, and Voice E letter-spelling fallback for custom child names up to 14 letters).
+- **Gapless Playback Engine:** [`src/core/audio.ts`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/src/core/audio.ts) plays single clips via `HTMLAudioElement` (`preservesPitch = true` for Slow-Friendly `0.94×` vs Normal `1.0×`) and stitches multi-clip dynamic templates gaplessly at `1.0×` natural pitch via decoded WebAudio `AudioBufferSourceNode` scheduling (`+45 ms` word breathing room in Slow-Friendly mode and `+95 ms` sentence breaks).
+- **Intro Video Dub:** `public/assets/video/intro-bofur-rocket.mp4` (`1920×1080`, `5.8s`, `2.8 MB`) dubbed with Voice E (`"Welcome to my Learniverse!"` + `"Woof!"` over continuous sparkle chimes with zero old-voice bleed) via [`scripts/dub-intro-video.mjs`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/scripts/dub-intro-video.mjs).
+- **Format & Footprint:** `public/assets/audio/bofur/*.mp3` — **1,089 MP3 clips** (`24 kHz` mono, `40 kbps`, deadlock-free `adelay`/`apad` gentle `-42 dB` trim with `45 ms` lead / `70 ms` tail, `-16 LUFS` loudnorm mastered, `~43.6 min` total speech, **`~13.0 MB`** payload / `16 MB` on disk; `0` missing, `0` orphans, `0` corrupt, `0` long outliers).
+- **Regeneration Script:** `npm run generate-voice` ([`scripts/generate-puck-voice.mjs`](file:///home/antigravity/VoMAA/Bofurs-Learniverse/scripts/generate-puck-voice.mjs)) — paced 10-RPM single-model `<long pause>` batcher with cached WAVs and `gemini-3.5-flash-lite` transcript-DP alignment (`maxLen = 12` + boundary word verification).
 
 ---
 
@@ -449,7 +449,7 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 | `train` | Train | `public/assets/colouring/train.png` |
 
 ## Overhaul Art & Completed Voice Pack
-- **Voice Design (`gemini-3.8-flash-tts`):** **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** with verified `"Bo-fur"` (`/boʊfər/`) pronunciation (16/32 primary clips live; 16 secondary clips + 35 Make 5/10 clips queued for 2:03 AM CST Dec 23), single-clip whole-sentence Phonics + Make 5/10 clips, retired *Feed Bofur*, and dubbed intro video (zero model mixing).
+- **Voice Design (`gemini-3.8-flash-tts`):** **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** — **1,089 / 1,089 clips live (`100%` complete, `0` pending)** with verified `"Bo-fur"` (`/boʊfər/`) pronunciation across all 32 Bofur-named clips, single-clip whole-sentence Phonics + all 65 Make 5/10 clips (`MAKE_WHOLE_WAVE2_READY = true`, 8 temporary stems retired), 46 Carbon QA single-take studio upgrades, retired *Feed Bofur*, and dubbed 1080p intro video (zero model mixing).
 - **Flow Replacements:** Copy-paste prompts documented in [`docs/FLOW_OVERHAUL_PROMPTS.md`](./FLOW_OVERHAUL_PROMPTS.md).
 
 ---
@@ -464,7 +464,7 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 | Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 *(unbroken `card-back.webp` upgraded Dec 22)* |
 | Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 *(`1920×1080`, `5.8s`, `2.8 MB`, Voice E dubbed)* |
 | Part B — Play Store & Android Launch Art | 5 | `store-assets/` + `android/.../res/` | 5 | 0 |
-| Part C — Bofur Offline Voice E Pack | 1,062 | `public/assets/audio/bofur/` | 1,062 | 0 live *(1,089 after Dec 23 2:03 AM CST: 16 `'Bo-fur'` + 35 `mk-*`, retiring 8 temp stems)* |
+| Part C — Bofur Offline Voice E Pack | 1,089 | `public/assets/audio/bofur/` | 1,089 | 0 *(`100%` complete — all `'Bo-fur'`, whole-sentence `mk-*`, and Carbon QA studio takes live)* |
 | Part D — Bonus Polish Wave (5 Space Hub + 6 Colours Props) | 11 | `public/assets/{hubs,colours}/` | 11 | 0 *(1 space hub icon retired)* |
 | Part E — Storybook Colouring Book Pages | 8 | `public/assets/colouring/` | 8 | 0 *(replaced 12 Pastelki pages)* |
 | Part F — Play Store Screenshots (7 Phone + 7 Tablet) | 14 | `store-assets/screenshots/` | 14 | 0 *(`1080×1920` phone + `1920×1200` tablet)* |
