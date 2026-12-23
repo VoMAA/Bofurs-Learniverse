@@ -89,6 +89,10 @@
 .toy-pill--banner {
   cursor: default;
   pointer-events: none;
+  max-width: 100%;
+  white-space: normal;
+  text-align: center;
+  line-height: 1.15;
 }
 
 /* ---- Luminous Velvet Cosmic Glass Stage (replaces flat opaque boxes) ---- */
@@ -126,6 +130,13 @@
   display: flex;
   align-items: center;
   gap: 10px;
+}
+
+.top-home-btn {
+  min-height: 72px;
+  min-width: 72px;
+  padding: 10px 16px;
+  font-size: clamp(26px, 2.5vw, 32px);
 }
 
 .top-back-btn {
@@ -169,6 +180,14 @@
   flex-direction: column;
   gap: 10px;
   overflow: visible;
+}
+
+.activity-body {
+  flex: 1 1 auto;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
 /* ---- World Hub Header & Activity Header ---- */
@@ -252,7 +271,7 @@
   width: clamp(156px, 16vw, 212px);
   height: clamp(172px, 17.6vw, 232px);
   min-width: 132px;
-  margin: 0 0 -10px;
+  margin: 0 0 -6px;
   padding: 0;
   border: none;
   background: transparent;
@@ -266,7 +285,7 @@
   width: clamp(104px, min(12.2vw, 15.8dvh), 156px);
   height: clamp(114px, min(13.4vw, 17.2dvh), 172px);
   min-width: 96px;
-  margin: -4px -4px -10px 0;
+  margin: -2px -2px -4px 0;
 }
 
 .bofur-halo {
@@ -297,7 +316,7 @@
   background: linear-gradient(180deg, #FFFDF8 0%, var(--starlight) 100%);
   color: var(--space);
   font-weight: 800;
-  font-size: clamp(19px, 1.65vw, 23px);
+  font-size: clamp(20px, 1.7vw, 24px);
   line-height: 1.2;
   padding: 11px 20px;
   border-radius: 30px;
@@ -591,6 +610,7 @@
   flex: 1 1 auto;
   min-height: 0;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: 18px 22px;
   display: flex;
   flex-direction: column;
@@ -646,7 +666,7 @@
   background: var(--starlight);
   color: var(--space);
   min-height: 62px;
-  width: 240px;
+  width: min(260px, 100%);
 }
 
 .gu-letters-grid {
@@ -680,7 +700,7 @@
 
 .gu-toggle-row {
   display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr));
   gap: 14px;
 }
 
@@ -764,10 +784,17 @@
     gap: 8px;
   }
 
+  .top-home-btn {
+    min-height: 50px;
+    min-width: 50px;
+    padding: 6px 12px;
+    font-size: 22px;
+  }
+
   .top-back-btn {
     min-height: 50px;
-    min-width: 116px;
-    padding: 6px 18px;
+    min-width: 112px;
+    padding: 6px 16px;
     font-size: 19px;
   }
 
@@ -811,18 +838,18 @@
     width: clamp(86px, 11vw, 118px);
     height: clamp(94px, 12vw, 128px);
     min-width: 80px;
-    margin: 0 0 -6px;
+    margin: 0;
   }
 
   .bofur-buddy--compact .bofur-avatar-btn {
-    width: clamp(74px, 9.5vw, 102px);
-    height: clamp(82px, 10.5vw, 112px);
-    min-width: 72px;
-    margin: -2px -2px -8px 0;
+    width: clamp(72px, 9.2vw, 100px);
+    height: clamp(78px, 10vw, 108px);
+    min-width: 70px;
+    margin: 0;
   }
 
   .bofur-bubble {
-    font-size: clamp(15px, 1.9vw, 18px);
+    font-size: clamp(17px, 2vw, 19px);
     padding: 7px 14px;
     max-width: clamp(200px, 34vw, 330px);
     border-radius: 22px;
@@ -844,11 +871,11 @@
 
   .hub-dest-banner {
     flex: none;
-    min-height: 44px;
+    min-height: 48px;
     min-width: 0;
     padding: 6px 16px;
     margin-top: -10px;
-    font-size: clamp(16px, 2.1vw, 20px);
+    font-size: clamp(18px, 2.2vw, 21px);
   }
 
   .subtabs {
@@ -856,9 +883,9 @@
   }
 
   .subtab {
-    min-height: 44px;
+    min-height: 48px;
     padding: 6px 16px;
-    font-size: 17px;
+    font-size: 18px;
   }
 
   .toy-pill--action {
@@ -868,9 +895,9 @@
   }
 
   .toy-pill--sm {
-    min-height: 44px;
+    min-height: 48px;
     padding: 6px 14px;
-    font-size: 17px;
+    font-size: 18px;
   }
 }
 
@@ -886,22 +913,29 @@
     gap: 6px;
   }
 
-  .top-back-btn {
-    min-height: 52px;
-    min-width: 0;
-    padding: 6px 14px;
-    font-size: 18px;
+  .top-home-btn {
+    min-height: 50px;
+    min-width: 50px;
+    padding: 6px 10px;
+    font-size: 21px;
   }
 
-  .top-utility-btn {
-    min-height: 52px;
+  .top-back-btn {
+    min-height: 50px;
     min-width: 0;
     padding: 6px 12px;
     font-size: 17px;
   }
 
+  .top-utility-btn {
+    min-height: 50px;
+    min-width: 0;
+    padding: 6px 11px;
+    font-size: 16.5px;
+  }
+
   .world-stage {
-    padding-top: 8px;
+    padding-top: 6px;
     gap: 8px;
   }
 
@@ -945,23 +979,23 @@
   }
 
   .bofur-avatar-btn {
-    width: 120px;
-    height: 132px;
-    min-width: 108px;
-    margin: 0 0 -6px;
+    width: 116px;
+    height: 128px;
+    min-width: 104px;
+    margin: 0;
   }
 
   .bofur-buddy--compact .bofur-avatar-btn {
-    width: 96px;
-    height: 106px;
-    min-width: 88px;
-    margin: 0 0 -6px;
+    width: 90px;
+    height: 98px;
+    min-width: 82px;
+    margin: 0;
   }
 
   .bofur-bubble {
     font-size: 17px;
     padding: 8px 13px;
-    max-width: calc(100% - 112px);
+    max-width: calc(100% - 104px);
   }
 
   .hub-grid,
@@ -1012,7 +1046,7 @@
     min-height: 48px;
     padding: 6px 10px;
     margin-top: -10px;
-    font-size: clamp(15px, 3.7vw, 20px);
+    font-size: clamp(17px, 4vw, 20px);
     line-height: 1.1;
     white-space: normal;
     text-align: center;
@@ -1034,8 +1068,15 @@
     font-size: 17px;
   }
 
+  .grownups-scroll {
+    padding: 14px 12px;
+  }
+
   .gu-row {
-    grid-template-columns: 1.5fr 0.7fr 0.7fr 0.8fr;
+    grid-template-columns: 1.35fr 0.65fr 0.65fr 0.85fr;
+    gap: 6px;
+    padding: 8px 10px;
+    font-size: 17px;
   }
 
   .gu-row > :nth-child(3) {
@@ -1054,16 +1095,23 @@
     gap: 4px;
   }
 
+  .top-home-btn {
+    min-height: 48px;
+    min-width: 48px;
+    padding: 6px 8px;
+    font-size: 19px;
+  }
+
   .top-back-btn {
-    min-height: 44px;
-    padding: 6px 10px;
-    font-size: 14px;
+    min-height: 48px;
+    padding: 6px 9px;
+    font-size: 15px;
   }
 
   .top-utility-btn {
-    min-height: 44px;
-    padding: 6px 9px;
-    font-size: 13.5px;
+    min-height: 48px;
+    padding: 6px 8px;
+    font-size: 14.5px;
   }
 }
 

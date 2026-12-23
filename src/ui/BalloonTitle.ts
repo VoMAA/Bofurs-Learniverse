@@ -30,7 +30,7 @@ export interface BalloonTitleOptions {
 
 export function createBalloonTitle(text: string, opts: BalloonTitleOptions = {}): HTMLElement {
   const size = opts.size ?? 'activity';
-  const tag = opts.tag ?? (size === 'hub' ? 'h1' : 'h2');
+  const tag = opts.tag ?? 'h1';
   const startIdx = opts.accent ? Math.max(0, CANDY_CYCLE.indexOf(opts.accent)) : 0;
 
   const el = document.createElement(tag);

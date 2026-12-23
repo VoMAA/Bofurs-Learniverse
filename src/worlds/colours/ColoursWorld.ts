@@ -359,7 +359,6 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     dot.className = 'rainbow-dot';
     dot.style.background = c.hex;
     dot.setAttribute('aria-label', c.name);
-    dot.innerHTML = `<span>${c.name.toUpperCase()}</span>`;
     dot.addEventListener('click', () => light(i, true), { signal });
     dotsRow.appendChild(dot);
     dots.push(dot);
@@ -370,23 +369,26 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     if (singing) return;
     singing = true;
     popElement(singBtn);
-    audio.sayId('colours.rainbowSing');
+    const singPromise = audio.sayId('colours.rainbowSing');
     let i = 0;
     const step = () => {
       if (signal.aborted) return;
       if (i >= RAINBOW_BANDS.length) {
-        singing = false;
-        burstElement(wrap, 22);
-        audio.celebrateChime();
+        void singPromise.then(() => {
+          if (signal.aborted) return;
+          singing = false;
+          burstElement(wrap, 22);
+          audio.celebrateChime();
+        });
         return;
       }
       light(i++, false);
-      window.setTimeout(step, prefersReducedMotion() ? 240 : 420);
+      window.setTimeout(step, prefersReducedMotion() ? 320 : 780);
     };
     step();
   }, { signal });
 
-  audio.sayId('colours.rainbow');
+  void audio.sayId('colours.rainbow');
 }
 
 /* ================= 3. DRAW & COLOUR STUDIO (12 MIT COLOURING PAGES) ================= */
@@ -411,7 +413,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   const shelfBtn = document.createElement('button'); shelfBtn.type = 'button'; shelfBtn.className = 'toy-pill toy-pill--sky toy-pill--sm';
   const syncShelfLabel = () => {
     const n = storage.getArtShelf().length;
-    shelfBtn.textContent = n > 0 ? `🖼 ${n}/6` : '🖼 ART';
+    shelfBtn.textContent = n > 0 ? `★ ${n}/6` : '★ ART';
     shelfBtn.setAttribute('aria-label', n > 0 ? `My Art Shelf (${n} of 6 saved)` : 'Open My Art Shelf');
   };
   syncShelfLabel();
@@ -445,7 +447,8 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   const blankBtn = document.createElement('button');
   blankBtn.type = 'button';
   blankBtn.className = 'toy-pill toy-pill--sky toy-pill--sm pics-blank-btn';
-  blankBtn.textContent = 'BLANK PAGE';
+  blankBtn.textContent = 'BLANK';
+  blankBtn.setAttribute('aria-label', 'Blank drawing page');
   const picsGrid = document.createElement('div');
   picsGrid.className = 'pics-grid';
   picsPanel.append(blankBtn, picsGrid);
@@ -499,7 +502,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       lineartImg.style.display = 'none';
       lineartImg.removeAttribute('src');
       barrierMask = new Uint8Array(PAPER_W * PAPER_H);
-      if (announce) audio.sayId('colours.drawBlank');
+      if (announce) void audio.sayId('colours.drawBlank');
       return;
     }
     const page = COLOURING_PAGES[idx];
@@ -509,7 +512,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     };
     lineartImg.src = page.path;
     if (lineartImg.complete && lineartImg.naturalWidth) rebuildBarrierMask();
-    if (announce) audio.sayText(`Colour the ${page.name.toLowerCase()}!`, 'waving');
+    if (announce) void audio.sayText(`Colour the ${page.name.toLowerCase()}!`, 'waving');
   };
 
   /** Fast scanline stack flood-fill respecting outline barriers + 1px bleed under strokes */
@@ -623,13 +626,14 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     return true;
   };
 
-  // Picker: ALL 12 real colouring pages in a tight 2×6 grid
+  // Picker: ALL 12 real colouring pages in a tight picture-first 2×6 grid
   const picBtns: HTMLButtonElement[] = [];
   COLOURING_PAGES.forEach((page, i) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = 'pic-btn';
-    b.innerHTML = `<img src="${page.path}" alt="${page.name}" draggable="false"><span>${page.name.toUpperCase()}</span>`;
+    b.setAttribute('aria-label', page.name);
+    b.innerHTML = `<img src="${page.path}" alt="${page.name}" draggable="false">`;
     b.addEventListener('click', () => {
       popElement(b);
       audio.colourNote(i % 7);

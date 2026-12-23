@@ -43,8 +43,8 @@
 ## 3. Typography
 
 - **Font Loading:** 100% local, zero external CDNs/fonts.
-  - Bundled `Baloo2-Bold.woff2` (`@font-face` registered at `font-weight: 700` and `800`, `font-display: swap`).
-  - Stack: `"Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif`.
+  - Bundled `Fredoka-SemiBold.woff2` (`600`/`700`) and `Fredoka-Bold.woff2` (`800`) (`@font-face` with `font-display: block` for authentic single-storey lowercase `a` across every glyph, title, and `<button>`/`<input>` control via `font-family: inherit`).
+  - Stack: `"Fredoka", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif`.
 - **Size & Weight Scale (Strict Floors):**
   - **Hero letters / numbers:** `font-weight: 800`, `>= 96px` (e.g., `clamp(84px, 10vw, 132px)` on desktop/tablet, scaling cleanly without dropping below legible hero scale on phone).
   - **Headings / World Banners:** `font-weight: 800`, `>= 40px` (`clamp(36px, 4.4vw, 56px)` on tablet/desktop).

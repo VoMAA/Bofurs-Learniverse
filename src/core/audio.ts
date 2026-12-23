@@ -29,6 +29,44 @@ const SENTENCE_END_CLIPS = new Set<string>(
   PUCK_CLIPS.filter((c) => /[.!?]$/.test(c.spoken.trim())).map((c) => c.id),
 );
 
+const SENTENCE_START_CLIPS = new Set<string>([
+  'st-drag-into-basket',
+  'st-mix-again',
+  'sh-it-has',
+  'mem-find-other',
+  'st-slide-bars-match',
+  'st-how-many-hiding',
+  'st-hiding-question-mark',
+  'st-tap-every-one',
+  'st-now-how-many',
+  'sp-next-bigger',
+  'sp-tap-sky-place',
+  'sp-rocky-or-giant',
+  'sp-look-for',
+  'sp-place-moon',
+  'sh-what-shape',
+  'sh-look-closely-has',
+  'sh-roll-stack-slide',
+  'sh-pieces-left-put-back',
+  'st-tap',
+  'st-start-with',
+  'st-very-first-sound',
+  'st-listen-for',
+  'col-tap-new-colour',
+  'col-pick-one-more',
+]);
+
+export interface SayOptions {
+  id?: string;
+  spoken?: string;
+  /** Optional cleaner visual text for Bofur's speech bubble while spoken text uses full phonetic cue */
+  bubbleText?: string;
+  /** Update visual speech bubble only (also stops any old speech so stale audio never talks over the new bubble) */
+  silentBubbleOnly?: boolean;
+  /** Do not overwrite repeatLast() history (for transient counts, sound-on notifications, etc.) */
+  ephemeral?: boolean;
+}
+
 /**
  * Normalize text for offline Canadian/US TTS fallback:
  * - Pronounce standalone letter Z/z as "zee" (never "zed" under en-CA)
@@ -52,15 +90,20 @@ class AudioEngine {
   private muteListeners = new Set<MuteListener>();
   private activeAudio: HTMLAudioElement | null = null;
   private activeSources: AudioBufferSourceNode[] = [];
+  private activeBlendNode: { src: AudioBufferSourceNode; gain: GainNode; startTime: number; endTime: number } | null = null;
   private bufferCache = new Map<string, AudioBuffer>();
   private inflightBuffers = new Map<string, Promise<AudioBuffer | null>>();
   private missingClips = new Set<string>();
   private speakSeq = 0;
-  private resolveCurrentSpeech: (() => void) | null = null;
+  private resolveCurrentSpeech: ((completed: boolean) => void) | null = null;
   private ttsFallbackTimer = 0;
 
   constructor() {
     this.muted = storage.getMuted();
+  }
+
+  public getSpeakSeq(): number {
+    return this.speakSeq;
   }
 
   public isMuted(): boolean {
@@ -185,6 +228,76 @@ class AudioEngine {
     this.playNote(f * 2, 0.18, 0.05, 'sine', 0.08);
   }
 
+  public preloadClips(clipIds: string[]): void {
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    for (const id of clipIds) {
+      void this.loadAudioBuffer(id, ctx);
+    }
+  }
+
+  /**
+   * Smooth, non-preemptive phoneme playback for Phonics Blend It slider:
+   * - Cancels any background intro tutorial speech on first scrub without altering lastLine
+   * - Lets the previous phoneme ring at least 170ms with a smooth 30ms cross-fade so fast scrubbing
+   *   plays all 3 distinct phonemes cleanly without clicks or clipped consonants
+   */
+  public playBlendPhoneme(clipId: string, bubbleText?: string): void {
+    if (bubbleText) {
+      this.speechListeners.forEach((fn) => fn(makeDynamicLine('blend-phoneme', bubbleText, 'listening', bubbleText)));
+    }
+    if (this.muted) return;
+
+    // Quietly stop any long intro line without touching lastLine
+    if (this.activeAudio || this.activeSources.length) {
+      this.speakSeq += 1;
+      this.settleCurrentSpeech(false);
+      this.stopActiveClipPlayback();
+    }
+
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    void this.loadAudioBuffer(clipId, ctx).then((buf) => {
+      if (!buf || this.muted) return;
+      if (ctx.state === 'suspended') {
+        void ctx.resume().catch(() => {});
+      }
+      const now = ctx.currentTime;
+      let startAt = now + 0.005;
+      const prev = this.activeBlendNode;
+      if (prev && prev.endTime > now) {
+        startAt = Math.max(startAt, Math.min(prev.endTime, prev.startTime + 0.17));
+        try {
+          prev.gain.gain.cancelScheduledValues(startAt);
+          prev.gain.gain.setValueAtTime(1.0, startAt);
+          prev.gain.gain.linearRampToValueAtTime(0.0001, startAt + 0.032);
+          prev.src.stop(startAt + 0.036);
+        } catch {
+          // ignore already-stopped node
+        }
+      }
+      try {
+        const src = ctx.createBufferSource();
+        const gain = ctx.createGain();
+        src.buffer = buf;
+        src.playbackRate.value = 1.0;
+        gain.gain.setValueAtTime(1.0, startAt);
+        src.connect(gain);
+        gain.connect(ctx.destination);
+        src.start(startAt);
+        this.activeBlendNode = { src, gain, startTime: startAt, endTime: startAt + buf.duration };
+      } catch {
+        // ignore WebAudio scheduling errors
+      }
+    });
+  }
+
+  public getBlendRemainingMs(): number {
+    if (!this.ctx || !this.activeBlendNode) return 0;
+    const remSec = this.activeBlendNode.endTime - this.ctx.currentTime;
+    return remSec > 0 ? Math.ceil(remSec * 1000) + 45 : 0;
+  }
+
   private stopActiveClipPlayback(): void {
     if (this.activeAudio) {
       try {
@@ -208,18 +321,31 @@ class AudioEngine {
     }
   }
 
-  private settleCurrentSpeech(): void {
+  private stopBlendPhoneme(): void {
+    if (this.activeBlendNode) {
+      try {
+        this.activeBlendNode.src.stop();
+        this.activeBlendNode.src.disconnect();
+      } catch {
+        // ignore
+      }
+      this.activeBlendNode = null;
+    }
+  }
+
+  private settleCurrentSpeech(completed = false): void {
     window.clearTimeout(this.ttsFallbackTimer);
     this.ttsFallbackTimer = 0;
     const fn = this.resolveCurrentSpeech;
     this.resolveCurrentSpeech = null;
-    if (fn) fn();
+    if (fn) fn(completed);
   }
 
   public stopSpeech(): void {
     this.speakSeq += 1;
-    this.settleCurrentSpeech();
+    this.settleCurrentSpeech(false);
     this.stopActiveClipPlayback();
+    this.stopBlendPhoneme();
     if (Capacitor.isNativePlatform()) {
       void TextToSpeech.stop().catch(() => {});
     }
@@ -232,79 +358,96 @@ class AudioEngine {
     }
   }
 
-  public sayId(id: BofurLineId, opts?: { silentBubbleOnly?: boolean }): Promise<void> {
-    return this.sayLine(BOFUR_LINES[id], opts);
+  public sayId(id: BofurLineId, opts?: SayOptions): Promise<boolean> {
+    const base = BOFUR_LINES[id];
+    const line = opts?.bubbleText
+      ? { ...base, text: opts.bubbleText, spoken: opts.spoken ?? base.spoken ?? base.text }
+      : base;
+    return this.sayLine(line, opts);
   }
 
   public sayText(
     text: string,
     pose: BofurPose = 'idle',
-    opts?: { id?: string; spoken?: string; silentBubbleOnly?: boolean },
-  ): Promise<void> {
-    return this.sayLine(makeDynamicLine(opts?.id ?? 'dynamic', text, pose, opts?.spoken), opts);
+    opts?: SayOptions,
+  ): Promise<boolean> {
+    const display = opts?.bubbleText ?? text;
+    const spoken = opts?.spoken ?? text;
+    return this.sayLine(makeDynamicLine(opts?.id ?? 'dynamic', display, pose, spoken), opts);
   }
 
-  public gentleTry(text: string, spoken?: string): Promise<void> {
+  public gentleTry(text: string, spoken?: string, opts?: SayOptions): Promise<boolean> {
     this.tryChime();
-    return this.sayText(text, 'try-again', { id: 'gentle-try', spoken });
+    return this.sayText(text, 'try-again', { ...opts, id: 'gentle-try', spoken });
   }
 
-  public repeatLast(): Promise<void> {
+  public repeatLast(): Promise<boolean> {
     return this.sayLine(this.lastLine);
   }
 
-  public sayLine(line: BofurLine, opts?: { silentBubbleOnly?: boolean }): Promise<void> {
-    this.lastLine = line;
+  public sayLine(line: BofurLine, opts?: SayOptions): Promise<boolean> {
+    if (opts?.silentBubbleOnly) {
+      this.stopSpeech();
+      if (!opts.ephemeral) this.lastLine = line;
+      this.speechListeners.forEach((fn) => fn(line));
+      return Promise.resolve(true);
+    }
+
+    if (!opts?.ephemeral) {
+      this.lastLine = line;
+    }
     this.speechListeners.forEach((fn) => fn(line));
-    if (this.muted || opts?.silentBubbleOnly) return Promise.resolve();
+    if (this.muted) return Promise.resolve(true);
 
     const seq = ++this.speakSeq;
-    this.settleCurrentSpeech();
+    this.settleCurrentSpeech(false);
     this.stopActiveClipPlayback();
+    this.stopBlendPhoneme();
     const spokenText = (line.spoken ?? line.text)
       .replace(/[\u{1F000}-\u{1FAFF}\u2600-\u27BF]/gu, '')
       .replace(/\s+/g, ' ')
       .trim();
-    if (!spokenText) return Promise.resolve();
+    if (!spokenText) return Promise.resolve(true);
 
-    return new Promise<void>((resolve) => {
+    return new Promise<boolean>((resolve) => {
       let done = false;
-      const finish = () => {
+      const finish = (completed = true) => {
         if (done) return;
         done = true;
-        if (seq === this.speakSeq) {
+        const stillCurrent = seq === this.speakSeq;
+        if (stillCurrent) {
           window.clearTimeout(this.ttsFallbackTimer);
           this.ttsFallbackTimer = 0;
           this.resolveCurrentSpeech = null;
         }
-        resolve();
+        resolve(completed && stillCurrent);
       };
       this.resolveCurrentSpeech = finish;
 
       // Safety ceiling so awaiting callers can never hang forever on buggy browsers
       const wordCount = Math.max(1, spokenText.split(/\s+/).length);
-      this.ttsFallbackTimer = window.setTimeout(finish, Math.max(3500, wordCount * 900 + 2500));
+      this.ttsFallbackTimer = window.setTimeout(() => finish(true), Math.max(3500, wordCount * 900 + 2500));
 
       // 1. Primary voice: pre-rendered offline Bofur clips (static & dynamic sequences)
       const clipIds = resolvePuckClipSequence(spokenText, line.id);
       if (clipIds && clipIds.length > 0 && clipIds.every((id) => !this.missingClips.has(id))) {
         void this.playPuckSequence(clipIds, seq).then((status) => {
           if (seq !== this.speakSeq) {
-            finish();
+            finish(false);
             return;
           }
           // Only fall back to OS TTS if an audio clip genuinely failed to load (never on browser autoplay block)
           if (status === 'missing' && !this.muted) {
-            this.speakTTS(spokenText, seq, finish);
+            this.speakTTS(spokenText, seq, () => finish(true));
           } else {
-            finish();
+            finish(true);
           }
         });
         return;
       }
 
-      // 2. Fallback to offline TTS ONLY for arbitrary user-typed custom tracing names or missing clips
-      this.speakTTS(spokenText, seq, finish);
+      // 2. Fallback to offline TTS ONLY for missing clips
+      this.speakTTS(spokenText, seq, () => finish(true));
     });
   }
 
@@ -344,7 +487,8 @@ class AudioEngine {
       if (single !== 'missing') return single;
     }
 
-    // Multi-clip (or single-clip fallback): schedule gaplessly through WebAudio AudioContext
+    // Multi-clip (or single-clip fallback): schedule at 1.0 pitch through WebAudio AudioContext
+    // (never drop playbackRate on AudioBufferSourceNode, which shifts vocal pitch down!)
     const ctx = this.ensureAudio();
     if (ctx) {
       const buffers = await Promise.all(clipIds.map((id) => this.loadAudioBuffer(id, ctx)));
@@ -358,18 +502,22 @@ class AudioEngine {
           }
         }
         if (ctx.state === 'running') {
-          const rate = storage.getVoiceSpeed() === 'normal' ? 1.0 : 0.95;
+          const slowExtra = storage.getVoiceSpeed() === 'slow' ? 0.045 : 0;
           let when = ctx.currentTime + 0.015;
           const sources: AudioBufferSourceNode[] = [];
           for (let i = 0; i < buffers.length; i++) {
             const src = ctx.createBufferSource();
             src.buffer = buffers[i];
-            src.playbackRate.value = rate;
+            src.playbackRate.value = 1.0;
             src.connect(ctx.destination);
             src.start(when);
             sources.push(src);
-            const gap = SENTENCE_END_CLIPS.has(clipIds[i]) ? 0.085 : 0.012;
-            when += buffers[i].duration / rate + gap;
+            const nextId = clipIds[i + 1];
+            const isSentenceBreak =
+              SENTENCE_END_CLIPS.has(clipIds[i]) ||
+              (nextId !== undefined && SENTENCE_START_CLIPS.has(nextId));
+            const gap = (isSentenceBreak ? 0.095 : 0.015) + slowExtra;
+            when += buffers[i].duration + gap;
           }
           this.activeSources = sources;
           const lastSrc = sources[sources.length - 1];
@@ -458,7 +606,7 @@ class AudioEngine {
   }
 
   private getSpeechRate(): number {
-    return storage.getVoiceSpeed() === 'normal' ? 1.0 : 0.9;
+    return storage.getVoiceSpeed() === 'normal' ? 1.0 : 0.94;
   }
 
   private speakTTS(rawText: string, seq: number, onDone?: () => void): void {

@@ -37,8 +37,8 @@
 /* Landscape wide: 6x2 makes all 12 cards large and crisp; square/portrait tablet drops to 4x3; phone drops to 3x4 */
 .memory-grid--12 {
   grid-template-columns: repeat(6, auto);
-  max-width: 1220px;
-  --card-h: min(42cqh, calc(14cqw * 6 / 5), 184px);
+  max-width: 1260px;
+  --card-h: min(44cqh, calc(15cqw * 6 / 5), 192px);
 }
 
 .mem-card {
@@ -132,8 +132,8 @@
 }
 
 .mem-back:has(img) {
-  padding: 3px;
-  background: #141B3D;
+  padding: 0;
+  background: var(--space-2);
 }
 
 .mem-back:has(img)::before {
@@ -143,8 +143,8 @@
 .mem-back img {
   width: 100%;
   height: 100%;
-  object-fit: contain;
-  border-radius: clamp(10px, calc(var(--card-h) * 0.12), 22px);
+  object-fit: cover;
+  transform: scale(1.04);
   display: block;
   pointer-events: none;
 }
@@ -208,7 +208,7 @@
 }
 
 .mem-caption {
-  font-size: clamp(11px, calc(var(--card-h) * 0.118), 21px);
+  font-size: clamp(13px, calc(var(--card-h) * 0.13), 21px);
   font-weight: 800;
   color: var(--space);
   text-transform: uppercase;
@@ -221,21 +221,24 @@
 
 @media (prefers-reduced-motion: reduce) {
   .mem-card-inner { transition: transform 0.12s ease; }
+  .mem-back { transition-delay: 0.05s; }
 }
 
 /* Fold 6 unfolded portrait / square tablet: 4x3 gives taller cards than 6x2 */
 @media (min-width: 601px) and (max-width: 840px) and (orientation: portrait) {
   .memory-grid--12 {
     grid-template-columns: repeat(4, auto);
-    --card-h: min(29cqh, calc(21.5cqw * 6 / 5), 146px);
+    --card-h: min(29cqh, calc(22cqw * 6 / 5), 150px);
   }
 }
 
 @media (max-width: 600px) {
-  .memory-grid--4 { --card-h: min(40cqh, calc(42cqw * 6 / 5), 176px); }
-  .memory-grid--6 { --card-h: min(36cqh, calc(29cqw * 6 / 5), 148px); }
+  .memory-board-wrap { padding: 6px 8px; }
+  .memory-grid { gap: 6px 8px; }
+  .memory-grid--4 { --card-h: min(42cqh, calc(43cqw * 6 / 5), 180px); }
+  .memory-grid--6 { --card-h: min(38cqh, calc(29.5cqw * 6 / 5), 152px); }
   .memory-grid--12 {
     grid-template-columns: repeat(3, auto);
-    --card-h: min(21cqh, calc(28.5cqw * 6 / 5), 118px);
+    --card-h: min(22.5cqh, calc(30.5cqw * 6 / 5), 124px);
   }
 }

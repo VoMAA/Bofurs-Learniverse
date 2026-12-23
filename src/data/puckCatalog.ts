@@ -503,6 +503,18 @@ function resolveWordOrToken(token: string): string[] | null {
   return null;
 }
 
+function spellAlphabeticWord(raw: string): string[] | null {
+  const clean = raw.trim().toLowerCase();
+  if (!/^[a-z]{1,14}$/.test(clean)) return null;
+  const out: string[] = [];
+  for (const ch of clean) {
+    const clip = resolveLetterClip(ch);
+    if (!clip) return null;
+    out.push(clip);
+  }
+  return out;
+}
+
 /**
  * Resolve any dynamic or static Bofur text into an ordered array of offline Puck `.mp3` clip IDs.
  * Returns `null` ONLY if an unknown user-typed string (e.g. a custom tracing name) cannot be composed.
@@ -680,7 +692,7 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     return a ? ['st-next-is', a] : null;
   }
   if ((m = trimmed.match(/^Yay! You wrote (.+?)!$/i))) {
-    const w = resolveWordOrToken(m[1]);
+    const w = resolveWordOrToken(m[1]) ?? spellAlphabeticWord(m[1]);
     return w ? ['st-yay-wrote', ...w] : null;
   }
   if ((m = trimmed.match(/^Beautiful! Big ([a-z]) and little ([a-z])!$/i))) {
@@ -689,7 +701,7 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     return a && b ? ['st-beautiful-big', a, 'st-and-little', b] : null;
   }
   if ((m = trimmed.match(/^Let's write (.+?)! Start with ([a-z])!$/i))) {
-    const w = resolveWordOrToken(m[1]);
+    const w = resolveWordOrToken(m[1]) ?? spellAlphabeticWord(m[1]);
     const a = resolveLetterClip(m[2]);
     return w && a ? ['st-lets-write', ...w, 'st-start-with', a] : null;
   }
@@ -721,7 +733,7 @@ export function resolvePuckClipSequence(rawText: string, lineId?: string): strin
     return w ? ['st-what-sound-does', ...w, 'st-start-with-q'] : null;
   }
   if ((m = trimmed.match(/^Added (.+?) to Phonics Tracing!$/i))) {
-    const w = resolveWordOrToken(m[1]);
+    const w = resolveWordOrToken(m[1]) ?? spellAlphabeticWord(m[1]);
     return w ? ['st-added', ...w, 'st-to-phonics-tracing'] : null;
   }
 

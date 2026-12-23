@@ -269,9 +269,10 @@ describe('Router, Parental Gate, Storage & Utilities', () => {
     storage.resetAllProgress();
   });
 
-  it('sanitizes optional custom trace names safely', () => {
+  it('sanitizes optional custom trace names safely up to 14 letters', () => {
     expect(sanitizeTraceName('  sam! 123 ')).toBe('Sam');
-    expect(sanitizeTraceName('bofur-the-super-pup')).toBe('Bofurthesu');
+    expect(sanitizeTraceName('  christopher ')).toBe('Christopher');
+    expect(sanitizeTraceName('bofur-the-super-pup')).toBe('Bofurthesuperp');
     expect(sanitizeTraceName('12345')).toBe('');
   });
 
@@ -388,6 +389,11 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['Letter O, aw! Find its match!'],
       ['Letter Z, zzz! Find its match!'],
       ['Yay! You matched letter Z!'],
+      ['Added Sam to Phonics Tracing!'],
+      ['Added Christopher to Phonics Tracing!'],
+      ['Let’s write Christopher! Start with C!'],
+      ['Yay! You wrote Christopher!'],
+      ['Yay! You wrote Alexandria!'],
     ];
 
     for (const ch of ALPHABET_ORDER) {

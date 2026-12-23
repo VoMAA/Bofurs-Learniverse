@@ -236,6 +236,8 @@
 .rainbow-dot {
   width: clamp(64px, min(7.6vw, 10.6dvh), 86px);
   height: clamp(64px, min(7.6vw, 10.6dvh), 86px);
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 50%;
   border: var(--border-chunky);
   cursor: pointer;
@@ -246,32 +248,25 @@
     0 10px 18px rgba(0, 0, 0, 0.3);
   font-family: inherit;
   font-weight: 800;
-  font-size: 16px;
+  font-size: 20px;
   color: var(--space);
   display: flex;
-  align-items: flex-end;
+  align-items: center;
   justify-content: center;
-  padding-bottom: 6px;
+  padding: 0;
   transition: transform 0.14s ease;
 }
 
 .rainbow-dot:hover { transform: translateY(-3px) scale(1.06); }
-.rainbow-dot span {
-  background: rgba(255, 246, 229, 0.96);
-  border: 3px solid var(--space);
-  border-radius: 999px;
-  padding: 1px 7px;
-  font-size: 15px;
-}
 
 .rainbow-dot.is-lit { outline: 5px solid var(--starlight); transform: scale(1.12); box-shadow: inset 0 8px 0 rgba(255, 246, 229, 0.6), 0 0 24px rgba(255, 246, 229, 0.65), 0 7px 0 rgba(20, 27, 61, 0.42); }
 
-/* ---- Draw & Colour (12 MIT colouring pages, 3 simple tools) ---- */
+/* ---- Draw & Colour (8 MIT colouring pages, 3 simple tools) ---- */
 .draw-layout {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 184px minmax(0, 1fr) 236px;
+  grid-template-columns: 196px minmax(0, 1fr) 236px;
   gap: 12px;
 }
 
@@ -301,7 +296,7 @@
   cursor: pointer;
   font-family: inherit;
   font-weight: 800;
-  font-size: clamp(16px, 2.2dvh, 20px);
+  font-size: clamp(18px, 2.2dvh, 22px);
   color: var(--space);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   display: flex;
@@ -325,8 +320,10 @@
 .tool-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%); outline: 4px solid var(--starlight); transform: scale(1.03); }
 .width-group { flex: none; display: flex; gap: 6px; justify-content: center; }
 .width-btn {
-  width: clamp(40px, 5.8dvh, 46px);
-  height: clamp(40px, 5.8dvh, 46px);
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 16px;
   border: var(--border-chunky);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
@@ -341,7 +338,7 @@
 .width-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--mint) 70%, var(--starlight)) 0%, var(--mint) 100%); outline: 3px solid var(--starlight); }
 
 .draw-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.draw-actions .toy-pill--sm { min-width: 0; padding: 6px 4px; font-size: 13.5px; min-height: 44px; white-space: nowrap; }
+.draw-actions .toy-pill--sm { min-width: 0; padding: 6px 4px; font-size: 15px; min-height: 48px; white-space: nowrap; }
 
 /* ---- Offline My Art Shelf Modal ---- */
 .shelf-dialog {
@@ -359,7 +356,17 @@
   align-items: center;
   justify-content: space-between;
   gap: 10px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+}
+
+.shelf-head .gate-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  font-size: clamp(20px, 4.8vw, 30px);
+  text-align: center;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .shelf-empty {
@@ -388,7 +395,7 @@
   gap: 6px;
   font-family: inherit;
   font-weight: 800;
-  font-size: 18px;
+  font-size: 20px;
   color: var(--space);
   box-shadow: 0 6px 0 rgba(0, 0, 0, 0.28);
 }
@@ -415,7 +422,7 @@
   .shelf-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
-.draw-main { display: flex; flex-direction: column; gap: 12px; padding-bottom: 4px; min-width: 0; min-height: 0; align-items: center; }
+.draw-main { display: flex; flex-direction: column; gap: 10px; padding-bottom: 4px; min-width: 0; min-height: 0; align-items: center; }
 .paper-frame {
   flex: 1 1 auto;
   width: 100%;
@@ -452,18 +459,20 @@
 .paper-lineart { pointer-events: none; z-index: 2; object-fit: fill; }
 
 .draw-palette {
-  display: flex;
-  flex-wrap: nowrap;
+  display: grid;
+  grid-template-columns: repeat(12, minmax(0, 50px));
   gap: 8px;
-  padding: 6px 8px;
+  padding: 6px 4px;
   justify-content: center;
   align-items: center;
   width: 100%;
+  max-width: 100%;
 }
 .draw-colour {
-  width: 52px;
-  height: 52px;
-  flex: 0 0 auto;
+  width: 100%;
+  aspect-ratio: 1;
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 50%;
   border: var(--border-chunky);
   cursor: grab;
@@ -471,32 +480,38 @@
   box-shadow: inset 0 6px 0 rgba(255, 246, 229, 0.48), 0 5px 0 rgba(0, 0, 0, 0.28);
   transition: transform 0.12s ease;
 }
-.draw-colour.is-active { outline: 4px solid var(--starlight); outline-offset: 2px; transform: scale(1.14); }
+.draw-colour.is-active { outline: 4px solid var(--starlight); outline-offset: 2px; transform: scale(1.12); }
 
-.pics-blank-btn { min-height: 44px; font-size: 16px; width: 100%; flex: none; }
+@media (max-width: 1220px) {
+  .draw-palette {
+    grid-template-columns: repeat(6, 48px);
+    gap: 6px;
+    padding: 4px 2px;
+  }
+  .draw-colour {
+    width: 48px;
+    height: 48px;
+  }
+}
+
+.pics-blank-btn { min-height: 48px; font-size: 18px; width: 100%; flex: none; }
 .pics-blank-btn.is-active { outline: 3px solid var(--starlight); }
 .pics-grid { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 0; }
 .pic-btn {
-  min-height: 0;
+  min-height: 48px;
   border-radius: 18px;
   border: var(--border-chunky);
   background: linear-gradient(180deg, #FFFDF6 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   cursor: pointer;
   display: flex;
-  flex-direction: column;
   align-items: center;
   justify-content: center;
-  gap: 1px;
-  padding: 2px 4px;
+  padding: 5px;
   font-family: inherit;
-  font-weight: 800;
-  font-size: 12px;
-  color: var(--space);
   box-shadow: inset 0 3px 0 rgba(255, 255, 255, 0.55), 0 4px 0 rgba(0, 0, 0, 0.24);
   overflow: hidden;
 }
-.pic-btn img { width: 100%; flex: 1 1 auto; min-height: 0; object-fit: contain; pointer-events: none; }
-.pic-btn span { flex: none; line-height: 1.05; white-space: nowrap; }
+.pic-btn img { width: 100%; height: 100%; object-fit: contain; pointer-events: none; }
 .pic-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--sunny) 58%, var(--starlight)) 0%, var(--sunny) 100%); outline: 3px solid var(--starlight); }
 
 /* ---- RGB Light Lab ---- */
@@ -631,14 +646,16 @@
 
 .rgb-presets {
   display: grid;
-  grid-template-columns: repeat(8, 44px);
-  gap: 8px;
+  grid-template-columns: repeat(4, 48px);
+  gap: 10px;
   justify-content: center;
   justify-items: center;
 }
 .rgb-preset {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
+  min-width: 48px;
+  min-height: 48px;
   border-radius: 50%;
   border: 4px solid rgba(255, 246, 229, 0.72);
   cursor: pointer;
@@ -666,7 +683,7 @@
 
 .rgb-game { display: flex; align-items: center; gap: 14px; }
 .rgb-target-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; }
-.rgb-target-label { font-weight: 800; font-size: 20px; color: var(--sunny); text-shadow: 0 2px 0 var(--space); }
+.rgb-target-label { font-weight: 800; font-size: 20px; color: var(--sunny); text-shadow: 0 2px 0 var(--space); white-space: nowrap; }
 .rgb-target {
   width: 88px;
   height: 88px;
@@ -688,43 +705,36 @@
   .rainbow-layout { grid-template-columns: minmax(0, 1fr) minmax(168px, 26%); gap: 10px; }
   .rainbow-side .toy-pill--action { min-width: 0; max-width: 100%; padding: 8px 12px; font-size: 16px; white-space: normal; text-align: center; }
   .rainbow-dot { width: clamp(50px, 7.2vw, 68px); height: clamp(50px, 7.2vw, 68px); }
-  .rainbow-dot span { font-size: 11.5px; padding: 1px 5px; }
-  .draw-layout { grid-template-columns: 162px minmax(0, 1fr) 172px; gap: 8px; }
+  .draw-layout { grid-template-columns: 176px minmax(0, 1fr) 176px; gap: 8px; }
   .draw-tools, .draw-pics { padding: 6px; gap: 6px; }
-  .tool-btn { min-height: 52px; font-size: 14px; border-radius: 16px; padding: 4px; }
+  .tool-btn { min-height: 52px; font-size: 15px; border-radius: 16px; padding: 4px; }
   .tool-btn-img { width: 26px; height: 26px; }
-  .width-btn { width: 34px; height: 34px; }
-  .draw-actions { gap: 4px; }
-  .draw-actions .toy-pill--sm { min-width: 0; padding: 4px 2px; font-size: 11px; min-height: 38px; border-width: 3px; }
-  .draw-colour { width: 28px; height: 28px; border-width: 3px; }
-  .draw-palette { gap: 5px; padding: 4px 2px; justify-content: center; overflow: visible; }
-  .pics-blank-btn { min-height: 38px; font-size: 13px; padding: 4px 6px; }
-  .pic-btn { padding: 2px 2px; }
-  .pic-btn span { font-size: 9.5px; letter-spacing: -0.02em; }
+  .width-btn { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
+  .draw-actions { gap: 5px; }
+  .draw-actions .toy-pill--sm { min-width: 0; padding: 4px 2px; font-size: 13.5px; min-height: 48px; border-width: 3px; }
+  .draw-palette { grid-template-columns: repeat(6, minmax(0, 44px)); gap: 5px; padding: 4px 2px; justify-content: center; overflow: visible; }
+  .draw-colour { width: 100%; height: auto; aspect-ratio: 1; min-width: 38px; min-height: 38px; border-width: 3px; }
+  .pics-blank-btn { min-height: 48px; font-size: 15px; padding: 4px 6px; }
+  .pic-btn { min-height: 48px; padding: 4px; }
   .rgb-layout { grid-template-columns: minmax(0, 1fr) minmax(196px, 34%); gap: 12px; }
   .rgb-sliders { padding: 10px 12px; gap: 8px; }
-  .rgb-row { grid-template-columns: 46px 1fr 58px; gap: 8px; }
-  .rgb-letter { width: 46px; height: 46px; font-size: 24px; }
+  .rgb-row { grid-template-columns: 48px 1fr 58px; gap: 8px; }
+  .rgb-letter { width: 48px; height: 48px; font-size: 24px; }
   .rgb-value { font-size: 20px; padding: 4px 2px; }
-  .rgb-slider { height: 44px; }
+  .rgb-slider { height: 48px; }
   .rgb-slider::-webkit-slider-runnable-track { height: 26px; }
-  .rgb-slider::-webkit-slider-thumb { width: 42px; height: 42px; margin-top: -11px; }
-  .rgb-presets { grid-template-columns: repeat(8, 34px); gap: 6px; }
-  .rgb-preset { width: 34px; height: 34px; }
+  .rgb-slider::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -12px; }
+  .rgb-presets { grid-template-columns: repeat(4, 48px); gap: 8px; }
+  .rgb-preset { width: 48px; height: 48px; }
   .rgb-big-blob { width: clamp(108px, 20dvh, 168px); height: clamp(108px, 20dvh, 168px); }
   .rgb-target { width: 58px; height: 58px; }
-}
-
-@media (min-width: 601px) and (max-width: 760px) {
-  .draw-palette { flex-wrap: wrap; gap: 8px 10px; max-width: 280px; }
-  .draw-colour { width: 34px; height: 34px; }
 }
 
 @media (max-width: 600px) {
   /* Mix Paints — hero bowl & 2 slots on top, big 2x2 paints + buttons inside tray */
   .mix-layout { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
   .mix-bowl-wrap { order: 1; flex: none; gap: 6px; }
-  .mix-bowl-wrap > .toy-pill--banner { min-height: 46px; padding: 6px 16px; font-size: 18px; }
+  .mix-bowl-wrap > .toy-pill--banner { min-height: 48px; padding: 6px 16px; font-size: 18px; }
   .mix-slots { gap: 10px; }
   .mix-slot { width: 54px; height: 54px; font-size: 22px; }
   .mix-plus { font-size: 28px; }
@@ -735,7 +745,7 @@
   .paint-grid { flex: none; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; max-width: 228px; }
   .paint-btn { min-width: 80px; min-height: 80px; max-width: 94px; font-size: 18px; }
   .mix-tray .action-row { flex-wrap: nowrap; gap: 8px; width: 100%; }
-  .mix-tray .action-row .toy-pill--action { flex: 1 1 0; min-width: 0; min-height: 46px; padding: 6px 10px; font-size: 16px; }
+  .mix-tray .action-row .toy-pill--action { flex: 1 1 0; min-width: 0; min-height: 48px; padding: 6px 10px; font-size: 16px; }
 
   /* Rainbow — full arch + side badge & sing pill + dots with zero scroll */
   .rainbow-layout { display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
@@ -746,59 +756,56 @@
   .rainbow-big { width: 84px; font-size: 18px; flex: none; }
   .rainbow-side .toy-pill--action { min-width: 0; padding: 8px 14px; font-size: 17px; min-height: 48px; }
   .rainbow-dots { gap: 6px; }
-  .rainbow-dot { width: 46px; height: 46px; padding-bottom: 0; align-items: center; }
-  .rainbow-dot span { display: none; }
+  .rainbow-dot { width: 48px; height: 48px; min-width: 48px; min-height: 48px; }
 
-  /* Draw & Colour — large 4:3 paper, swipeable 12-swatch bar, 3 big tools, horizontal strip of 12 pages */
-  .draw-layout { display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
-  .draw-main { order: 1; flex: 1 1 auto; min-height: 190px; gap: 6px; }
+  /* Draw & Colour — large 4:3 paper, zero-scroll 6x2 palette, 3 big tools, zero-scroll 4x2 picture grid */
+  .draw-layout { display: flex; flex-direction: column; gap: 5px; overflow: hidden; }
+  .draw-main { order: 1; flex: 1 1 auto; min-height: 156px; gap: 4px; padding-bottom: 0; }
   .paper-frame { width: 100%; }
   .paper-wrap { border-radius: 22px; }
   .draw-palette {
-    justify-content: flex-start;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: 6px;
-    padding: 6px 8px;
+    display: grid;
+    grid-template-columns: repeat(6, minmax(0, 48px));
+    gap: 5px;
+    padding: 2px 4px;
+    justify-content: center;
+    overflow: visible;
     max-width: 100%;
-    scrollbar-width: none;
   }
-  .draw-palette::-webkit-scrollbar { display: none; }
-  .draw-colour { width: 44px; height: 44px; }
+  .draw-colour { width: 100%; height: auto; aspect-ratio: 1; min-width: 44px; min-height: 44px; border-width: 3px; }
 
-  .draw-tools { order: 2; flex: none; flex-direction: column; padding: 6px 8px; gap: 6px; }
+  .draw-tools { order: 2; flex: none; flex-direction: column; padding: 6px 8px; gap: 5px; }
   .tool-group { width: 100%; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 6px; }
   .tool-btn { flex-direction: row; gap: 6px; min-height: 48px; padding: 4px 6px; border-radius: 16px; font-size: 15px; }
   .tool-btn-img { width: 26px; height: 26px; }
   .width-group { gap: 8px; justify-content: center; }
-  .width-btn { width: 44px; height: 44px; border-radius: 14px; }
+  .width-btn { width: 48px; height: 48px; border-radius: 14px; }
   .draw-actions { width: 100%; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 5px; margin-top: 0; }
-  .draw-actions .toy-pill--sm { min-width: 0; padding: 4px 4px; min-height: 44px; font-size: 13px; }
+  .draw-actions .toy-pill--sm { min-width: 0; padding: 4px 4px; min-height: 48px; font-size: 13.5px; }
 
-  .draw-pics { order: 3; flex: none; flex-direction: row; align-items: center; padding: 5px 8px; gap: 6px; }
-  .pics-blank-btn { width: auto; flex: none; min-width: 68px; min-height: 52px; font-size: 12px; padding: 4px 8px; }
-  .pics-grid { flex: 1 1 auto; min-width: 0; display: flex; flex-wrap: nowrap; overflow-x: auto; gap: 6px; scrollbar-width: none; }
-  .pics-grid::-webkit-scrollbar { display: none; }
-  .pic-btn { flex: 0 0 70px; height: 54px; border-radius: 14px; padding: 2px; font-size: 10px; }
+  .draw-pics { order: 3; flex: none; display: grid; grid-template-columns: 64px minmax(0, 1fr); align-items: stretch; padding: 6px; gap: 6px; }
+  .pics-blank-btn { width: 100%; height: 100%; min-width: 0; min-height: 48px; font-size: 13px; padding: 4px; white-space: normal; line-height: 1.1; }
+  .pics-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(2, 48px); gap: 5px; overflow: hidden; }
+  .pic-btn { min-height: 48px; height: 48px; border-radius: 13px; padding: 3px; border-width: 3px; }
 
-  /* RGB Light Lab — orb + label on row 1, COPY ME target + NEW COLOUR on row 2, full-width sliders + >=44px presets */
+  /* RGB Light Lab — orb + label on row 1, COPY ME target + NEW COLOUR on row 2, full-width sliders + 48px 4x2 presets */
   .rgb-layout { display: flex; flex-direction: column; gap: 6px; overflow: hidden; align-items: stretch; }
   .rgb-preview-wrap { order: 1; flex: none; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: center; gap: 6px 10px; }
-  .rgb-big-blob { width: 84px; height: 84px; flex: none; }
-  .rgb-preview-wrap > .toy-pill--banner { min-width: 0; min-height: 44px; padding: 6px 14px; font-size: 19px; }
+  .rgb-big-blob { width: 80px; height: 80px; flex: none; }
+  .rgb-preview-wrap > .toy-pill--banner { min-width: 0; min-height: 48px; padding: 6px 14px; font-size: 19px; }
   .rgb-game { flex: 1 1 100%; flex-direction: row; justify-content: center; align-items: center; gap: 8px; }
   .rgb-target-wrap { flex-direction: row; align-items: center; gap: 8px; }
-  .rgb-target { width: 46px; height: 46px; }
-  .rgb-game .toy-pill--action { min-width: 0; min-height: 44px; padding: 6px 14px; font-size: 18px; }
+  .rgb-target { width: 48px; height: 48px; }
+  .rgb-game .toy-pill--action { min-width: 0; min-height: 48px; padding: 6px 14px; font-size: 18px; }
   .rgb-sliders { order: 2; flex: 0 1 auto; min-height: 0; padding: 10px 10px; gap: 8px; justify-content: center; margin: auto 0; }
-  .rgb-row { grid-template-columns: 44px minmax(0, 1fr) 56px; gap: 8px; }
-  .rgb-letter { width: 44px; height: 44px; font-size: 22px; }
+  .rgb-row { grid-template-columns: 48px minmax(0, 1fr) 56px; gap: 8px; }
+  .rgb-letter { width: 48px; height: 48px; font-size: 22px; }
   .rgb-value { font-size: 19px; padding: 4px 2px; }
-  .rgb-slider { height: 44px; }
+  .rgb-slider { height: 48px; }
   .rgb-slider::-webkit-slider-runnable-track { height: 26px; border-width: 3px; }
   .rgb-slider::-moz-range-track { height: 24px; border-width: 3px; }
-  .rgb-slider::-webkit-slider-thumb { width: 42px; height: 42px; margin-top: -11px; border-width: 4px; }
-  .rgb-slider::-moz-range-thumb { width: 38px; height: 38px; border-width: 4px; }
-  .rgb-presets { display: flex; flex-wrap: wrap; justify-content: center; gap: 6px; max-width: 304px; margin: 0 auto; }
-  .rgb-preset { width: 44px; height: 44px; }
+  .rgb-slider::-webkit-slider-thumb { width: 44px; height: 44px; margin-top: -12px; border-width: 4px; }
+  .rgb-slider::-moz-range-thumb { width: 40px; height: 40px; border-width: 4px; }
+  .rgb-presets { display: grid; grid-template-columns: repeat(4, 48px); justify-content: center; gap: 8px; max-width: 100%; margin: 0 auto; }
+  .rgb-preset { width: 48px; height: 48px; }
 }

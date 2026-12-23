@@ -478,13 +478,24 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
         back[i + 1][j] = { type: 'skipLine', pi: i, pj: j };
       }
       if (i < N && j < M) {
-        const maxLen = Math.min(6, M - j);
+        const maxLen = Math.min(12, M - j);
         let merged = [];
+        const expWords = lineW[i];
+        const mode = lineModes[i];
         for (let len = 1; len <= maxLen; len++) {
           merged = merged.concat(chunkW[j + len - 1]);
-          const sc = wordOverlapScore(merged, lineW[i], lineModes[i]);
-          if (sc >= 0.4 && dp[i][j] + sc > dp[i + 1][j + len]) {
-            dp[i + 1][j + len] = dp[i][j] + sc;
+          const sc = wordOverlapScore(merged, expWords, mode);
+          const firstOk =
+            expWords.length === 0 ||
+            (merged.length > 0 && tokenMatch(merged[0], expWords[0], mode));
+          const lastOk =
+            expWords.length === 0 ||
+            (merged.length > 0 && tokenMatch(merged[merged.length - 1], expWords[expWords.length - 1], mode));
+          const boundaryAdj =
+            expWords.length >= 2 ? (firstOk ? 0 : -0.35) + (lastOk ? 0 : -0.35) : 0;
+          const dpScore = sc + boundaryAdj;
+          if (sc >= 0.4 && dp[i][j] + dpScore > dp[i + 1][j + len]) {
+            dp[i + 1][j + len] = dp[i][j] + dpScore;
             back[i + 1][j + len] = {
               type: 'match',
               pi: i,
@@ -492,6 +503,8 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
               startChunk: j,
               endChunk: j + len - 1,
               score: sc,
+              firstOk,
+              lastOk,
             };
           }
         }
@@ -506,7 +519,10 @@ async function alignWithGeminiFlash(wavPath, batch, label) {
   while (ci > 0 || cj > 0) {
     const b = back[ci][cj];
     if (!b) break;
-    if (b.type === 'match' && b.score >= 0.68) {
+    const expLen = lineW[b.pi]?.length || 0;
+    const endpointsPass = expLen < 3 || (b.firstOk && b.lastOk);
+    const minAccept = expLen >= 3 ? 0.78 : 0.68;
+    if (b.type === 'match' && b.score >= minAccept && endpointsPass) {
       segs[b.pi] = {
         start: chunks[b.startChunk].sliceStart,
         end: chunks[b.endChunk].sliceEnd,

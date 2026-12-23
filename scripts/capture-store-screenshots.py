@@ -50,7 +50,7 @@ def wait_ready(page):
 
 def run_action(page, action):
     if action == "draw_space_dog":
-        btn = page.locator("button", has_text="SPACE DOG").first
+        btn = page.locator('button[aria-label="Space Dog"]').first
         if btn.count() > 0:
             btn.click()
             wait_ready(page)

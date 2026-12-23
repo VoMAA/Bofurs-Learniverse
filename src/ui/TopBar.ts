@@ -118,12 +118,33 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
   left.className = 'top-bar-left';
 
   if (!opts.hideBack) {
+    const label = opts.backLabel ?? 'HOME';
+    if (label !== 'HOME') {
+      const homeBtn = document.createElement('button');
+      homeBtn.type = 'button';
+      homeBtn.className = 'toy-pill toy-pill--coral top-home-btn';
+      homeBtn.setAttribute('aria-label', 'Back to Home');
+      homeBtn.innerHTML = '<span aria-hidden="true">&#8962;</span>';
+      homeBtn.addEventListener(
+        'click',
+        () => {
+          audio.ensureAudio();
+          popElement(homeBtn);
+          burstElement(homeBtn, 8);
+          audio.happyChime();
+          router.go('home');
+        },
+        { signal: opts.signal },
+      );
+      left.appendChild(homeBtn);
+    }
+
     const backBtn = document.createElement('button');
     backBtn.type = 'button';
     const color = opts.backColor ?? 'coral';
     backBtn.className = `toy-pill toy-pill--${color} top-back-btn`;
     backBtn.setAttribute('aria-label', opts.backLabel ?? 'Back to Home');
-    backBtn.innerHTML = `<span aria-hidden="true">&#8592;</span><span>${opts.backLabel ?? 'HOME'}</span>`;
+    backBtn.innerHTML = `<span aria-hidden="true">&#8592;</span><span>${label}</span>`;
     backBtn.addEventListener(
       'click',
       () => {
@@ -161,9 +182,9 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
       if (!nowMuted) {
         audio.ensureAudio();
         audio.happyChime();
-        audio.sayId('audio.on');
+        void audio.sayId('audio.on', { ephemeral: true });
       } else {
-        audio.sayId('audio.off', { silentBubbleOnly: true });
+        void audio.sayId('audio.off', { silentBubbleOnly: true, ephemeral: true });
       }
     },
     { signal: opts.signal },

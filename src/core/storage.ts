@@ -136,7 +136,7 @@ function createFreshData(): LearniverseData {
 }
 
 export function sanitizeTraceName(input: string): string {
-  const lettersOnly = input.replace(/[^a-zA-Z]/g, '').slice(0, 10);
+  const lettersOnly = input.replace(/[^a-zA-Z]/g, '').slice(0, 14);
   if (!lettersOnly) return '';
   return lettersOnly[0].toUpperCase() + lettersOnly.slice(1).toLowerCase();
 }

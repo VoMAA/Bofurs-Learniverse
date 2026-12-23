@@ -71,8 +71,8 @@ function makeNumChoices(
     b.dataset.num = String(n);
     b.setAttribute('aria-label', `Number ${n}`);
     let html = `<span class="num">${n}</span>`;
-    if (withDots && n <= 20) {
-      html += `<span class="dots" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
+    if (withDots && n <= 10) {
+      html += `<span class="dots${n > 5 ? ' is-many' : ''}" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
     }
     b.innerHTML = html;
     b.addEventListener('click', () => { popElement(b); onPick(b, n); }, { signal });
@@ -107,10 +107,15 @@ function countAloudSequence(
     el.classList.add('is-counting');
     popElement(el);
     const num = startAt + i;
-    audio.playNote(440 + i * 44, 0.16, 0, 'triangle', 0.12);
-    audio.sayText(`${num}!`, 'listening', { id: `count-${num}`, silentBubbleOnly: true });
+    audio.playNote(440 + i * 44, 0.14, 0, 'triangle', 0.08);
     i++;
-    window.setTimeout(step, prefersReducedMotion() ? 240 : 540);
+    void audio.sayText(`${num}!`, 'listening', { id: `count-${num}`, ephemeral: true }).then((completed) => {
+      if (!completed || signal.aborted || gen !== countSeqGen) {
+        els.forEach((e) => e.classList.remove('is-counting'));
+        return;
+      }
+      window.setTimeout(step, prefersReducedMotion() ? 70 : 120);
+    });
   };
   step();
 }
@@ -201,7 +206,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
   tabs.append(tabCount, tabGive);
 
   const body = document.createElement('div');
-  body.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;';
+  body.className = 'activity-body';
   stage.append(tabs, body);
 
   const runSub = () => {
@@ -220,7 +225,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       const type = pick(COUNTABLE_TYPES);
 
       const field = document.createElement('div');
-      field.className = 'space-panel count-field';
+      field.className = `space-panel count-field${n > 10 ? ' is-dense' : ''}${n > 15 ? ' is-super-dense' : ''}`;
       const choices = document.createElement('div');
       choices.className = 'action-row';
 
@@ -241,41 +246,45 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
           if (tag) tag.textContent = String(tagged);
           popElement(el);
           audio.playNote(440 + tagged * 35, 0.16, 0, 'triangle', 0.12);
-          audio.sayText(`${tagged}!`, 'listening');
           if (tagged === n) {
-            window.setTimeout(() => {
-              if (sSig.aborted) return;
-              audio.sayId('counting.howMany');
-              makeNumChoices(
-                choices,
-                n,
-                storage.maxCountFor('correspondence_10'),
-                storage.guidesOn('correspondence_10'),
-                (btn, picked) => {
-                  if (done) return;
-                  if (picked === n) {
-                    done = true;
-                    btn.classList.add('is-correct');
-                    if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
-                    audio.celebrateChime();
-                    burstElement(btn, 18);
-                    void audio.sayText(`Yay! ${n}! The last number tells how many!`, 'happy').then(() => {
-                      window.setTimeout(() => { if (!sSig.aborted) runSub(); }, prefersReducedMotion() ? 300 : 550);
-                    });
-                  } else {
-                    wobbleElement(btn);
-                    if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
-                    audio.tryChime();
-                    audio.sayId('counting.countTogether');
+            makeNumChoices(
+              choices,
+              n,
+              storage.maxCountFor('correspondence_10'),
+              storage.guidesOn('correspondence_10'),
+              (btn, picked) => {
+                if (done) return;
+                if (picked === n) {
+                  done = true;
+                  btn.classList.add('is-correct');
+                  if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
+                  audio.celebrateChime();
+                  burstElement(btn, 18);
+                  void audio.sayText(`Yay! ${n}! The last number tells how many!`, 'happy').then((completed) => {
+                    if (!completed || sSig.aborted) return;
+                    window.setTimeout(() => { if (!sSig.aborted) runSub(); }, prefersReducedMotion() ? 300 : 550);
+                  });
+                } else {
+                  wobbleElement(btn);
+                  if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
+                  audio.tryChime();
+                  void audio.sayId('counting.countTogether').then((completed) => {
+                    if (!completed || sSig.aborted) return;
                     countAloudSequence(els, 1, sSig, () => {
-                      audio.sayText(`There are ${n}. Tap ${n}!`, 'thinking');
+                      void audio.sayText(`There are ${n}. Tap ${n}!`, 'thinking');
                       highlightNumChoice(choices, n);
                     });
-                  }
-                },
-                sSig,
-              );
-            }, 420);
+                  });
+                }
+              },
+              sSig,
+            );
+            void audio.sayText(`${tagged}!`, 'listening', { ephemeral: true }).then((completed) => {
+              if (!completed || sSig.aborted || done) return;
+              void audio.sayId('counting.howMany');
+            });
+          } else {
+            void audio.sayText(`${tagged}!`, 'listening', { ephemeral: true });
           }
         }, { signal: sSig });
         field.appendChild(el);
@@ -283,7 +292,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       }
 
       body.append(field, choices);
-      audio.sayText(`Tap each ${type.singular} and count with me!`, 'listening');
+      void audio.sayText(`Tap each ${type.singular} and count with me!`, 'listening');
     } else {
       // GIVE BOFUR (bidirectional drag + tap)
       const skill = 'cardinality_give_n' as const;
@@ -295,12 +304,12 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       const layout = document.createElement('div');
       layout.className = 'give-layout';
       const tray = document.createElement('div');
-      tray.className = 'space-panel count-field';
+      tray.className = `space-panel count-field${poolN > 10 ? ' is-dense' : ''}${poolN > 14 ? ' is-super-dense' : ''}`;
       const basket = document.createElement('div');
       basket.className = 'space-panel give-basket';
       basket.innerHTML = `<span class="basket-label">BOFUR’S BASKET</span>`;
       const basketItems = document.createElement('div');
-      basketItems.className = 'basket-items';
+      basketItems.className = `basket-items${target > 8 ? ' is-dense' : ''}${target > 12 ? ' is-super-dense' : ''}`;
       basket.appendChild(basketItems);
       layout.append(tray, basket);
 
@@ -366,7 +375,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
         given++;
         popElement(placed);
         audio.playNote(460 + given * 34, 0.14, 0, 'triangle', 0.12);
-        audio.sayText(`${given}!`, 'happy');
+        void audio.sayText(`${given}!`, 'happy', { ephemeral: true });
       };
 
       for (let i = 0; i < poolN; i++) {
@@ -401,17 +410,17 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
           burstElement(basket, 20);
           doneBtn.hidden = true;
           nextBtn.hidden = false;
-          audio.sayText(`Yum! Exactly ${target} ${targetLabel}! Thank you!`, 'happy');
+          void audio.sayText(`Yum! Exactly ${target} ${targetLabel}! Thank you!`, 'happy');
         } else {
           if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
           audio.tryChime();
           if (!placedEls.length) {
-            audio.sayText(`My basket is empty! Give me ${target} ${targetLabel}!`, 'try-again');
+            void audio.sayText(`My basket is empty! Give me ${target} ${targetLabel}!`, 'try-again');
             return;
           }
           const diff = target - given;
           countAloudSequence(placedEls, 1, sSig, () => {
-            audio.sayText(
+            void audio.sayText(
               diff > 0
                 ? `That’s ${given}! I need ${diff} more to make ${target}!`
                 : `That’s ${given}! Take ${Math.abs(diff)} back out to make ${target}!`,
@@ -422,7 +431,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       }, { signal: sSig });
 
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-      audio.sayText(`I want ${target} ${targetLabel}! Drag or tap them into my basket, then tap Done!`, 'waving');
+      void audio.sayText(`I want ${target} ${targetLabel}! Drag or tap them into my basket, then tap Done!`, 'waving');
     }
   };
 
@@ -526,8 +535,8 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
             audio.celebrateChime();
             burstElement(btn, 18);
             window.clearTimeout(timer);
-            void audio.sayText(`Awesome space eyes! It was ${n}!`, 'happy').then(() => {
-              if (rSig.aborted) return;
+            void audio.sayText(`Awesome space eyes! It was ${n}!`, 'happy').then((completed) => {
+              if (!completed || rSig.aborted) return;
               timer = window.setTimeout(() => { if (!rSig.aborted) startRound(); }, prefersReducedMotion() ? 350 : 600);
             });
           } else {
@@ -536,10 +545,12 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
             cover.classList.add('is-hidden');
             peekAgainBtn.hidden = true;
             audio.tryChime();
-            void audio.sayId('counting.peekTogether');
-            countAloudSequence(activeDots, 1, rSig, () => {
-              void audio.sayText(`It was ${n}. Tap ${n}!`, 'thinking');
-              highlightNumChoice(choices, n);
+            void audio.sayId('counting.peekTogether').then((completed) => {
+              if (!completed || rSig.aborted) return;
+              countAloudSequence(activeDots, 1, rSig, () => {
+                void audio.sayText(`It was ${n}. Tap ${n}!`, 'thinking');
+                highlightNumChoice(choices, n);
+              });
             });
           }
         },
@@ -547,8 +558,8 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
       );
     };
 
-    void audio.sayId('counting.peekLook').then(() => {
-      if (rSig.aborted) return;
+    void audio.sayId('counting.peekLook').then((completed) => {
+      if (!completed || rSig.aborted) return;
       timer = window.setTimeout(showCoverAndChoices, prefersReducedMotion() ? 3500 : 3000);
     });
   };
@@ -604,6 +615,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
     startNum = 1,
   ) => {
     host.classList.toggle('bond-items--many', count >= 4);
+    host.classList.toggle('bond-items--super', count >= 7);
     const els: HTMLButtonElement[] = [];
     for (let i = 0; i < count; i++) {
       const el = makeItemBtn(type);
@@ -615,7 +627,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
           audio.ensureAudio();
           popElement(el);
           audio.playNote(440 + idx * 38, 0.14, 0, 'triangle', 0.11);
-          void audio.sayText(`${startNum + idx}!`, 'listening');
+          void audio.sayText(`${startNum + idx}!`, 'listening', { ephemeral: true });
         },
         { signal: sSig },
       );
@@ -744,7 +756,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
                 podA.badge.textContent = String(a);
                 podA.badge.classList.add('is-filled');
                 popElement(podA.badge);
-                audio.sayText(`${a} in the red box! Now how many are in the glowing blue box?`, 'thinking');
+                void audio.sayText(`${a} in the red box! Now how many are in the glowing blue box?`, 'thinking');
                 window.setTimeout(() => { if (!sSig.aborted) ask('b'); }, 650);
               } else {
                 done = true;
@@ -759,16 +771,18 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
                 audio.celebrateChime();
                 burstElement(totalBadge, 22);
                 popElement(totalBadge);
-                audio.sayText(`Hooray! ${a} and ${b} make ${total}!`, 'happy');
+                void audio.sayText(`Hooray! ${a} and ${b} make ${total}!`, 'happy');
               }
             } else {
               wobbleElement(btn);
               if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
               audio.tryChime();
-              audio.sayId('counting.countTogether');
-              countAloudSequence(activeSprites, 1, sSig, () => {
-                audio.sayText(`That is ${ans}. Tap ${ans}!`, 'thinking');
-                highlightNumChoice(choices, ans);
+              void audio.sayId('counting.countTogether').then((completed) => {
+                if (!completed || sSig.aborted) return;
+                countAloudSequence(activeSprites, 1, sSig, () => {
+                  void audio.sayText(`That is ${ans}. Tap ${ans}!`, 'thinking');
+                  highlightNumChoice(choices, ans);
+                });
               });
             }
           },
@@ -776,7 +790,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
         );
       };
 
-      audio.sayText(`Let’s make ${total}! How many ${labelPlural} are in the glowing red box?`, 'thinking');
+      void audio.sayText(`Let’s make ${total}! How many ${labelPlural} are in the glowing red box?`, 'thinking');
       ask('a');
     } else {
       // MYSTERY ? BOX — [Visible Box (visible)] + [Glowing ? Box] = [Total]
@@ -824,7 +838,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
           if (done) return;
           wobbleElement(lid);
           audio.playNote(520, 0.14, 0, 'sine', 0.11);
-          audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
+          void audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
         },
         { signal: sSig },
       );
@@ -860,7 +874,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
 
       body.append(eq, choices, nextRow);
 
-      audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
+      void audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
       makeNumChoices(
         choices,
         hiddenN,
@@ -886,7 +900,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
             burstElement(mysteryPod, 20);
             popElement(totalBadge);
             countAloudSequence(hidEls, visible + 1, sSig, () => {
-              audio.sayText(`Hooray! ${visible} and ${hiddenN} make ${total}!`, 'happy');
+              void audio.sayText(`Hooray! ${visible} and ${hiddenN} make ${total}!`, 'happy');
             });
           } else {
             wrongTries++;
@@ -894,10 +908,12 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
             wobbleElement(lid);
             if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
             audio.tryChime();
-            audio.sayId('counting.caveTogether');
-            countAloudSequence(visEls, 1, sSig, () => {
-              audio.sayText(`We see ${visible}, and altogether there are ${total}. How many are hiding?`, 'thinking');
-              if (wrongTries >= 2) highlightNumChoice(choices, hiddenN);
+            void audio.sayId('counting.caveTogether').then((completed) => {
+              if (!completed || sSig.aborted) return;
+              countAloudSequence(visEls, 1, sSig, () => {
+                void audio.sayText(`We see ${visible}, and altogether there are ${total}. How many are hiding?`, 'thinking');
+                if (wrongTries >= 2) highlightNumChoice(choices, hiddenN);
+              });
             });
           }
         },
@@ -931,7 +947,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
   tabs.append(tabHop, tabComp);
 
   const body = document.createElement('div');
-  body.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;';
+  body.className = 'activity-body';
   stage.append(tabs, body);
 
   const runSub = () => {
@@ -955,7 +971,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       let done = false;
 
       const path = document.createElement('div');
-      path.className = 'space-panel hop-path';
+      path.className = `space-panel hop-path${pathMax > 10 ? ' hop-path--20' : ''}`;
       const bofur = document.createElement('img');
       bofur.src = getAsset('bofur-astronaut').path;
       bofur.alt = 'Bofur';
@@ -964,13 +980,18 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       path.appendChild(bofur);
 
       const stones: HTMLButtonElement[] = [];
-      const moveBofurTo = (num: number) => {
+      const moveBofurTo = (num: number, instant = false) => {
         const st = stones[num - 1];
         if (!st) return;
+        if (instant) bofur.style.transition = 'none';
         const pr = path.getBoundingClientRect();
         const sr = st.getBoundingClientRect();
         bofur.style.left = `${sr.left - pr.left + sr.width / 2 - bofur.offsetWidth / 2}px`;
         bofur.style.top = `${sr.top - pr.top - bofur.offsetHeight * 0.62}px`;
+        if (instant) {
+          void bofur.offsetWidth;
+          bofur.style.transition = '';
+        }
       };
 
       const nextRow = document.createElement('div');
@@ -1016,16 +1037,19 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
             audio.celebrateChime();
             burstElement(btn, 18);
             nextBtn.hidden = false;
-            audio.sayText(`Yay! You landed right on ${land}!`, 'happy');
+            requestAnimationFrame(() => moveBofurTo(at, true));
+            void audio.sayText(`Yay! You landed right on ${land}!`, 'happy');
           });
         } else {
           wobbleElement(btn);
           if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
           audio.tryChime();
-          audio.sayId('counting.hopTogether');
-          animateHop(() => {
-            stones[land - 1].style.outline = '6px solid var(--starlight)';
-            audio.sayText(`We landed on ${land}. Tap ${land}!`, 'thinking');
+          void audio.sayId('counting.hopTogether').then((completed) => {
+            if (!completed || sSig.aborted) return;
+            animateHop(() => {
+              stones[land - 1].style.outline = '6px solid var(--starlight)';
+              void audio.sayText(`We landed on ${land}. Tap ${land}!`, 'thinking');
+            });
           });
         }
       };
@@ -1121,12 +1145,19 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       bofur.addEventListener('pointerup', (ev) => finishBofurDrag(ev, false), { signal: sSig });
       bofur.addEventListener('pointercancel', (ev) => finishBofurDrag(ev, true), { signal: sSig });
       bofur.addEventListener('lostpointercapture', (ev) => finishBofurDrag(ev, true), { signal: sSig });
-      window.addEventListener('resize', () => moveBofurTo(at), { signal: sSig });
+      window.addEventListener('resize', () => { if (dragPid === null) moveBofurTo(at, true); }, { signal: sSig });
+      if (typeof ResizeObserver !== 'undefined') {
+        const ro = new ResizeObserver(() => {
+          if (dragPid === null && !hopping) moveBofurTo(at, true);
+        });
+        ro.observe(path);
+        sSig.addEventListener('abort', () => ro.disconnect(), { once: true });
+      }
 
       body.append(path, nextRow);
-      requestAnimationFrame(() => moveBofurTo(start));
+      requestAnimationFrame(() => moveBofurTo(start, true));
       const stoneWord = hops === 1 ? 'stone' : 'stones';
-      audio.sayText(
+      void audio.sayText(
         backward
           ? `Start on ${start} and hop back ${hops} ${stoneWord}! Where do we land?`
           : `Start on ${start} and hop forward ${hops} ${stoneWord}! Where do we land?`,

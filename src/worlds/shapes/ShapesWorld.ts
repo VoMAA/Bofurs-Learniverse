@@ -255,20 +255,19 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
     const stageBox = document.createElement('div'); stageBox.className = 'space-panel det-stage';
     const banner = document.createElement('div'); banner.className = 'toy-pill toy-pill--sunny toy-pill--banner'; banner.style.alignSelf = 'center';
     const choices = document.createElement('div'); choices.className = 'action-row';
-    const nextRow = document.createElement('div'); nextRow.className = 'action-row';
     const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
     nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-    nextRow.appendChild(nextBtn);
-    body.append(stageBox, banner, choices, nextRow);
+    body.append(stageBox, banner, choices);
 
     let counted = 0;
     let recorded = false;
     let done = false;
 
     if (kind === 'circle') {
+      choices.appendChild(nextBtn);
       stageBox.innerHTML = `<svg viewBox="0 0 200 200"><circle class="det-shape-main det-curve" cx="100" cy="100" r="70" fill="${fill}" style="cursor:pointer"/></svg>`;
       banner.textContent = 'TAP THE CURVY SIDE!';
-      audio.sayId('shapes.detCircle');
+      void audio.sayId('shapes.detCircle');
       stageBox.querySelector('.det-curve')!.addEventListener('click', (ev) => {
         if (done) return;
         done = true;
@@ -280,7 +279,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
         audio.celebrateChime();
         burstElement(stageBox, 18);
         nextBtn.hidden = false;
-        audio.sayId('shapes.detCircleWin');
+        void audio.sayId('shapes.detCircleWin');
       }, { signal: sSig });
       return;
     }
@@ -300,7 +299,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
     svgHtml += '</svg>';
     stageBox.innerHTML = svgHtml;
     banner.textContent = mode === 'sides' ? 'TAP EACH SIDE!' : 'TAP EACH CORNER!';
-    audio.sayId(mode === 'sides' ? 'shapes.detSides' : 'shapes.detCorners');
+    void audio.sayId(mode === 'sides' ? 'shapes.detSides' : 'shapes.detCorners');
 
     stageBox.querySelectorAll<SVGElement>(mode === 'sides' ? '.det-edge' : '.det-corner-hit').forEach((el) => {
       el.addEventListener('click', () => {
@@ -314,39 +313,46 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
         counted++;
         popElement(stageBox);
         audio.playNote(460 + counted * 52, 0.14, 0, 'triangle', 0.12);
-        audio.sayText(`${counted}!`, 'listening');
         if (counted >= pts.length) {
           const d = SHAPE_DEFS[kind];
           const said = mode === 'sides' ? d.straight : d.corners;
           banner.textContent = `${said} ${mode === 'sides' ? 'SIDES' : 'CORNERS'}! WHAT SHAPE IS IT?`;
-          audio.sayText(`You counted ${said}! What shape is it?`, 'thinking');
           const others = shuffle(CORE_SHAPES.filter((k) => k !== kind)).slice(0, 2);
+          const choiceEls: HTMLElement[] = [];
           shuffle([kind, ...others]).forEach((k) => {
-            choices.appendChild(
-              makeShapeChoice(
-                k,
-                k === kind ? fill : pick(CANDY_FILLS),
-                (btn, picked) => {
-                  if (done) return;
-                  if (picked === kind) {
-                    done = true;
-                    btn.classList.add('is-correct');
-                    if (!recorded) { storage.recordSkill('attributes_sides_corners', true); storage.recordSkill('shapes_2d_varied', true); recorded = true; }
-                    banner.textContent = `${d.straight} SIDES, ${d.corners} CORNERS — ${d.name.toUpperCase()}!`;
-                    audio.celebrateChime();
-                    burstElement(btn, 18);
-                    nextBtn.hidden = false;
-                    audio.sayText(`${d.straight} straight sides and ${d.corners} corners — it’s a ${d.name}!`, 'happy');
-                  } else {
-                    wobbleElement(btn);
-                    if (!recorded) { storage.recordSkill('attributes_sides_corners', false); storage.recordSkill('shapes_2d_varied', false); recorded = true; }
-                    audio.gentleTry(`That’s a ${SHAPE_DEFS[picked].name}. Look closely — this shape has ${said}!`);
-                  }
-                },
-                sSig,
-              ),
+            const cBtn = makeShapeChoice(
+              k,
+              k === kind ? fill : pick(CANDY_FILLS),
+              (btn, picked) => {
+                if (done) return;
+                if (picked === kind) {
+                  done = true;
+                  btn.classList.add('is-correct');
+                  choiceEls.forEach((other) => { if (other !== btn) other.hidden = true; });
+                  if (!recorded) { storage.recordSkill('attributes_sides_corners', true); storage.recordSkill('shapes_2d_varied', true); recorded = true; }
+                  banner.textContent = `${d.straight} SIDES, ${d.corners} CORNERS — ${d.name.toUpperCase()}!`;
+                  audio.celebrateChime();
+                  burstElement(btn, 18);
+                  nextBtn.hidden = false;
+                  void audio.sayText(`${d.straight} straight sides and ${d.corners} corners — it’s a ${d.name}!`, 'happy');
+                } else {
+                  wobbleElement(btn);
+                  if (!recorded) { storage.recordSkill('attributes_sides_corners', false); storage.recordSkill('shapes_2d_varied', false); recorded = true; }
+                  void audio.gentleTry(`That’s a ${SHAPE_DEFS[picked].name}. Look closely — this shape has ${said}!`);
+                }
+              },
+              sSig,
             );
+            choiceEls.push(cBtn);
+            choices.appendChild(cBtn);
           });
+          choices.appendChild(nextBtn);
+          void audio.sayText(`${counted}!`, 'listening', { ephemeral: true }).then((completed) => {
+            if (!completed || sSig.aborted || done) return;
+            void audio.sayText(`You counted ${said}! What shape is it?`, 'thinking');
+          });
+        } else {
+          void audio.sayText(`${counted}!`, 'listening', { ephemeral: true });
         }
       }, { signal: sSig });
     });
@@ -369,7 +375,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
   const cornersPill = document.createElement('button'); cornersPill.type = 'button'; cornersPill.className = 'toy-pill toy-pill--grape toy-pill--sm';
   recapRow.append(sidesPill, cornersPill);
 
-  const tray = document.createElement('div'); tray.className = 'build-tray';
+  const tray = document.createElement('div'); tray.className = 'sticks-tray';
   const actions = document.createElement('div'); actions.className = 'action-row';
   const clearBtn = document.createElement('button'); clearBtn.type = 'button'; clearBtn.className = 'toy-pill toy-pill--coral toy-pill--action'; clearBtn.textContent = '↻ START AGAIN';
   const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--sunny toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
@@ -447,8 +453,8 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
             done = true;
             if (!recorded) { storage.recordSkill('compose_shapes', true); recorded = true; }
             banner.textContent = `YOU BUILT A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
-            audio.sayText(`Yay! You built a ${SHAPE_DEFS[kind].name}!`, 'happy');
-            runConfirm();
+            const yayPromise = audio.sayText(`Yay! You built a ${SHAPE_DEFS[kind].name}!`, 'happy');
+            runConfirm(yayPromise);
           } else {
             draw();
             popElement(stageBox);
@@ -462,7 +468,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
         : `${'<span class="tray-stick"></span>'.repeat(left)}<span class="build-tray-label">${left} ${left === 1 ? 'STICK' : 'STICKS'} TO GO!</span>`;
     };
 
-    const runConfirm = () => {
+    const runConfirm = (yayPromise: Promise<boolean>) => {
       confirm = { type: 'side', upto: 0 };
       draw();
       const stepSide = () => {
@@ -493,18 +499,32 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
         nextBtn.hidden = false;
         audio.celebrateChime();
         burstElement(stageBox, 20);
-        audio.sayText(`A ${SHAPE_DEFS[kind].name} has ${total} sides and ${SHAPE_DEFS[kind].corners} corners!`, 'happy');
+        void yayPromise.then((completed) => {
+          if (!completed || rSig.aborted) return;
+          void audio.sayText(`A ${SHAPE_DEFS[kind].name} has ${total} sides and ${SHAPE_DEFS[kind].corners} corners!`, 'happy');
+        });
       };
       window.setTimeout(stepSide, prefersReducedMotion() ? 180 : 600);
     };
 
     sidesPill.onclick = () => { preview = preview === 'side' ? null : 'side'; popElement(sidesPill); audio.happyChime(); draw(); };
     cornersPill.onclick = () => { preview = preview === 'corner' ? null : 'corner'; popElement(cornersPill); audio.happyChime(); draw(); };
-    clearBtn.onclick = () => { popElement(clearBtn); built = Array.from({ length: prebuilt }, (_, i) => i); done = false; confirm = null; preview = null; nextBtn.hidden = true; draw(); };
+    clearBtn.onclick = () => {
+      popElement(clearBtn);
+      audio.happyChime();
+      built = Array.from({ length: prebuilt }, (_, i) => i);
+      done = false;
+      confirm = null;
+      preview = null;
+      nextBtn.hidden = true;
+      banner.textContent = prebuilt ? `FINISH THE ${SHAPE_DEFS[kind].name.toUpperCase()}!` : `BUILD A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
+      draw();
+      void audio.sayText(`Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`, 'listening');
+    };
     nextBtn.onclick = () => { popElement(nextBtn); startRound(); };
 
     draw();
-    audio.sayText(`Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`, 'listening');
+    void audio.sayText(`Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`, 'listening');
   };
 
   startRound();
@@ -561,7 +581,7 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       nextBtn.hidden = false;
       audio.celebrateChime();
       burstElement(box, 22);
-      audio.sayText(`Yay! You built the ${puzzle.name}!`, 'happy');
+      void audio.sayText(`Yay! You built the ${puzzle.name}!`, 'happy');
     };
 
     const trySnap = (p: (typeof pieces)[number]) => {
@@ -569,15 +589,18 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       if (dist <= 52) {
         p.x = p.slotX; p.y = p.slotY; p.placed = true;
         audio.happyChime();
-        audio.sayId('shapes.puzzleFits');
-        checkDone();
+        if (pieces.every((x) => x.placed)) {
+          checkDone();
+        } else {
+          void audio.sayId('shapes.puzzleFits');
+        }
         return;
       }
       const nearOther = pieces.some((o) => o !== p && Math.hypot(p.x - o.slotX, p.y - o.slotY) <= 38);
       if (nearOther) {
         if (!recorded) { storage.recordSkill('compose_shapes', false); recorded = true; }
         audio.tryChime();
-        audio.sayId('shapes.puzzleWrongHole');
+        void audio.sayId('shapes.puzzleWrongHole');
       }
     };
 
@@ -720,9 +743,9 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
         labBox.innerHTML =
           `<svg viewBox="0 0 640 340">` +
           // Floor line
-          `<rect x="24" y="${FLOOR_Y}" width="592" height="28" rx="12" fill="#2A3875" stroke="#141B3D" stroke-width="6"/>` +
-          // Wooden ramp
-          `<polygon points="${RAMP_X0},${FLOOR_Y} ${RAMP_X0},${RAMP_Y0} ${RAMP_X1},${FLOOR_Y}" fill="#D99B52" stroke="#141B3D" stroke-width="6" stroke-linejoin="round"/>` +
+          `<rect x="24" y="${FLOOR_Y}" width="592" height="28" rx="12" fill="#1F2A5C" stroke="#141B3D" stroke-width="6"/>` +
+          // Candy space ramp
+          `<polygon points="${RAMP_X0},${FLOOR_Y} ${RAMP_X0},${RAMP_Y0} ${RAMP_X1},${FLOOR_Y}" fill="#9B5DE5" stroke="#141B3D" stroke-width="6" stroke-linejoin="round"/>` +
           `<line x1="${RAMP_X0}" y1="${RAMP_Y0}" x2="${RAMP_X1}" y2="${FLOOR_Y}" stroke="#FFC93C" stroke-width="5" stroke-linecap="round"/>` +
           showBase + dropArrow +
           `<g id="phys-solid" transform="translate(${x.toFixed(1)} ${y.toFixed(1)}) rotate(${rotDeg.toFixed(1)}) scale(${scaleX.toFixed(3)} ${scaleY.toFixed(3)})">${solidSvgInner}</g>` +

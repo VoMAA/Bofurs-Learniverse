@@ -186,7 +186,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   const side = document.createElement('div');
   side.className = 'space-panel build-side';
   const tray = document.createElement('div');
-  tray.className = 'build-tray';
+  tray.className = 'build-tray space-build-tray';
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
   nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
@@ -339,7 +339,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       storage.recordSkill('planet_order_8', mistakes === 0);
       audio.celebrateChime();
       burstElement(orrery, 22);
-      audio.sayText(winWithTreasure('Yay! You built the whole solar system!'), 'happy');
+      void audio.sayText(winWithTreasure('Yay! You built the whole solar system!'), 'happy');
       tray.hidden = true;
       nextBtn.hidden = false;
     };
@@ -353,15 +353,24 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       el.className = 'placed-planet';
       el.setAttribute('aria-label', p.name);
       el.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="">`;
-      el.addEventListener('click', () => { popElement(el); audio.sayText(p.fact, 'happy'); }, { signal: rSig });
+      el.addEventListener('click', () => { popElement(el); void audio.sayText(p.fact, 'happy'); }, { signal: rSig });
       placedLayer.appendChild(el);
       placedMap[p.id] = el;
       const pos = vistaPos(p, p.vistaAngle);
       placeDesign(el, pos.x, pos.y, p.vistaSize);
       audio.happyChime();
       burstElement(el, 12);
-      audio.sayText(p.fact, 'happy');
-      checkDone();
+      const isLast = Object.keys(placedMap).length >= buildSet.length;
+      if (isLast) {
+        tray.hidden = true;
+        nextBtn.hidden = false;
+        void audio.sayText(p.fact, 'happy').then((completed) => {
+          if (!completed || rSig.aborted) return;
+          checkDone();
+        });
+      } else {
+        void audio.sayText(p.fact, 'happy');
+      }
     };
 
     const attemptPlace = (id: string, clientX: number, clientY: number) => {
@@ -867,6 +876,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       sizeStage.className = 'size-stage';
       const sizeLine = document.createElement('div');
       sizeLine.className = 'size-line';
+      sizeLine.hidden = true;
       const nextRow = document.createElement('div');
       nextRow.className = 'action-row';
       const nextBtn = document.createElement('button');
@@ -874,12 +884,13 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
       nextRow.appendChild(nextBtn);
 
-      const scaleFactor = Math.min(1, (window.innerWidth - 80) / 860);
       shuffle(trio).forEach((p) => {
-        const d = Math.max(76, Math.round(p.sizeD * scaleFactor));
+        const sizeNorm = Math.max(0, Math.min(1, (p.sizeD - 112) / (320 - 112))).toFixed(3);
         const b = document.createElement('button');
-        b.type = 'button'; b.className = 'size-planet'; b.setAttribute('aria-label', p.name);
-        b.style.width = `${d}px`; b.style.height = `${d}px`;
+        b.type = 'button';
+        b.className = 'size-planet';
+        b.setAttribute('aria-label', p.name);
+        b.style.setProperty('--size-norm', sizeNorm);
         b.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="${p.name}">`;
         b.addEventListener('click', () => {
           if (done) return;
@@ -891,19 +902,24 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
             picks.push(p);
             if (orderMode) {
               b.classList.add('is-in-line');
+              sizeLine.hidden = false;
               const img = document.createElement('img');
               img.src = getAsset(p.assetId).path;
               img.alt = p.name;
-              img.style.width = `${Math.round(d * 0.65)}px`;
-              img.style.height = `${Math.round(d * 0.65)}px`;
+              img.className = 'size-line-planet';
+              img.style.setProperty('--size-norm', sizeNorm);
               sizeLine.appendChild(img);
             }
             if (!orderMode || picks.length === 3) {
               done = true;
+              if (orderMode) {
+                sizeStage.hidden = true;
+                sizeLine.classList.add('is-complete');
+              }
               storage.recordSkill('planet_traits', mistakes === 0);
               audio.celebrateChime();
-              burstElement(sizeStage, 20);
-              audio.sayText(
+              burstElement(orderMode ? sizeLine : sizeStage, 20);
+              void audio.sayText(
                 winWithTreasure(
                   orderMode
                     ? `You lined them up: ${sorted[0].name}, ${sorted[1].name}, and big ${sorted[2].name}!`
@@ -913,12 +929,12 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
               );
               nextBtn.hidden = false;
             } else {
-              audio.sayText(`${p.name}! Now pick the next bigger planet!`, 'happy');
+              void audio.sayText(`${p.name}! Now pick the next bigger planet!`, 'happy');
             }
           } else {
             mistakes++;
             wobbleElement(b);
-            audio.gentleTry(
+            void audio.gentleTry(
               orderMode
                 ? want.sizeD < p.sizeD ? `Smallest first! ${p.name} is too big to go next!` : `${p.name} comes later in the line!`
                 : tapTarget.sizeD > p.sizeD ? `${p.name} is smaller! Find the biggest planet!` : `${p.name} is bigger! Find the tiniest planet!`,
@@ -929,7 +945,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       });
 
       body.append(banner, sizeStage, sizeLine, nextRow);
-      audio.sayText(
+      void audio.sayText(
         orderMode ? 'Line them up from smallest to biggest!' : biggest ? 'Tap the BIGGEST planet!' : 'Tap the SMALLEST planet!',
         'thinking',
       );
@@ -977,7 +993,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       if (st.placed.length >= MAX_STATION_STICKERS) {
         st.placed.shift();
       }
-      st.placed.push({ kind, x: Math.min(95, Math.max(5, xPct)), y: Math.min(92, Math.max(8, yPct)) });
+      st.placed.push({ kind, x: Math.min(91, Math.max(9, xPct)), y: Math.min(89, Math.max(11, yPct)) });
       storage.save();
       selected = null;
       audio.happyChime();
@@ -985,30 +1001,20 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       if (scene.lastElementChild) burstElement(scene.lastElementChild, 10);
     };
 
-    const SHORT_LABELS: Record<string, string> = {
-      rocket: 'ROCKET',
-      bofur: 'BOFUR',
-      rover: 'ROVER',
-      satellite: 'SATELLITE',
-      'shooting-star': 'STAR',
-      constellation: 'CORGI',
-      'moon-buddy': 'MOON',
-    };
-
     STATION_TREASURES.forEach((item) => {
       const src = getAsset(item.assetId).path;
       const b = document.createElement('button');
       b.type = 'button';
       b.className = `station-item${selected === item.id ? ' is-selected' : ''}`;
-      const label = SHORT_LABELS[item.id] ?? item.name.toUpperCase();
-      b.innerHTML = `<img src="${src}" alt="${item.name}"><span>${label}</span>`;
+      b.setAttribute('aria-label', item.name);
+      b.innerHTML = `<img src="${src}" alt="${item.name}">`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
         popElement(b);
         selected = selected === item.id ? null : item.id;
         drawAll();
         audio.happyChime();
-        audio.sayText(`${item.name}! Tap the sky to place it!`, 'happy');
+        void audio.sayText(`${item.name}! Tap the sky to place it!`, 'happy');
       }, { signal: rSig });
 
       attachGhostDrag({
@@ -1016,7 +1022,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         canDrag: () => true,
         createGhost: () => {
           const g = document.createElement('div');
-          const gw = Math.round(item.w * 1.25);
+          const gw = Math.round(item.w * 1.15);
           g.style.width = `${gw}px`; g.style.height = `${gw}px`;
           g.innerHTML = `<img src="${src}" alt="">`;
           return g;
@@ -1038,7 +1044,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       if (!item) return;
       const el = document.createElement('div');
       el.className = 'station-placed';
-      el.style.width = `${Math.round(item.w * 1.25)}px`;
+      el.style.setProperty('--item-w', String(item.w));
       el.style.left = `${p.x}%`;
       el.style.top = `${p.y}%`;
       el.innerHTML = `<img src="${getAsset(item.assetId).path}" alt="${item.name}">`;

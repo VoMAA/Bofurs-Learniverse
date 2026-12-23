@@ -118,7 +118,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
     form.className = 'gu-name-form';
     const input = document.createElement('input');
     input.type = 'text';
-    input.maxLength = 10;
+    input.maxLength = 14;
     input.placeholder = 'Optional (e.g. Sam)';
     input.value = snap.customTraceName;
     input.className = 'gu-name-input';
@@ -133,7 +133,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       const saved = storage.setCustomTraceName(input.value);
       input.value = saved;
       audio.happyChime();
-      audio.sayText(
+      void audio.sayText(
         saved ? `Added ${saved} to Phonics Tracing!` : 'Cleared custom tracing name!',
         'happy',
       );
@@ -148,6 +148,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       storage.setCustomTraceName('');
       input.value = '';
       audio.happyChime();
+      void audio.sayText('Cleared custom tracing name!', 'happy');
     });
     form.append(input, saveBtn, clearNameBtn);
     nameSec.appendChild(form);

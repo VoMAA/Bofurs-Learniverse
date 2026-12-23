@@ -1,8 +1,30 @@
 /* Bofur's Learniverse — Unified Design Tokens & Base Stage
    Strictly follows docs/DESIGN_SYSTEM.md and DESIGN.md.
-   Zero external fonts or CDNs; 100% offline-ready.
-   @font-face and --bg-*-url vars are declared relative to index.html so
-   dev, preview, Capacitor Android, and subpath deployments all resolve identically. */
+   Zero external fonts or CDNs; 100% offline-ready. */
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka-SemiBold.woff2") format("woff2");
+  font-weight: 600;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka-Bold.woff2") format("woff2");
+  font-weight: 700;
+  font-style: normal;
+  font-display: block;
+}
+
+@font-face {
+  font-family: "Fredoka";
+  src: url("/fonts/Fredoka-Bold.woff2") format("woff2");
+  font-weight: 800;
+  font-style: normal;
+  font-display: block;
+}
 
 :root {
   --space: #141B3D;
@@ -13,6 +35,9 @@
   --mint: #4ECDC4;
   --grape: #9B5DE5;
   --sky: #4EA8FF;
+
+  --bg-space-url: url("/assets/bg/space-scene.webp");
+  --bg-city-url: url("/assets/shapes/city-bg.webp");
 
   --pill-radius: 999px;
   --panel-radius: 34px;
@@ -39,6 +64,19 @@
 *, *::before, *::after {
   box-sizing: border-box;
   caret-color: transparent;
+}
+
+button,
+input,
+select,
+textarea {
+  font-family: inherit;
+}
+
+button:focus-visible,
+[role="slider"]:focus-visible {
+  outline: 4px solid var(--sunny);
+  outline-offset: 4px;
 }
 
 input[type="text"],
