@@ -23,12 +23,13 @@ import {
   RGB_TARGETS,
   type RgbTuple,
 } from '../src/data/coloursData';
-import { ROLL_SOLIDS, STAMP_SOLIDS } from '../src/data/shapesData';
+import { ROLL_SOLIDS, STAMP_SOLIDS, stampSolidSVG } from '../src/data/shapesData';
+import { SPACE_PLANETS } from '../src/data/spaceData';
 import { advanceFrontier, evaluateStrokeStats, FRONTIER_LOOK, guideCells } from '../src/worlds/phonics/Tracer';
 import { parseHash, formatRoute } from '../src/core/router';
 import { hitTestTargets, type DropTarget } from '../src/core/drag';
 import { audio, normalizeSpokenText } from '../src/core/audio';
-import { sanitizeTraceName, storage } from '../src/core/storage';
+import { ALL_SKILLS, sanitizeTraceName, storage } from '../src/core/storage';
 import { numberToWords } from '../src/core/utils';
 import { makeMultiplicationGate } from '../src/ui/TopBar';
 
@@ -209,15 +210,15 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
     return p;
   };
 
-  it('provides focused palettes for Mix (4), Draw (12), Colouring Pages (8), RGB presets (16) and targets (20)', () => {
+  it('provides focused palettes for Mix (4), Draw (12), Colouring Pages (8), RGB presets (8) and targets (16)', () => {
     expect(PAINTS).toHaveLength(4);
     expect(PAINTS.map((p) => p.name)).toEqual(['Red', 'Yellow', 'Blue', 'Green']);
     expect(DRAW_PALETTE).toHaveLength(12);
     expect(COLOURING_PAGES).toHaveLength(8);
-    expect(RGB_PRESETS).toHaveLength(16);
+    expect(RGB_PRESETS).toHaveLength(8);
     expect(RGB_PRESETS).toContainEqual([0, 0, 0]);
     expect(RGB_PRESETS).toContainEqual([255, 255, 255]);
-    expect(RGB_TARGETS).toHaveLength(20);
+    expect(RGB_TARGETS).toHaveLength(16);
   });
 
   it('mixes all 6 two-paint pairs of Red, Yellow, Blue, and Green accurately', () => {
@@ -327,7 +328,7 @@ describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
     expect(formatRoute({ world: 'counting', view: 'hop', param: 'compare' })).toBe('#counting/hop/compare');
   });
 
-  it('models accurate multi-property 3D solid physics and all 4 core 2D stamp footprints', () => {
+  it('models accurate multi-property 3D solid physics, 3-vertex triangular prism, planet sizes, and active skills', () => {
     expect(ROLL_SOLIDS.sphere.behaviours).toEqual(['ROLL']);
     expect(ROLL_SOLIDS.cube.behaviours).toEqual(['STACK', 'SLIDE']);
     expect(ROLL_SOLIDS.cylinder.behaviours).toEqual(['ROLL', 'STACK', 'SLIDE']);
@@ -335,6 +336,29 @@ describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
     expect(new Set(STAMP_SOLIDS.map((s) => s.face))).toEqual(
       new Set(['circle', 'square', 'rectangle', 'triangle']),
     );
+    // Triangular prism top face must have exactly 3 vertices (never a 4-sided cube top!)
+    const tpPolys = Array.from(stampSolidSVG('triangular-prism').matchAll(/points="([^"]+)"/g)).map((m) =>
+      m[1].trim().split(/\s+/).length,
+    );
+    expect(tpPolys).toEqual([4, 4, 3]);
+
+    // Calibrated planet sizeD order: Mercury < Mars < Venus < Earth < Neptune < Uranus < Saturn < Jupiter
+    const bySize = SPACE_PLANETS.slice().sort((a, b) => a.sizeD - b.sizeD).map((p) => p.id);
+    expect(bySize).toEqual(['mercury', 'mars', 'venus', 'earth', 'neptune', 'uranus', 'saturn', 'jupiter']);
+
+    // RGB presets include true 0/255 additive primaries, secondaries, White [255,255,255], and Black [0,0,0]
+    expect(RGB_PRESETS).toContainEqual([255, 0, 0]);
+    expect(RGB_PRESETS).toContainEqual([0, 255, 0]);
+    expect(RGB_PRESETS).toContainEqual([0, 0, 255]);
+    expect(RGB_PRESETS).toContainEqual([255, 255, 255]);
+    expect(RGB_PRESETS).toContainEqual([0, 0, 0]);
+
+    // Dedicated place_value_skip and colour_mixing skills exist, with zero dead ghost skills
+    expect('place_value_skip' in ALL_SKILLS).toBe(true);
+    expect('colour_mixing' in ALL_SKILLS).toBe(true);
+    expect('space_objects' in ALL_SKILLS).toBe(false);
+    expect('spatial_positions' in ALL_SKILLS).toBe(false);
+    expect('sun_earth_moon' in ALL_SKILLS).toBe(false);
   });
 
   it('generates adult-level multiplication parental gate with 4 unique choices', () => {
@@ -496,8 +520,8 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       // Counting
       ['Yes, 5!', 'cnt-win-5'],
       ['Yes, 14!', 'cnt-win-14'],
-      ['That is 3. Tap 3!'],
-      ['That is 12. Tap 12!', 'mk-tap-12'],
+      ['Look for 3! Tap 3!'],
+      ['Look for 12! Tap 12!', 'mk-tap-12'],
       ['Let’s make 5! How many spaceships are in the glowing red box?'],
       ['2 in the red box! Now how many are in the glowing blue box?'],
       ['Hooray! 3 and 2 make 5!'],
@@ -545,8 +569,10 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['Drag each shape into its matching spot!', 'sh-puzzle-intro'],
       ['Yay! You built the sailboat!', 'sh-puz-win-sailboat'],
       ['Will it roll, stack, or slide?', 'sh-roll-stack-slide'],
-      ['Yes! Stamping it makes a circle!', 'sh-stamp-win-circle'],
-      ['Yes! Stamping it makes a triangle!', 'sh-stamp-win-triangle'],
+      ['Blocks can’t stack on a cone’s pointy top — try another button!', 'sh-roll-try-cone-stack'],
+      ['Yes! Stamping a cylinder makes a circle!', 'sh-stamp-win-cylinder'],
+      ['Yes! Stamping a rectangular prism makes a rectangle!', 'sh-stamp-win-cuboid'],
+      ['Yes! Stamping a triangular prism makes a triangle!', 'sh-stamp-win-triangular-prism'],
       // Memory
       ['Zed!', 'ltr-z'],
       ['6!', 'num-6'],

@@ -340,21 +340,18 @@ export const DRAW_PALETTE: ReadonlyArray<{ hex: string; name: string }> = [
   { hex: '#2C2938', name: 'Black' },
 ];
 
-/** 16 vibrant RGB Light Lab quick-tap presets (2 clean rows of 8) */
+/** 8 chunky additive-light quick-tap presets (true 0/255 primaries, secondaries, White & Black) */
 export const RGB_PRESETS: readonly RgbTuple[] = [
-  [255, 45, 45], [255, 138, 0], [255, 196, 36], [255, 222, 0],
-  [120, 230, 32], [46, 204, 64], [94, 220, 198], [0, 212, 240],
-  [72, 168, 255], [42, 118, 255], [78, 42, 206], [155, 86, 228],
-  [236, 42, 186], [255, 128, 178], [255, 255, 255], [0, 0, 0],
+  [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0],
+  [0, 255, 255], [255, 0, 255], [255, 255, 255], [0, 0, 0],
 ];
 
-/** 20 diverse RGB Copy-Me targets covering primaries, secondaries, pastels & jewel tones */
+/** 16 diverse RGB Copy-Me targets using true additive primaries/secondaries plus distinct jewel tones */
 export const RGB_TARGETS: readonly RgbTuple[] = [
-  [255, 45, 45], [255, 107, 107], [255, 138, 0], [255, 198, 156],
-  [255, 222, 0], [120, 230, 32], [46, 204, 64], [152, 236, 148],
-  [32, 128, 52], [94, 220, 198], [0, 212, 240], [16, 136, 140],
-  [72, 168, 255], [42, 118, 255], [78, 42, 206], [155, 86, 228],
-  [202, 164, 252], [236, 42, 186], [255, 128, 178], [140, 86, 46],
+  [255, 0, 0], [0, 255, 0], [0, 0, 255], [255, 255, 0],
+  [0, 255, 255], [255, 0, 255], [255, 138, 0], [255, 107, 107],
+  [120, 230, 32], [94, 220, 198], [72, 168, 255], [155, 86, 228],
+  [255, 128, 178], [202, 164, 252], [32, 128, 52], [255, 255, 255],
 ];
 
 export interface ColouringPage {

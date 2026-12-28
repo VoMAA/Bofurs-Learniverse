@@ -303,9 +303,9 @@
 
 .sky-window img { width: clamp(100px, 14dvh, 150px); display: block; filter: drop-shadow(0 0 18px rgba(255, 201, 60, 0.45)); }
 .spin-hold-btn {
-  min-height: 50px;
-  padding: 8px 18px;
-  font-size: clamp(18px, 1.55vw, 21px);
+  min-height: 68px;
+  padding: 10px 22px;
+  font-size: clamp(22px, 2vw, 27px);
   white-space: nowrap;
   width: 100%;
 }
@@ -318,6 +318,9 @@
   max-width: 94%;
   white-space: normal;
   padding: 10px 26px;
+}
+.det-clue-btn {
+  cursor: pointer;
 }
 
 .det-choices {
@@ -371,7 +374,9 @@
 }
 
 .det-planet .toy-pill { position: relative; z-index: 2; }
-.det-planet.is-right img { filter: drop-shadow(0 0 30px rgba(255, 201, 60, 0.96)); }
+.det-planet.is-right img,
+.det-planet.is-hint img,
+.size-planet.is-hint img { filter: drop-shadow(0 0 28px rgba(255, 201, 60, 0.96)); }
 
 /* Sort & Size */
 .sort-stage { display: flex; justify-content: center; align-items: center; min-height: clamp(128px, 20dvh, 180px); }
@@ -429,10 +434,10 @@
 .space-sort-bin {
   cursor: pointer;
   font-family: inherit;
-  padding: 14px;
+  padding: 12px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
   align-items: center;
   transition: transform 0.15s ease, box-shadow 0.15s ease;
 }
@@ -451,9 +456,12 @@
 .space-sort-bin:active { transform: translateY(3px) scale(0.98); }
 .space-sort-bin.is-over,
 .space-sort-bin.is-hint { outline: 6px solid var(--sunny); outline-offset: -4px; box-shadow: 0 0 28px rgba(255, 201, 60, 0.48); }
+.bin-emblem { display: flex; align-items: center; justify-content: center; flex: none; }
+.bin-emblem img { width: clamp(44px, 6.2dvh, 62px); height: clamp(44px, 6.2dvh, 62px); object-fit: contain; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.4)); }
+.bin-emblem--giant img { width: clamp(58px, 8.2dvh, 84px); height: clamp(58px, 8.2dvh, 84px); }
 .bin-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .bin-items { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; flex: 1 1 auto; }
-.bin-items img { width: clamp(50px, 6.5dvh, 64px); height: clamp(50px, 6.5dvh, 64px); object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.36)); }
+.bin-items img { width: clamp(44px, 5.8dvh, 58px); height: clamp(44px, 5.8dvh, 58px); object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.36)); }
 
 .size-stage {
   flex: 1 1 auto;

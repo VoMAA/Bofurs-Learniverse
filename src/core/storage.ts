@@ -44,22 +44,22 @@ export const ALL_SKILLS = {
   subitizing_5: { world: 'counting', label: 'Quick-peek subitizing (1–5)' },
   bonds_5: { world: 'counting', label: 'Number bonds to 5' },
   bonds_10: { world: 'counting', label: 'Number bonds to 10' },
-  counting_on_back: { world: 'counting', label: 'Counting on & backward' },
+  counting_on_back: { world: 'counting', label: 'Number line hopping (forward & back)' },
+  place_value_skip: { world: 'counting', label: 'Skip counting & place value (+1, +5, +10, +100)' },
   compare_sets: { world: 'counting', label: 'More, fewer, same' },
   teens_11_20: { world: 'counting', label: 'Teen numbers (11–20)' },
   // Space
-  sun_earth_moon: { world: 'space', label: 'Sun, Earth & Moon' },
   day_night_rotation: { world: 'space', label: 'Day & night (Earth spins)' },
   planet_order_8: { world: 'space', label: 'Planet order from the Sun' },
   planet_traits: { world: 'space', label: 'Planet detective traits' },
-  rocky_vs_giant: { world: 'space', label: 'Rocky vs. giant & sizes' },
-  space_objects: { world: 'space', label: 'Moon shapes, comets & rocks' },
+  rocky_vs_giant: { world: 'space', label: 'Rocky vs. giant & planet sizes' },
+  // Colours
+  colour_mixing: { world: 'colours', label: 'Colour mixing & light lab' },
   // Shapes
   shapes_2d_varied: { world: 'shapes', label: '2D shapes (circle, triangle, square, rectangle)' },
   attributes_sides_corners: { world: 'shapes', label: 'Sides & corners' },
   compose_shapes: { world: 'shapes', label: 'Building & shape puzzles' },
-  shapes_3d_solid: { world: 'shapes', label: '3D solids (roll, stack, stamp)' },
-  spatial_positions: { world: 'shapes', label: 'Above, below, beside, inside' },
+  shapes_3d_solid: { world: 'shapes', label: '3D solids (roll, stack, slide, stamp)' },
   // Memory
   memory_matching: { world: 'memory', label: 'Space memory matching' },
 } as const;

@@ -95,6 +95,34 @@
   line-height: 1.15;
 }
 
+@keyframes cta-ready-pulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow:
+      inset 0 6px 0 rgba(255, 246, 229, 0.55),
+      0 8px 0 rgba(0, 0, 0, 0.28),
+      0 0 18px 4px rgba(255, 201, 60, 0.72);
+  }
+  50% {
+    transform: scale(1.05);
+    box-shadow:
+      inset 0 6px 0 rgba(255, 246, 229, 0.7),
+      0 8px 0 rgba(0, 0, 0, 0.28),
+      0 0 28px 9px rgba(255, 201, 60, 0.95);
+  }
+}
+
+.toy-pill.is-cta-ready {
+  outline: 4px solid var(--sunny);
+  outline-offset: 2px;
+  animation: cta-ready-pulse 1.5s ease-in-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .toy-pill.is-cta-ready { animation: none; }
+}
+body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
+
 /* ---- Luminous Velvet Cosmic Glass Stage (replaces flat opaque boxes) ---- */
 .space-panel {
   background:

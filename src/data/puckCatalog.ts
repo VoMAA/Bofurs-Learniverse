@@ -11,7 +11,7 @@
 import { BOFUR_LINES } from './bofurVoice';
 import { DRAW_PALETTE, PAINTS, RAINBOW_BANDS } from './coloursData';
 import { ALPHABET_ORDER, DEFAULT_TRACE_WORDS, PHONICS_LETTERS, PHONICS_WORDS } from './phonicsData';
-import { ROLL_SOLIDS, SHAPE_DEFS, SHAPE_PUZZLES } from './shapesData';
+import { ROLL_SOLIDS, SHAPE_DEFS, SHAPE_PUZZLES, STAMP_SOLIDS } from './shapesData';
 import { SPACE_PLANETS } from './spaceData';
 
 export interface PuckClipSpec {
@@ -260,10 +260,10 @@ function buildCatalog(): PuckClipSpec[] {
   }
   for (let n = 1; n <= 9; n++) {
     add(`mk-blue-${n}`, `${n} in the red box! Now how many are in the glowing blue box?`, STYLE_CURIOUS);
-    add(`mk-tap-${n}`, `That is ${n}. Tap ${n}!`, STYLE_GENTLE);
+    add(`mk-tap-${n}`, `Look for ${n}! Tap ${n}!`, STYLE_GENTLE);
   }
   for (let n = 10; n <= 20; n++) {
-    add(`mk-tap-${n}`, `That is ${n}. Tap ${n}!`, STYLE_BOFUR);
+    add(`mk-tap-${n}`, `Look for ${n}! Tap ${n}!`, STYLE_BOFUR);
   }
   for (const total of [5, 10]) {
     for (const plural of ['moons', 'rockets', 'stars', 'spaceships']) {
@@ -385,12 +385,18 @@ function buildCatalog(): PuckClipSpec[] {
   }
   add('sh-roll-stack-slide', 'Will it roll, stack, or slide?', STYLE_CURIOUS);
   add('sh-roll-try-flat', 'Flat faces stack and slide — try another button!', STYLE_GENTLE);
-  add('sh-roll-try-curved', 'Curved sides can’t stack flat — try another button!', STYLE_GENTLE);
+  add('sh-roll-try-sphere-slide', 'A sphere has no flat face to slide on — try another button!', STYLE_GENTLE);
+  add('sh-roll-try-sphere-stack', 'A sphere is curved all over, so it can’t stack — try another button!', STYLE_GENTLE);
+  add('sh-roll-try-cone-stack', 'Blocks can’t stack on a cone’s pointy top — try another button!', STYLE_GENTLE);
   for (const [solidId, spec] of Object.entries(ROLL_SOLIDS)) {
     add(`sh-why-${solidId}`, spec.why, STYLE_CHEERFUL);
   }
-  for (const face of ['circle', 'square', 'rectangle', 'triangle'] as const) {
-    add(`sh-stamp-win-${face}`, `Yes! Stamping it makes a ${face}!`, STYLE_BOFUR);
+  for (const st of STAMP_SOLIDS) {
+    add(
+      `sh-stamp-win-${slug(st.solid)}`,
+      `Yes! Stamping a ${st.label} makes a ${st.face}!`,
+      STYLE_BOFUR,
+    );
   }
 
   return clips;

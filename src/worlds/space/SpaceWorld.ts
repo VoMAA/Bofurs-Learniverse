@@ -185,7 +185,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
   tray.className = 'build-tray space-build-tray';
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
-  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
   nextBtn.textContent = 'NEXT ➜';
   nextBtn.hidden = true;
   side.append(tray, nextBtn);
@@ -392,6 +392,14 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
         return;
       }
       mistakes++;
+      wobbleElement(tray.querySelector(`[data-tray="${id}"]`));
+      const targetRing = orbitCircles[id];
+      if (targetRing) {
+        targetRing.setAttribute('stroke', '#FFC93C');
+        targetRing.setAttribute('stroke-width', '7');
+        targetRing.removeAttribute('stroke-dasharray');
+        window.setTimeout(() => { if (!rSig.aborted) clearOrbitHover(); }, 950);
+      }
       const farther = dist < p.vistaR;
       const hintSpoken = farther ? 'Try a ring farther out!' : 'Try a ring closer to the Sun!';
       void audio.gentleTry(hintSpoken, hintSpoken, {
@@ -484,12 +492,12 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   skyLabel.className = 'toy-pill toy-pill--sunny toy-pill--sm toy-pill--banner';
   const holdBtn = document.createElement('button');
   holdBtn.type = 'button';
-  holdBtn.className = 'toy-pill toy-pill--coral toy-pill--sm spin-hold-btn';
-  holdBtn.textContent = 'HOLD TO SPIN ↺';
+  holdBtn.className = 'toy-pill toy-pill--coral toy-pill--action spin-hold-btn';
+  holdBtn.textContent = 'SPIN ↺';
   holdBtn.style.touchAction = 'none';
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
-  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--sm';
+  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
   nextBtn.textContent = 'NEXT ➜';
   nextBtn.hidden = true;
   skyWin.append(skyImg, skyLabel, holdBtn, nextBtn);
@@ -503,6 +511,8 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   let holding = false;
   let dragPid: number | null = null;
   let moved = 0;
+  let pressMovedStart = 0;
+  let impulseRemaining = 0;
   let dwell = 0;
   let isDay = true;
   let lastTs = 0;
@@ -534,7 +544,7 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   };
 
   const startRound = () => {
-    done = false; dwell = 0; moved = 0;
+    done = false; dwell = 0; moved = 0; impulseRemaining = 0;
     holdBtn.hidden = false;
     nextBtn.hidden = true;
     target = roundCount === 0 ? (Math.random() < 0.5 ? 'night' : 'day') : target === 'night' ? 'day' : 'night';
@@ -561,7 +571,6 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     holdBtn.hidden = true;
     nextBtn.hidden = false;
     storage.recordSkill('day_night_rotation', true);
-    storage.recordSkill('sun_earth_moon', true);
     audio.celebrateChime();
     burstElement(earthWrap, 22);
     void audio.sayText(
@@ -600,6 +609,8 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     audio.ensureAudio();
     ev.preventDefault();
     dragPid = ev.pointerId;
+    pressMovedStart = moved;
+    impulseRemaining = 0;
     lastAngle = pointerAngle(ev);
     try { earthWrap.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
   }, { signal });
@@ -628,7 +639,13 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     try { if (earthWrap.hasPointerCapture(ev.pointerId)) earthWrap.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
     dragPid = null;
     lastAngle = null;
-    if (!cancelled) releaseCheck();
+    if (!cancelled) {
+      if (moved - pressMovedStart < 18 && !done) {
+        impulseRemaining = prefersReducedMotion() ? 60 : 75;
+      } else {
+        releaseCheck();
+      }
+    }
   };
   earthWrap.addEventListener('pointerup', (ev) => endEarthDrag(ev, false), { signal });
   earthWrap.addEventListener('pointercancel', (ev) => endEarthDrag(ev, true), { signal });
@@ -640,6 +657,8 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     audio.ensureAudio();
     ev.preventDefault();
     holdPid = ev.pointerId;
+    pressMovedStart = moved;
+    impulseRemaining = 0;
     holding = true;
     popElement(holdBtn);
     try { holdBtn.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
@@ -650,7 +669,13 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     holdPid = null;
     if (holding) {
       holding = false;
-      if (!cancelled) releaseCheck();
+      if (!cancelled) {
+        if (moved - pressMovedStart < 25 && !done) {
+          impulseRemaining = prefersReducedMotion() ? 60 : 75;
+        } else {
+          releaseCheck();
+        }
+      }
     }
   };
   holdBtn.addEventListener('pointerup', (ev) => endHold(ev, false), { signal });
@@ -669,6 +694,16 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
       angle = (angle - step + 360) % 360;
       moved += step;
       updateVisual(false);
+    } else if (impulseRemaining > 0 && !done) {
+      const step = Math.min(impulseRemaining, 170 * dt);
+      impulseRemaining -= step;
+      angle = (angle - step + 360) % 360;
+      moved += step;
+      updateVisual(false);
+      if (impulseRemaining <= 0.1) {
+        impulseRemaining = 0;
+        releaseCheck();
+      }
     }
     if (!done && (target === 'day') === isDay && moved > 30) {
       dwell += dt;
@@ -686,15 +721,16 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
 function renderDetective(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('WHO AM I?', 'grape', 'Listen closely to my planet clue!', signal));
 
-  const cluePill = document.createElement('div');
-  cluePill.className = 'toy-pill toy-pill--grape toy-pill--banner det-clue';
+  const cluePill = document.createElement('button');
+  cluePill.type = 'button';
+  cluePill.className = 'toy-pill toy-pill--grape det-clue det-clue-btn';
   const choicesRow = document.createElement('div');
   choicesRow.className = 'det-choices';
   const nextRow = document.createElement('div');
   nextRow.className = 'action-row';
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
-  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
   nextBtn.textContent = 'NEXT ➜';
   nextBtn.hidden = true;
   nextRow.appendChild(nextBtn);
@@ -710,11 +746,21 @@ function renderDetective(stage: HTMLElement, signal: AbortSignal): void {
     cluePill.textContent = target.clue;
     let mistakes = 0;
     let done = false;
+    let targetBtn: HTMLButtonElement | null = null;
+    cluePill.onclick = () => {
+      if (done) return;
+      popElement(cluePill);
+      void audio.sayText(target.clue, 'thinking', {
+        id: `sp-clue-${target.id}`,
+        bubbleText: `Who am I? ${target.clue}`,
+      });
+    };
 
     choices.forEach((p) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'det-planet';
+      if (p.id === target.id) targetBtn = b;
       b.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="${p.name}"><span class="toy-pill toy-pill--sunny toy-pill--sm">${p.name.toUpperCase()}</span>`;
       b.addEventListener('click', () => {
         if (done) return;
@@ -731,6 +777,7 @@ function renderDetective(stage: HTMLElement, signal: AbortSignal): void {
         } else {
           mistakes++;
           wobbleElement(b);
+          if (mistakes >= 2 && targetBtn) targetBtn.classList.add('is-hint');
           const hintSpoken = `Look for ${target.trait}!`;
           void audio.gentleTry(hintSpoken, hintSpoken, {
             id: `sp-det-hint-${target.id}`,
@@ -791,11 +838,11 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
 
       const binRocky = document.createElement('button');
       binRocky.type = 'button'; binRocky.className = 'space-panel space-sort-bin space-sort-bin--rocky';
-      binRocky.innerHTML = '<span class="bin-head"><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">SMALL &amp; ROCKY</span></span><span class="bin-items"></span>';
+      binRocky.innerHTML = `<span class="bin-emblem"><img src="${getAsset('space-asteroid').path}" alt="" draggable="false"></span><span class="bin-head"><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">SMALL &amp; ROCKY</span></span><span class="bin-items"></span>`;
 
       const binGiant = document.createElement('button');
       binGiant.type = 'button'; binGiant.className = 'space-panel space-sort-bin space-sort-bin--giant';
-      binGiant.innerHTML = '<span class="bin-head"><span class="toy-pill toy-pill--grape toy-pill--sm toy-pill--banner">GIANT GAS &amp; ICE</span></span><span class="bin-items"></span>';
+      binGiant.innerHTML = `<span class="bin-emblem bin-emblem--giant"><img src="${getAsset('planet-space').path}" alt="" draggable="false"></span><span class="bin-head"><span class="toy-pill toy-pill--grape toy-pill--sm toy-pill--banner">GIANT GAS &amp; ICE</span></span><span class="bin-items"></span>`;
 
       bins.append(binRocky, binGiant);
 
@@ -804,7 +851,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       const nextRow = document.createElement('div');
       nextRow.className = 'action-row';
       const nextBtn = document.createElement('button');
-      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
+      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
       nextRow.appendChild(nextBtn);
 
@@ -901,14 +948,16 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       binGiant.addEventListener('click', () => { popElement(binGiant); answer('giant'); }, { signal: sSig });
       nextItem();
     } else {
-      // BIGGEST LINE-UP
-      const trio = [
-        pick([planetById('mercury')!, planetById('mars')!]),
-        pick([planetById('venus')!, planetById('earth')!]),
-        pick([planetById('jupiter')!, planetById('saturn')!]),
+      // BIGGEST LINE-UP — samples 3 distinct size tiers across all 8 planets (including Uranus & Neptune!)
+      const tiers: PlanetInfo[][] = [
+        [planetById('mercury')!, planetById('mars')!],
+        [planetById('venus')!, planetById('earth')!],
+        [planetById('neptune')!, planetById('uranus')!],
+        [planetById('saturn')!, planetById('jupiter')!],
       ];
+      const trio = sample(tiers, 3).map((tier) => pick(tier));
       const sorted = trio.slice().sort((a, b) => a.sizeD - b.sizeD);
-      const orderMode = storage.levelOf('planet_traits') >= 2 && Math.random() < 0.6;
+      const orderMode = storage.levelOf('rocky_vs_giant') >= 2 && Math.random() < 0.6;
       const biggest = Math.random() < 0.5;
       const tapTarget = biggest ? sorted[2] : sorted[0];
       const picks: PlanetInfo[] = [];
@@ -917,7 +966,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
 
       const banner = document.createElement('div');
       banner.className = 'toy-pill toy-pill--sunny toy-pill--banner det-clue';
-      banner.textContent = orderMode ? 'SMALLEST FIRST — LINE THEM UP!' : biggest ? 'TAP THE BIGGEST!' : 'TAP THE SMALLEST!';
+      banner.textContent = orderMode ? '• ● ⬤  SMALLEST FIRST!' : biggest ? '⬤  TAP THE BIGGEST!' : '•  TAP THE SMALLEST!';
 
       const sizeStage = document.createElement('div');
       sizeStage.className = 'size-stage';
@@ -927,10 +976,11 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
       const nextRow = document.createElement('div');
       nextRow.className = 'action-row';
       const nextBtn = document.createElement('button');
-      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
+      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
       nextRow.appendChild(nextBtn);
 
+      const planetBtnMap = new Map<string, HTMLButtonElement>();
       shuffle(trio).forEach((p) => {
         const sizeNorm = Math.max(0, Math.min(1, (p.sizeD - 112) / (320 - 112))).toFixed(3);
         const b = document.createElement('button');
@@ -939,10 +989,12 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
         b.setAttribute('aria-label', p.name);
         b.style.setProperty('--size-norm', sizeNorm);
         b.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="${p.name}">`;
+        planetBtnMap.set(p.id, b);
         b.addEventListener('click', () => {
           if (done) return;
           popElement(b);
           const want = orderMode ? sorted[picks.length] : tapTarget;
+          planetBtnMap.forEach((btn) => btn.classList.remove('is-hint'));
           if (p.id === want.id) {
             audio.happyChime();
             burstElement(b, 12);
@@ -963,7 +1015,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
                 sizeStage.hidden = true;
                 sizeLine.classList.add('is-complete');
               }
-              storage.recordSkill('planet_traits', mistakes === 0);
+              storage.recordSkill('rocky_vs_giant', mistakes === 0);
               audio.celebrateChime();
               burstElement(orderMode ? sizeLine : sizeStage, 20);
               if (orderMode) {
@@ -984,6 +1036,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
           } else {
             mistakes++;
             wobbleElement(b);
+            planetBtnMap.get(want.id)?.classList.add('is-hint');
             audio.tryChime();
             if (orderMode && mistakes === 1) {
               void audio.sayText('Smallest first!', 'try-again', { id: 'sp-smallest-first' });

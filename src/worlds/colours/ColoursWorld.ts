@@ -150,7 +150,6 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     paintBtns.forEach((btn, i) => {
       const p = PAINTS[i];
       btn.classList.toggle('is-chosen', chosen.includes(p));
-      btn.classList.toggle('is-full', chosen.length >= 2 && !chosen.includes(p));
     });
 
     slotsEl.innerHTML = '';
@@ -206,6 +205,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
           silentBubbleOnly: true,
         });
       } else {
+        storage.recordSkill('colour_mixing', true);
         const names = chosen.map((p) => p.name).join(' and ');
         const mixId = `col-mix-${res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
         void audio.sayText(`${names} make ${res.name}!`, 'happy', { id: mixId });
@@ -235,14 +235,14 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
         updateView(false);
         return;
       }
-      if (chosen.length < 2) {
-        chosen.push(p);
-        burstElement(btn, 8);
-        updateView(true);
+      if (chosen.length >= 2) {
+        // Start a fresh 2-paint mix seamlessly when tapping a new paint after finishing one
+        chosen = [p];
       } else {
-        audio.tryChime();
-        void audio.sayId('colours.mixFull', { silentBubbleOnly: true });
+        chosen.push(p);
       }
+      burstElement(btn, 8);
+      updateView(true);
     }, { signal });
 
     attachGhostDrag({
@@ -264,11 +264,10 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
           return;
         }
         if (chosen.length >= 2) {
-          audio.tryChime();
-          void audio.sayId('colours.mixFull', { silentBubbleOnly: true });
-          return;
+          chosen = [p];
+        } else {
+          chosen.push(p);
         }
-        chosen.push(p);
         burstElement(bowl, 10);
         updateView(true);
       },
@@ -1094,12 +1093,13 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     input.type = 'range'; input.min = '0'; input.max = '255'; input.value = String(init);
     input.className = `rgb-slider rgb-slider-${ch}`;
     input.setAttribute('aria-label', label);
-    const val = document.createElement('span');
-    val.className = 'rgb-value';
-    val.textContent = String(init);
-    row.append(letter, input, val);
+    const pips = document.createElement('span');
+    pips.className = `rgb-pips rgb-pips-${ch}`;
+    pips.setAttribute('aria-hidden', 'true');
+    pips.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
+    row.append(letter, input, pips);
     slidersPanel.appendChild(row);
-    return { input, val };
+    return { input, pips, letter };
   };
 
   const rRow = makeRow('r', 255, 'Red');
@@ -1140,33 +1140,46 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
 
   const currentRgb = (): RgbTuple => [Number(rRow.input.value), Number(gRow.input.value), Number(bRow.input.value)];
 
+  const syncPips = (row: { pips: HTMLElement; letter: HTMLElement }, val: number) => {
+    const lit = val === 0 ? 0 : Math.max(1, Math.round((val / 255) * 5));
+    row.pips.querySelectorAll('i').forEach((pip, idx) => {
+      pip.classList.toggle('is-lit', idx < lit);
+    });
+    row.letter.style.opacity = val === 0 ? '0.62' : '1';
+  };
+
   const update = (announce: boolean) => {
     const rgb = currentRgb();
-    rRow.val.textContent = String(rgb[0]);
-    gRow.val.textContent = String(rgb[1]);
-    bRow.val.textContent = String(rgb[2]);
+    syncPips(rRow, rgb[0]);
+    syncPips(gRow, rgb[1]);
+    syncPips(bRow, rgb[2]);
     bigBlob.style.background = rgbCss(rgb);
     const name = nearestColourName(rgb);
+    const targetName = nearestColourName(targetRgb);
     namePill.textContent = `${name.toUpperCase()}!`;
     namePill.style.background = rgbCss(rgb);
     namePill.style.color = textOn(rgb);
 
     const close =
-      Math.abs(rgb[0] - targetRgb[0]) < 42 &&
-      Math.abs(rgb[1] - targetRgb[1]) < 42 &&
-      Math.abs(rgb[2] - targetRgb[2]) < 42;
+      name === targetName &&
+      Math.abs(rgb[0] - targetRgb[0]) < 46 &&
+      Math.abs(rgb[1] - targetRgb[1]) < 46 &&
+      Math.abs(rgb[2] - targetRgb[2]) < 46;
     const justMatched = close && !celebrated;
     if (justMatched) {
       celebrated = true;
+      storage.recordSkill('colour_mixing', true);
+      newTargetBtn.classList.add('is-cta-ready');
       popElement(bigBlob);
       burstElement(bigBlob, 22);
       audio.celebrateChime();
       void audio.sayText('Yay! You matched the colour!', 'happy', {
         id: 'col-rgb-win',
-        bubbleText: `Yay! You matched ${nearestColourName(targetRgb)}! Tap New Colour for another!`,
+        bubbleText: `Yay! You matched ${targetName}! Tap New Colour for another!`,
       });
     } else if (!close) {
       celebrated = false;
+      newTargetBtn.classList.remove('is-cta-ready');
     }
     if (announce && !justMatched) {
       void audio.sayText(`${name}!`, 'happy', { id: colId(name) });
@@ -1204,6 +1217,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     );
     targetRgb = pick(candidates.length ? candidates : RGB_TARGETS);
     celebrated = false;
+    newTargetBtn.classList.remove('is-cta-ready');
     targetBtn.style.background = rgbCss(targetRgb);
     update(false);
     if (announce) {

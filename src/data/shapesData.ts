@@ -204,11 +204,11 @@ export function stampSolidSVG(kind: SolidKind): string {
     );
   }
   if (kind === 'triangular-prism') {
-    // Upright triangular prism standing on its flat triangular base!
+    // Upright triangular prism standing on its flat 3-sided triangular base (true 3-vertex top triangle + 2 rectangular front faces)
     return (
-      `<polygon class="solid-face" points="-50,48 -50,-32 6,-10 6,58" fill="${SHAPE_FILLS.sky}"/>` +
-      `<polygon class="solid-face" points="6,58 6,-10 54,-32 54,48" fill="${SHAPE_FILLS.grape}"/>` +
-      `<polygon class="solid-face" points="6,-10 -50,-32 2,-56 54,-32" fill="${SHAPE_FILLS.sunny}"/>`
+      `<polygon class="solid-face" points="-52,48 -52,-24 12,-4 12,60" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="12,60 12,-4 52,-34 52,38" fill="${SHAPE_FILLS.grape}"/>` +
+      `<polygon class="solid-face" points="-52,-24 12,-4 52,-34" fill="${SHAPE_FILLS.sunny}"/>`
     );
   }
   if (kind === 'cylinder') {
@@ -225,8 +225,8 @@ export function stampSolidSVG(kind: SolidKind): string {
   );
 }
 
-/** Side-view SVG for realistic rolling on a ramp (ball, sideways cylinder, square block, sliding cone) */
-export function rampSolidSVG(kind: 'sphere' | 'cube' | 'cylinder' | 'cone'): string {
+/** Side-view SVG for realistic rolling or sliding on a ramp (ball, sideways cylinder, square block, upright/rolling cone) */
+export function rampSolidSVG(kind: 'sphere' | 'cube' | 'cylinder' | 'cone', coneRolling = false): string {
   if (kind === 'sphere') {
     return (
       `<circle r="40" fill="${SHAPE_FILLS.coral}" stroke="#141B3D" stroke-width="6"/>` +
@@ -249,6 +249,15 @@ export function rampSolidSVG(kind: 'sphere' | 'cube' | 'cylinder' | 'cone'): str
     return (
       `<rect x="-36" y="-36" width="72" height="72" rx="6" fill="${SHAPE_FILLS.sky}" stroke="#141B3D" stroke-width="6"/>` +
       `<rect x="-22" y="-22" width="44" height="44" rx="4" fill="${SHAPE_FILLS.mint}" stroke="#141B3D" stroke-width="4"/>`
+    );
+  }
+  if (coneRolling) {
+    // Cone lying on its curved side viewed end-on as it rolls down the ramp (never cartwheeling over its sharp tip!)
+    return (
+      `<circle r="36" fill="${SHAPE_FILLS.coral}" stroke="#141B3D" stroke-width="6"/>` +
+      `<circle r="23" fill="${SHAPE_FILLS.sunny}" stroke="#141B3D" stroke-width="4"/>` +
+      `<line x1="-32" y1="0" x2="32" y2="0" stroke="#141B3D" stroke-width="4" stroke-linecap="round"/>` +
+      `<circle r="9" fill="${SHAPE_FILLS.starlight}" stroke="#141B3D" stroke-width="4"/>`
     );
   }
   return (

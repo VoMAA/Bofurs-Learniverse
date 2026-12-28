@@ -186,7 +186,8 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
     if (!isGive) {
       const baseSkill = 'correspondence_10' as const;
       const max = storage.maxCountFor(baseSkill);
-      const n = storage.levelOf(baseSkill) >= 3 ? randInt(11, 20) : randInt(Math.min(3, max), max);
+      const useTeens = storage.levelOf(baseSkill) >= 3 && !storage.guidesOn('teens_11_20');
+      const n = useTeens ? randInt(11, 20) : randInt(Math.min(3, max), max);
       const skill = n > 10 ? ('teens_11_20' as const) : baseSkill;
       const type = pick(COUNTABLE_TYPES);
 
@@ -216,8 +217,8 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
             makeNumChoices(
               choices,
               n,
-              storage.maxCountFor('correspondence_10'),
-              storage.guidesOn('correspondence_10'),
+              n > 10 ? 20 : max,
+              storage.guidesOn(skill),
               (btn, picked) => {
                 if (done) return;
                 if (picked === n) {
@@ -238,7 +239,10 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
                   if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
                   audio.tryChime();
                   highlightNumChoice(choices, n);
-                  void audio.sayText(`That is ${n}. Tap ${n}!`, 'thinking', { id: `mk-tap-${n}` });
+                  void audio.sayText(`Look for ${n}! Tap ${n}!`, 'thinking', {
+                    id: `mk-tap-${n}`,
+                    bubbleText: `That’s ${picked}! Tap ${n}!`,
+                  });
                 }
               },
               sSig,
@@ -258,12 +262,12 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       body.append(field, choices);
       void audio.sayId('counting.count', audio.shouldSpeakIntro('counting.count') ? undefined : { silentBubbleOnly: true });
     } else {
-      // GIVE BOFUR (bidirectional drag + tap)
+      // GIVE BOFUR (bidirectional drag + tap with zero-reading visual target header)
       const skill = 'cardinality_give_n' as const;
-      const max = storage.maxCountFor('correspondence_10');
+      const max = storage.maxCountFor(skill);
       const target = storage.levelOf(skill) >= 3 ? randInt(11, 16) : randInt(2, Math.min(10, Math.max(5, max)));
       const type = pick(COUNTABLE_TYPES);
-      const poolN = Math.min(target + 4, 18);
+      const poolN = target <= 10 ? Math.min(target + 3, 12) : Math.min(target + 3, 16);
 
       const layout = document.createElement('div');
       layout.className = 'give-layout';
@@ -271,32 +275,46 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       tray.className = `space-panel count-field${poolN > 10 ? ' is-dense' : ''}${poolN > 14 ? ' is-super-dense' : ''}`;
       const basket = document.createElement('div');
       basket.className = 'space-panel give-basket';
-      basket.innerHTML = `<span class="basket-label">BOFUR’S BASKET</span>`;
+      const basketHead = document.createElement('div');
+      basketHead.className = 'basket-goal-head';
+      basketHead.innerHTML =
+        `<img class="basket-goal-bofur" src="${getAsset('bofur-pose-waving').path}" alt="" draggable="false">` +
+        `<span class="basket-goal-num">${target}</span>` +
+        `<span class="basket-goal-times" aria-hidden="true">×</span>` +
+        `<img class="basket-goal-sprite" src="${countableSrc(type)}" alt="" draggable="false">`;
+      const basketCountBadge = document.createElement('span');
+      basketCountBadge.className = 'basket-count-badge';
+      basketCountBadge.textContent = `0 / ${target}`;
+      basketHead.appendChild(basketCountBadge);
+
       const basketItems = document.createElement('div');
       basketItems.className = `basket-items${target > 8 ? ' is-dense' : ''}${target > 12 ? ' is-super-dense' : ''}`;
-      basket.appendChild(basketItems);
+      basket.append(basketHead, basketItems);
       layout.append(tray, basket);
 
       const bottom = document.createElement('div');
       bottom.className = 'action-row';
-      const wantPill = document.createElement('span');
-      wantPill.className = 'toy-pill toy-pill--grape toy-pill--banner';
-      wantPill.textContent = `I WANT ${target}!`;
       const doneBtn = document.createElement('button');
       doneBtn.type = 'button';
       doneBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
       doneBtn.textContent = 'DONE! ✓';
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'toy-pill toy-pill--sunny toy-pill--action';
+      nextBtn.className = 'toy-pill toy-pill--sunny toy-pill--action is-cta-ready';
       nextBtn.textContent = 'NEXT ➜';
       nextBtn.hidden = true;
-      bottom.append(wantPill, doneBtn, nextBtn);
+      bottom.append(doneBtn, nextBtn);
       body.append(layout, bottom);
 
       let given = 0;
       let recorded = false;
       let done = false;
+
+      const syncBasketUi = () => {
+        basketCountBadge.textContent = `${given} / ${target}`;
+        basketCountBadge.classList.toggle('is-exact', given === target);
+        doneBtn.classList.toggle('is-cta-ready', !done && given > 0);
+      };
 
       const giveItem = (sourceEl: HTMLButtonElement) => {
         if (done || sourceEl.dataset.inBasket === '1') return;
@@ -317,6 +335,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
           sourceEl.style.opacity = '';
           sourceEl.style.pointerEvents = '';
           given--;
+          syncBasketUi();
           audio.playNote(380 + given * 20, 0.12, 0, 'sine', 0.1);
         };
 
@@ -337,6 +356,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
 
         basketItems.appendChild(placed);
         given++;
+        syncBasketUi();
         popElement(placed);
         audio.playNote(460 + given * 34, 0.14, 0, 'triangle', 0.12);
       };
@@ -367,6 +387,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
         popElement(doneBtn);
         if (given === target) {
           done = true;
+          doneBtn.classList.remove('is-cta-ready');
           if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
           audio.celebrateChime();
           burstElement(basket, 20);
@@ -514,7 +535,7 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
             peekAgainBtn.hidden = true;
             audio.tryChime();
             highlightNumChoice(choices, n);
-            void audio.sayText(`That is ${n}. Tap ${n}!`, 'thinking', { id: `mk-tap-${n}` });
+            void audio.sayText(`Look for ${n}! Tap ${n}!`, 'thinking', { id: `mk-tap-${n}`, bubbleText: `That’s ${picked}! Tap ${n}!` });
           }
         },
         rSig,
@@ -606,7 +627,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
     tabCave.classList.toggle('is-active', isCave);
     body.innerHTML = '';
 
-    const use10 = storage.levelOf('bonds_10') > 1 || (!isCave && storage.levelOf('bonds_5') >= 2 && Math.random() < 0.5);
+    const use10 = storage.levelOf('bonds_10') > 1 || (storage.levelOf('bonds_5') >= 2 && Math.random() < 0.5);
     const total = use10 ? 10 : 5;
     if (titleEl) {
       const wanted = `MAKE ${total}!`;
@@ -675,7 +696,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
       shakeBtn.addEventListener('click', () => { popElement(shakeBtn); audio.happyChime(); runSub(); }, { signal: sSig });
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
       nextBtn.textContent = 'NEXT ➜';
       nextBtn.hidden = true;
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
@@ -742,7 +763,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
               if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
               audio.tryChime();
               highlightNumChoice(choices, ans);
-              void audio.sayText(`That is ${ans}. Tap ${ans}!`, 'thinking', { id: `mk-tap-${ans}` });
+              void audio.sayText(`Look for ${ans}! Tap ${ans}!`, 'thinking', { id: `mk-tap-${ans}`, bubbleText: `That’s ${picked}! Tap ${ans}!` });
             }
           },
           sSig,
@@ -836,7 +857,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
       nextRow.className = 'action-row';
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
       nextBtn.textContent = 'NEXT ➜';
       nextBtn.hidden = true;
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
@@ -974,7 +995,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       nextRow.className = 'action-row';
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
       nextBtn.textContent = 'NEXT ➜';
       nextBtn.hidden = true;
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
@@ -1025,8 +1046,9 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
           audio.tryChime();
           animateHop(() => {
             stones[land - 1].style.outline = '6px solid var(--starlight)';
-            void audio.sayText(`That is ${land}. Tap ${land}!`, 'thinking', {
+            void audio.sayText(`Look for ${land}! Tap ${land}!`, 'thinking', {
               id: `mk-tap-${land}`,
+              bubbleText: `Look for ${land}! Tap ${land}!`,
             });
           });
         }
@@ -1133,9 +1155,12 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       }
 
       const cueBanner = document.createElement('div');
-      cueBanner.className = 'toy-pill toy-pill--sunny toy-pill--banner';
-      cueBanner.style.alignSelf = 'center';
-      cueBanner.textContent = `START ON ${start}  ·  HOP ${backward ? `← ${hops}` : `+${hops} →`}`;
+      cueBanner.className = 'hop-cue-strip';
+      cueBanner.setAttribute('aria-label', `Start on ${start}, hop ${backward ? 'back' : 'forward'} ${hops}`);
+      const arrowGlyph = backward ? '←' : '→';
+      cueBanner.innerHTML =
+        `<span class="hop-cue-start">${start}</span>` +
+        `<span class="hop-cue-arrows${backward ? ' is-back' : ''}" aria-hidden="true">${Array.from({ length: hops }, () => `<i>${arrowGlyph}</i>`).join('')}</span>`;
 
       body.append(cueBanner, path, nextRow);
       requestAnimationFrame(() => moveBofurTo(start, true));
@@ -1210,7 +1235,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       nextRow.className = 'action-row';
       const nextBtn = document.createElement('button');
       nextBtn.type = 'button';
-      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+      nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready';
       nextBtn.textContent = 'NEXT ➜';
       nextBtn.hidden = true;
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
@@ -1348,7 +1373,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
   controls.className = 'action-row';
   const backBtn = document.createElement('button'); backBtn.type = 'button'; backBtn.className = 'toy-pill toy-pill--coral toy-pill--sm'; backBtn.textContent = '← BACK';
   const resetBtn = document.createElement('button'); resetBtn.type = 'button'; resetBtn.className = 'toy-pill toy-pill--sky toy-pill--sm'; resetBtn.textContent = '↻ AGAIN';
-  const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--sm'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
+  const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
   controls.append(backBtn, resetBtn, nextBtn);
 
   stage.append(tabs, topRow, board, sayLine, btns, controls);
@@ -1387,10 +1412,10 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
     mode = nextMode;
     tabFree.classList.toggle('is-active', mode === 'free');
     tabTarget.classList.toggle('is-active', mode === 'target');
-    total = 0; history = []; recorded = false; done = false; overshot = false;
+    total = 0; history = []; recorded = false; done = false; overshot = false; backBtn.classList.remove('is-cta-ready');
     nextBtn.hidden = true;
     if (mode === 'target') {
-      const lvl = storage.levelOf('counting_on_back');
+      const lvl = storage.levelOf('place_value_skip');
       target =
         lvl >= 3
           ? randInt(112, 260)
@@ -1420,11 +1445,14 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
       return;
     }
     const before = digits();
+    const willOvershoot = mode === 'target' && total + step > target;
     history.push(step);
     total += step;
     popElement(btn);
-    burstElement(btn, 8);
-    audio.playNote(420 + Math.min(260, step * 3), 0.14, 0, 'triangle', 0.12);
+    if (!willOvershoot) {
+      burstElement(btn, 8);
+      audio.playNote(420 + Math.min(260, step * 3), 0.14, 0, 'triangle', 0.12);
+    }
 
     const crossedTen = step < 10 && before.o + (step % 10) >= 10;
     const crossedHundred = step < 100 && Math.floor(total / 100) > before.h;
@@ -1445,7 +1473,8 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
     if (mode === 'target') {
       if (total === target) {
         done = true;
-        if (!recorded) { storage.recordSkill('counting_on_back', !overshot); recorded = true; }
+        if (!recorded) { storage.recordSkill('place_value_skip', !overshot); recorded = true; }
+        backBtn.classList.remove('is-cta-ready');
         nextBtn.hidden = false;
         audio.celebrateChime();
         burstElement(totalEl, 20);
@@ -1458,6 +1487,8 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
       }
       if (total > target) {
         overshot = true;
+        wobbleElement(totalEl);
+        backBtn.classList.add('is-cta-ready');
         sayLine.textContent = 'A little too far! Tap BACK and try a smaller jump!';
         audio.tryChime();
         void audio.sayId('counting.upTooFar', { silentBubbleOnly: true });
@@ -1481,7 +1512,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
     popElement(backBtn);
     audio.playNote(360, 0.12, 0, 'sine', 0.1);
     total -= history.pop()!;
-    if (mode === 'target') overshot = total > target;
+    if (mode === 'target') { overshot = total > target; backBtn.classList.toggle('is-cta-ready', overshot); }
     renderBoard();
     sayLine.textContent = `Back to ${total}!`;
   }, { signal });

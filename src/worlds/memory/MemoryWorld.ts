@@ -31,6 +31,25 @@ interface CardFace {
   renderFront: () => string;
 }
 
+const DIE_PIP_POSITIONS: Readonly<Record<number, readonly number[]>> = {
+  1: [4],
+  2: [0, 8],
+  3: [0, 4, 8],
+  4: [0, 2, 6, 8],
+  5: [0, 2, 4, 6, 8],
+  6: [0, 2, 3, 5, 6, 8],
+};
+
+function renderDiePips(n: number): string {
+  const active = new Set(DIE_PIP_POSITIONS[n] ?? [4]);
+  let html = '<span class="mem-dots">';
+  for (let cell = 0; cell < 9; cell++) {
+    html += active.has(cell) ? '<i class="is-pip"></i>' : '<b class="is-gap"></b>';
+  }
+  html += '</span>';
+  return html;
+}
+
 function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
   if (deck === 'space') {
     const picks = shuffle(SPACE_PLANETS).slice(0, pairCount);
@@ -40,7 +59,7 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
         pairId: p.id,
         spoken: `${p.name}!`,
         caption: p.name,
-        renderFront: () => `<img src="${getAsset(p.assetId).path}" alt="${p.name}"><span class="mem-caption">${p.name}</span>`,
+        renderFront: () => `<img src="${getAsset(p.assetId).path}" alt="${p.name}">`,
       };
       out.push(card, { ...card });
     });
@@ -57,7 +76,7 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
         pairId: ch,
         spoken: `Letter ${upper}, ${L.sound}!`,
         caption: `letter ${upper}`,
-        renderFront: () => `<span class="mem-big-text">${upper}</span><span class="mem-caption">${L.word}</span>`,
+        renderFront: () => `<span class="mem-big-text">${upper}</span>`,
       };
       out.push(card, { ...card });
     });
@@ -80,7 +99,7 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
           pairId: String(n),
           spoken: `${dotWord}!`,
           caption: dotWord,
-          renderFront: () => `<span class="mem-dots">${'<i></i>'.repeat(n)}</span>`,
+          renderFront: () => renderDiePips(n),
         },
       );
     });
@@ -103,7 +122,7 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
       pairId: item.kind,
       spoken: `${item.name}!`,
       caption: item.name,
-      renderFront: () => `${shapeSVG(item.kind, item.fill)}<span class="mem-caption">${item.name}</span>`,
+      renderFront: () => shapeSVG(item.kind, item.fill),
     };
     out.push(card, { ...card });
   });
@@ -199,6 +218,7 @@ export function mountMemory(
     roundCtrl = new AbortController();
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
 
+    playAgain.classList.remove('is-cta-ready');
     sizeBtns.forEach((b) => b.classList.toggle('is-active', Number(b.dataset.pairs) === pairCount));
     const totalCards = pairCount * 2;
     grid.className = `memory-grid memory-grid--${totalCards}`;
@@ -250,6 +270,7 @@ export function mountMemory(
 
           if (matches >= pairCount) {
             storage.recordSkill('memory_matching', mismatches <= Math.max(1, Math.floor(pairCount / 2)));
+            playAgain.classList.add('is-cta-ready');
             audio.celebrateChime();
             burstElement(boardWrap, 26);
             void audio.sayId('memory.win');
