@@ -410,6 +410,75 @@ describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
     expect(sanitizeTraceName('12345')).toBe('');
   });
 
+  it('isolates Daycare Space Cubbies cleanly while sharing device-wide mute/intro and supporting educator scaffolding & clean exports', () => {
+    expect('phonics_sound_match' in ALL_SKILLS).toBe(true);
+    expect('phonics_cvc_words' in ALL_SKILLS).toBe(true);
+
+    // Start cleanly on primary cubby-1
+    storage.selectCubby('cubby-1');
+    storage.resetAllProgress();
+    storage.setMuted(true);
+    storage.markIntroSeen();
+    storage.setTaughtLetters(['a', 'b', 'c']);
+    storage.setSkillLevel('phonics_cvc_words', 3);
+    storage.setCustomTraceName('Anya');
+    storage.saveArtwork('data:image/jpeg;base64,VERY_LONG_BASE64_PAYLOAD', 'Rocket');
+
+    // Add a second daycare cubby and verify clean isolated learner state + shared device mute/intro
+    const second = storage.addCubby();
+    expect(second).not.toBeNull();
+    storage.selectCubby(second!.id);
+    expect(storage.getMuted()).toBe(true);
+    expect(storage.isIntroSeen()).toBe(true);
+    expect(storage.getPhonics().taught).toEqual([]);
+    expect(storage.levelOf('phonics_cvc_words')).toBe(1);
+    expect(storage.getCustomTraceName()).toBe('');
+    expect(storage.getArtShelf()).toHaveLength(0);
+
+    // Educator controls on second cubby
+    expect(storage.toggleLetterTaught('m')).toBe(true);
+    expect(storage.getPhonics().taught).toEqual(['m']);
+    expect(storage.toggleLetterTaught('m')).toBe(false);
+    expect(storage.getPhonics().taught).toEqual([]);
+    storage.setAllSkillLevels(2);
+    expect(storage.levelOf('correspondence_10')).toBe(2);
+    storage.recordSkill('teens_11_20', false);
+    storage.recordSkill('teens_11_20', false);
+    storage.clearMissStreak('teens_11_20');
+    expect(storage.getSkill('teens_11_20').missStreak).toBe(0);
+
+    // Permanent Class Free Play cubby also isolates cleanly
+    storage.selectCubby('free-play');
+    expect(storage.getPhonics().taught).toEqual([]);
+
+    // Switch back to cubby-1: original Anya progress + art shelf intact
+    storage.selectCubby('cubby-1');
+    expect(storage.getPhonics().taught).toEqual(['a', 'b', 'c']);
+    expect(storage.levelOf('phonics_cvc_words')).toBe(3);
+    expect(storage.getCustomTraceName()).toBe('Anya');
+    expect(storage.getArtShelf()).toHaveLength(1);
+
+    const obs = storage.buildObservationSummary();
+    expect(obs).toContain('Phonics Letters Learned (3/26): A, B, C');
+    expect(obs).toContain('Anya');
+
+    const backup = storage.getBackupJson();
+    expect(backup).not.toContain('VERY_LONG_BASE64_PAYLOAD');
+    expect(JSON.parse(backup).savedArtCount).toBe(1);
+
+    // Cap learner cubbies at 8 (+ permanent free-play = 9 total entries)
+    while (storage.getCubbies().filter((c) => !c.isFreePlay).length < 8) {
+      expect(storage.addCubby()).not.toBeNull();
+    }
+    expect(storage.addCubby()).toBeNull();
+
+    // Cleanup for subsequent tests
+    storage.selectCubby('cubby-1');
+    storage.setCustomTraceName('');
+    storage.setMuted(false);
+    storage.resetAllProgress();
+  });
+
   it('converts numbers 0–999 to friendly hyphenated words', () => {
     expect(numberToWords(0)).toBe('zero');
     expect(numberToWords(7)).toBe('seven');

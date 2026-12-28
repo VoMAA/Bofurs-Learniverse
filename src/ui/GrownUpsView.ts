@@ -1,14 +1,18 @@
 /**
- * Unified Grown-Ups Progress & Local Settings Dashboard.
+ * Unified Grown-Ups & Daycare Educator Dashboard.
  *
- * - Displays Phonics A–Z mastery, Counting/Space/Shapes/Memory readiness skills
- * - Local-only optional Custom Tracing Name (Option A — Play Store Families safe)
- * - Copy JSON Snapshot + Two-Tap Reset All Progress
+ * - Picture-badged offline Daycare Space Cubbies (up to 8 learner cubbies + "Class Free Play")
+ * - Voice Speed & Calm Mode sensory comfort controls
+ * - Per-cubby local-only optional Custom Tracing Name (Play Store Families safe)
+ * - In-place Educator Phonics A–Z Scope Toggles + Monthly Presets (A–F, A–M, ALL A–Z, CLEAR)
+ * - Teacher L1 / L2 / L3 Skill Differentiation Overrides + Bulk Presets
+ * - Canadian Kindergarten Observation Summary + Base64-Clean JSON Backup + Two-Tap Cubby Reset
  */
 import { audio } from '../core/audio';
 import { popElement } from '../core/feedback';
 import { router } from '../core/router';
 import { ALL_SKILLS, storage, type SkillId } from '../core/storage';
+import { getAsset } from '../data/assets';
 import { ALPHABET_ORDER } from '../data/phonicsData';
 import { createBalloonTitle } from './BalloonTitle';
 import { createBofurBuddy } from './BofurBuddy';
@@ -31,7 +35,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
   head.className = 'view-head';
   const banner = createBalloonTitle('GROWN-UPS', { size: 'activity', accent: 'grape', tag: 'h1' });
   const bofur = createBofurBuddy({
-    initialText: 'Grown-ups corner! Adjust comfort settings or check progress.',
+    initialText: 'Grown-ups & teachers corner! Switch cubbies, scope letters, or copy observation notes.',
     initialPose: 'idle',
     compact: true,
     signal,
@@ -40,15 +44,71 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
 
   const panel = document.createElement('section');
   panel.className = 'space-panel grownups-scroll';
-  panel.setAttribute('aria-label', 'Progress and settings');
+  panel.setAttribute('aria-label', 'Daycare cubbies, curriculum controls, and progress');
 
   const renderContent = () => {
     panel.innerHTML = '';
     const snap = storage.getSnapshot();
+    const cubbies = storage.getCubbies();
+    const activeCubby = storage.getActiveCubby();
 
-    // 1. Voice Speed & Calm Mode Comfort Settings
+    // 1. Daycare Space Cubbies (Shared-Tablet Multi-Learner Switcher + Class Free Play)
+    const cubbySec = document.createElement('div');
+    cubbySec.innerHTML = `<h2 class="gu-section-title">Daycare Space Cubbies (Shared Tablet · Stored Only on This Device)</h2>`;
+    const cubbyGrid = document.createElement('div');
+    cubbyGrid.className = 'gu-cubbies-grid';
+
+    cubbies.forEach((c) => {
+      const isAct = c.id === activeCubby.id;
+      const preview = storage.getCubbyPreview(c.id);
+      const card = document.createElement('button');
+      card.type = 'button';
+      card.className = `gu-cubby-card${isAct ? ' is-active' : ''}${c.isFreePlay ? ' is-free-play' : ''}`;
+      card.setAttribute('aria-pressed', String(isAct));
+      const title = preview.customName ? `${c.label} · ${preview.customName}` : c.label;
+      const sub = c.isFreePlay ? 'Shared group centre' : `${preview.taughtCount}/26 letters · ${preview.artCount}/6 art`;
+      card.innerHTML =
+        `<img class="gu-cubby-img" src="${getAsset(c.icon).path}" alt="" draggable="false">` +
+        `<span class="gu-cubby-title">${title}</span>` +
+        `<span class="gu-cubby-sub">${sub}</span>`;
+      card.addEventListener('click', () => {
+        popElement(card);
+        storage.selectCubby(c.id);
+        audio.resetSessionIntros();
+        audio.happyChime();
+        void audio.sayText(`Switched to ${title}!`, 'happy', { silentBubbleOnly: true });
+        renderContent();
+      });
+      cubbyGrid.appendChild(card);
+    });
+
+    const learnerCount = cubbies.filter((c) => !c.isFreePlay).length;
+    if (learnerCount < 8) {
+      const addCard = document.createElement('button');
+      addCard.type = 'button';
+      addCard.className = 'gu-cubby-card gu-cubby-add';
+      addCard.innerHTML =
+        `<span class="gu-cubby-plus" aria-hidden="true">+</span>` +
+        `<span class="gu-cubby-title">NEW CUBBY</span>` +
+        `<span class="gu-cubby-sub">${learnerCount}/8 cubbies</span>`;
+      addCard.addEventListener('click', () => {
+        popElement(addCard);
+        const created = storage.addCubby();
+        if (created) {
+          audio.resetSessionIntros();
+          audio.happyChime();
+          void audio.sayText(`Added ${created.label} cubby!`, 'happy', { silentBubbleOnly: true });
+          renderContent();
+        }
+      });
+      cubbyGrid.appendChild(addCard);
+    }
+    cubbySec.appendChild(cubbyGrid);
+    panel.appendChild(cubbySec);
+
+    // 2. Voice Speed & Calm Mode Comfort Settings (scoped to active cubby)
     const comfortSec = document.createElement('div');
-    comfortSec.innerHTML = `<h2 class="gu-section-title">Voice &amp; Sensory Comfort</h2>`;
+    comfortSec.innerHTML = `<h2 class="gu-section-title">Voice &amp; Sensory Comfort (${activeCubby.label})</h2>`;
     const comfortRow = document.createElement('div');
     comfortRow.className = 'gu-toggle-row';
 
@@ -91,7 +151,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
     calmGroup.className = 'gu-setting-card';
     const calmLbl = document.createElement('span');
     calmLbl.className = 'gu-setting-label';
-    calmLbl.textContent = 'Calm Mode (Gentle Motion)';
+    calmLbl.textContent = 'Calm Mode (Pause Idle Motion)';
     const calmBtn = document.createElement('button');
     calmBtn.type = 'button';
     calmBtn.className = `toy-pill toy-pill--sm ${snap.calmMode ? 'toy-pill--mint is-selected' : 'toy-pill--navy'}`;
@@ -115,15 +175,15 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
     comfortSec.appendChild(comfortRow);
     panel.appendChild(comfortSec);
 
-    // 2. Local-only custom tracing name
+    // 3. Local-only custom tracing name for active cubby
     const nameSec = document.createElement('div');
-    nameSec.innerHTML = `<h2 class="gu-section-title">Custom Name for Phonics Tracing (Stored Only on This Device)</h2>`;
+    nameSec.innerHTML = `<h2 class="gu-section-title">Custom Tracing Name for ${activeCubby.label} (Local Only)</h2>`;
     const form = document.createElement('div');
     form.className = 'gu-name-form';
     const input = document.createElement('input');
     input.type = 'text';
     input.maxLength = 14;
-    input.placeholder = 'Optional (e.g. Sam)';
+    input.placeholder = 'Optional first name (e.g. Sam)';
     input.value = snap.customTraceName;
     input.className = 'gu-name-input';
     input.setAttribute('aria-label', 'Optional custom name for tracing');
@@ -138,10 +198,11 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       input.value = saved;
       audio.happyChime();
       void audio.sayText(
-        saved ? `Added ${saved} to Phonics Tracing!` : 'Cleared custom tracing name!',
+        saved ? `Added ${saved} to ${activeCubby.label}!` : 'Cleared custom tracing name!',
         'happy',
         { silentBubbleOnly: true },
       );
+      renderContent();
     });
 
     const clearNameBtn = document.createElement('button');
@@ -154,14 +215,59 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       input.value = '';
       audio.happyChime();
       void audio.sayText('Cleared custom tracing name!', 'happy', { silentBubbleOnly: true });
+      renderContent();
     });
     form.append(input, saveBtn, clearNameBtn);
     nameSec.appendChild(form);
     panel.appendChild(nameSec);
 
-    // 3. Phonics Letters A–Z (pure alphabetical order)
+    // 4. Educator Phonics Scope Controls (In-Place Click-to-Toggle + Classroom Presets)
     const phSec = document.createElement('div');
-    phSec.innerHTML = `<h2 class="gu-section-title">Phonics Letters (${snap.phonics.taught.length} / 26 Learned · A–Z Order)</h2>`;
+    const phHead = document.createElement('div');
+    phHead.className = 'gu-sec-head';
+    phHead.innerHTML = `<h2 class="gu-section-title">Phonics Letters (${snap.phonics.taught.length} / 26 Learned · Tap to Toggle Scope)</h2>`;
+
+    const scopeRow = document.createElement('div');
+    scopeRow.className = 'gu-preset-row';
+    const presets: ReadonlyArray<{ label: string; letters: readonly string[]; color: string }> = [
+      { label: 'SCOPE A–F', letters: ALPHABET_ORDER.slice(0, 6), color: 'sky' },
+      { label: 'SCOPE A–M', letters: ALPHABET_ORDER.slice(0, 13), color: 'sky' },
+      { label: 'ALL A–Z', letters: ALPHABET_ORDER, color: 'mint' },
+      { label: 'CLEAR LETTERS', letters: [], color: 'navy' },
+    ];
+    presets.forEach((pr) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = `toy-pill toy-pill--${pr.color} gu-mini-pill`;
+      b.textContent = pr.label;
+      b.addEventListener('click', () => {
+        popElement(b);
+        storage.setTaughtLetters(pr.letters);
+        audio.happyChime();
+        renderContent();
+      });
+      scopeRow.appendChild(b);
+    });
+
+    const nextUntaught = ALPHABET_ORDER.find((c) => !snap.phonics.taught.includes(c)) ?? 'a';
+    const openLessonBtn = document.createElement('button');
+    openLessonBtn.type = 'button';
+    openLessonBtn.className = 'toy-pill toy-pill--sunny gu-mini-pill';
+    openLessonBtn.textContent = `OPEN ${nextUntaught.toUpperCase()} LESSON ↗`;
+    openLessonBtn.addEventListener('click', () => {
+      popElement(openLessonBtn);
+      audio.happyChime();
+      router.go('phonics', 'letter', nextUntaught);
+    });
+    scopeRow.appendChild(openLessonBtn);
+    phHead.appendChild(scopeRow);
+    phSec.appendChild(phHead);
+
+    const legend = document.createElement('p');
+    legend.className = 'gu-legend';
+    legend.textContent = 'Mint = Learned (active in Blend/Spell/Games) · Yellow = Started · Navy = Not yet';
+    phSec.appendChild(legend);
+
     const letterGrid = document.createElement('div');
     letterGrid.className = 'gu-letters-grid';
     ALPHABET_ORDER.forEach((ch) => {
@@ -171,21 +277,44 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       const sk = snap.phonics.skills[ch];
       const started = Boolean(sk && (sk.heard || sk.word || sk.traced));
       chip.className = `gu-letter-chip${taught ? ' is-taught' : started ? ' is-started' : ''}`;
-      chip.textContent = ch.toUpperCase();
-      chip.setAttribute('aria-label', `Practise letter ${ch.toUpperCase()}`);
+      chip.textContent = `${ch.toUpperCase()}${ch}`;
+      chip.setAttribute('aria-pressed', String(taught));
+      chip.setAttribute('aria-label', `Toggle letter ${ch.toUpperCase()} learned`);
       chip.addEventListener('click', () => {
         popElement(chip);
+        storage.toggleLetterTaught(ch);
         audio.happyChime();
-        router.go('phonics', 'letter', ch);
+        renderContent();
       });
       letterGrid.appendChild(chip);
     });
     phSec.appendChild(letterGrid);
     panel.appendChild(phSec);
 
-    // 4. Adaptive Readiness Skills across Counting, Space, Shapes, Memory
+    // 5. Adaptive Readiness Skills + Teacher L1 / L2 / L3 Differentiation Controls
     const skillSec = document.createElement('div');
-    skillSec.innerHTML = `<h2 class="gu-section-title">Kindergarten Readiness Skills (Auto-adapts Levels 1–3)</h2>`;
+    const skHead = document.createElement('div');
+    skHead.className = 'gu-sec-head';
+    skHead.innerHTML = `<h2 class="gu-section-title">Kindergarten Readiness Skills (Auto-Adapts or Set L1–L3)</h2>`;
+
+    const bulkLvlRow = document.createElement('div');
+    bulkLvlRow.className = 'gu-preset-row';
+    ([1, 2, 3] as const).forEach((lvl) => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'toy-pill toy-pill--navy gu-mini-pill';
+      b.textContent = `ALL L${lvl}`;
+      b.addEventListener('click', () => {
+        popElement(b);
+        storage.setAllSkillLevels(lvl);
+        audio.happyChime();
+        renderContent();
+      });
+      bulkLvlRow.appendChild(b);
+    });
+    skHead.appendChild(bulkLvlRow);
+    skillSec.appendChild(skHead);
+
     const headRow = document.createElement('div');
     headRow.className = 'gu-row gu-row--head';
     headRow.innerHTML = '<span>Skill</span><span>Level</span><span>Tries</span><span>Last 5</span><span>Status</span>';
@@ -205,26 +334,72 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
 
       const row = document.createElement('div');
       row.className = 'gu-row';
-      row.innerHTML = `<span>${meta.label}</span><span>L${rec.level} / 3</span><span>${rec.attempts}</span><span>${acc !== null ? `${acc}%` : '—'}</span><span>${statusHtml}</span>`;
+      const labelEl = document.createElement('span');
+      labelEl.textContent = meta.label;
+
+      const lvlWrap = document.createElement('span');
+      lvlWrap.className = 'gu-lvl-pills';
+      ([1, 2, 3] as const).forEach((lvl) => {
+        const lb = document.createElement('button');
+        lb.type = 'button';
+        lb.className = `gu-lvl-btn${rec.level === lvl ? ' is-active' : ''}`;
+        lb.textContent = `L${lvl}`;
+        lb.setAttribute('aria-pressed', String(rec.level === lvl));
+        lb.setAttribute('aria-label', `Set ${meta.label} to Level ${lvl}`);
+        lb.addEventListener('click', () => {
+          popElement(lb);
+          storage.setSkillLevel(id, lvl);
+          audio.happyChime();
+          renderContent();
+        });
+        lvlWrap.appendChild(lb);
+      });
+
+      const triesEl = document.createElement('span');
+      triesEl.textContent = String(rec.attempts);
+      const accEl = document.createElement('span');
+      accEl.textContent = acc !== null ? `${acc}%` : '—';
+      const statusEl = document.createElement('span');
+      statusEl.innerHTML = statusHtml;
+
+      row.append(labelEl, lvlWrap, triesEl, accEl, statusEl);
       skillSec.appendChild(row);
     });
     panel.appendChild(skillSec);
 
-    // 5. Actions
+    // 6. Portfolio Observation Export, Base64-Clean JSON Backup, and Scoped Cubby Reset
     const actions = document.createElement('div');
     actions.className = 'action-row';
-    const copyBtn = document.createElement('button');
-    copyBtn.type = 'button';
-    copyBtn.className = 'toy-pill toy-pill--sky toy-pill--action';
-    copyBtn.textContent = 'COPY PROGRESS';
-    copyBtn.addEventListener('click', () => {
-      popElement(copyBtn);
-      const text = JSON.stringify({ app: 'BofursLearniverse', exported: new Date().toISOString(), data: storage.getSnapshot() }, null, 2);
+
+    const copyNoteBtn = document.createElement('button');
+    copyNoteBtn.type = 'button';
+    copyNoteBtn.className = 'toy-pill toy-pill--mint toy-pill--action';
+    copyNoteBtn.textContent = 'COPY OBSERVATION NOTE';
+    copyNoteBtn.addEventListener('click', () => {
+      popElement(copyNoteBtn);
+      const text = storage.buildObservationSummary();
       const finish = () => {
         audio.happyChime();
         void audio.sayId('grownups.copied', { silentBubbleOnly: true });
-        copyBtn.textContent = 'COPIED!';
-        window.setTimeout(() => { copyBtn.textContent = 'COPY PROGRESS'; }, 1600);
+        copyNoteBtn.textContent = 'NOTE COPIED!';
+        window.setTimeout(() => { copyNoteBtn.textContent = 'COPY OBSERVATION NOTE'; }, 1700);
+      };
+      if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(finish, finish);
+      else finish();
+    });
+
+    const copyJsonBtn = document.createElement('button');
+    copyJsonBtn.type = 'button';
+    copyJsonBtn.className = 'toy-pill toy-pill--sky toy-pill--action';
+    copyJsonBtn.textContent = 'COPY BACKUP JSON';
+    copyJsonBtn.addEventListener('click', () => {
+      popElement(copyJsonBtn);
+      const text = storage.getBackupJson();
+      const finish = () => {
+        audio.happyChime();
+        void audio.sayId('grownups.copied', { silentBubbleOnly: true });
+        copyJsonBtn.textContent = 'JSON COPIED!';
+        window.setTimeout(() => { copyJsonBtn.textContent = 'COPY BACKUP JSON'; }, 1700);
       };
       if (navigator.clipboard?.writeText) navigator.clipboard.writeText(text).then(finish, finish);
       else finish();
@@ -234,7 +409,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
     const resetBtn = document.createElement('button');
     resetBtn.type = 'button';
     resetBtn.className = 'toy-pill toy-pill--coral toy-pill--action';
-    resetBtn.textContent = 'RESET ALL PROGRESS';
+    resetBtn.textContent = `RESET ${activeCubby.label.toUpperCase()}`;
     resetBtn.addEventListener('click', () => {
       popElement(resetBtn);
       if (Date.now() - resetArmedAt < 4000) {
@@ -245,25 +420,25 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
         renderContent();
       } else {
         resetArmedAt = Date.now();
-        resetBtn.textContent = 'TAP AGAIN TO ERASE ALL';
+        resetBtn.textContent = 'TAP AGAIN TO ERASE CUBBY';
         window.setTimeout(() => {
           if (Date.now() - resetArmedAt >= 3900) {
             resetArmedAt = 0;
-            resetBtn.textContent = 'RESET ALL PROGRESS';
+            resetBtn.textContent = `RESET ${activeCubby.label.toUpperCase()}`;
           }
         }, 4000);
       }
     });
 
-    actions.append(copyBtn, resetBtn);
+    actions.append(copyNoteBtn, copyJsonBtn, resetBtn);
     panel.appendChild(actions);
 
-    // 6. Offline Privacy Pledge (Zero Ads, Zero Tracking, Zero External Links)
+    // 7. Offline Privacy Pledge (Zero Ads, Zero Tracking, Zero External Links)
     const privacy = document.createElement('div');
     privacy.className = 'gu-privacy-card';
     privacy.innerHTML = `
-      <strong>Privacy Pledge · Free, Ad-Free &amp; 100% Offline</strong>
-      <p>Bofur's Learniverse collects zero personal data, shows zero ads, includes zero third-party analytics or tracking SDKs, and requests zero camera, microphone, location, or photo-gallery permissions. All progress, custom names, and saved drawings (${snap.artShelf.length}/6 on My Art Shelf) remain strictly on this device.</p>
+      <strong>Privacy Pledge · Free, Ad-Free &amp; 100% Offline Daycare Ready</strong>
+      <p>Bofur's Learniverse collects zero personal data, shows zero ads, includes zero third-party analytics or tracking SDKs, and requests zero camera, microphone, location, or photo-gallery permissions. All cubbies, progress, custom names, and saved drawings (${snap.artShelf.length}/6 in ${activeCubby.label}) remain strictly on this device.</p>
     `;
     panel.appendChild(privacy);
   };

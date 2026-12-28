@@ -208,11 +208,26 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   stepEls.traced.textContent = 'TRACE';
   paws.append(stepEls.heard, stepEls.word, stepEls.traced);
 
+  const learnedBtn = document.createElement('button');
+  learnedBtn.type = 'button';
+  learnedBtn.className = 'toy-pill toy-pill--navy toy-pill--action';
+  learnedBtn.textContent = 'I LEARNED IT!';
+
+  const isReadyToFinish = () => {
+    const ph = storage.getPhonics();
+    const s = ph.skills[ch] ?? { heard: false, word: false, traced: false };
+    return ph.taught.includes(ch) || (s.heard && s.word && s.traced);
+  };
+
   const syncPaws = () => {
     const s = storage.getPhonics().skills[ch] ?? { heard: false, word: false, traced: false };
     stepEls.heard.classList.toggle('is-done', s.heard);
     stepEls.word.classList.toggle('is-done', s.word);
     stepEls.traced.classList.toggle('is-done', s.traced);
+    const ready = isReadyToFinish();
+    learnedBtn.classList.toggle('toy-pill--coral', ready);
+    learnedBtn.classList.toggle('is-cta-ready', ready);
+    learnedBtn.classList.toggle('toy-pill--navy', !ready);
   };
   syncPaws();
 
@@ -249,11 +264,6 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   const actionText = document.createElement('p');
   actionText.className = 'word-action';
   actionText.textContent = L.action;
-
-  const learnedBtn = document.createElement('button');
-  learnedBtn.type = 'button';
-  learnedBtn.className = 'toy-pill toy-pill--coral toy-pill--action';
-  learnedBtn.textContent = 'I LEARNED IT!';
 
   mid.append(wordCard, actionText, learnedBtn);
 
@@ -350,11 +360,33 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   watchBtn.addEventListener('click', () => { if (advancing) return; audio.stopSpeech(); popElement(watchBtn); tracer.demo(); }, { signal });
   againBtn.addEventListener('click', () => { if (advancing) return; popElement(againBtn); Object.keys(tracedMap).forEach((k) => delete tracedMap[k]); tracer.reset(); }, { signal });
 
+  let nudgeTimer = 0;
+  signal.addEventListener('abort', () => window.clearTimeout(nudgeTimer), { once: true });
+
   learnedBtn.addEventListener(
     'click',
     () => {
       if (advancing) return;
       audio.ensureAudio();
+      if (!isReadyToFinish()) {
+        const s = storage.getPhonics().skills[ch] ?? { heard: false, word: false, traced: false };
+        const targetEl = !s.heard ? planet : !s.word ? wordCard : mount;
+        const pawEl = !s.heard ? stepEls.heard : !s.word ? stepEls.word : stepEls.traced;
+        const hintMsg = !s.heard
+          ? `Tap the glowing ${ch.toUpperCase()}${ch} planet first!`
+          : !s.word
+            ? `Tap the ${L.word} picture card!`
+            : `Trace ${ch.toUpperCase()} and ${ch} with your finger!`;
+        wobbleElement(learnedBtn);
+        popElement(targetEl);
+        popElement(pawEl);
+        targetEl.classList.add('demo-tip');
+        window.clearTimeout(nudgeTimer);
+        nudgeTimer = window.setTimeout(() => targetEl.classList.remove('demo-tip'), 1800);
+        audio.tryChime();
+        void audio.sayText(hintMsg, 'listening', { silentBubbleOnly: true });
+        return;
+      }
       popElement(learnedBtn);
       storage.markLetterTaught(ch);
       syncPaws();
@@ -507,6 +539,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       if (done) return;
       done = true;
       activePointerId = null;
+      storage.recordSkill('phonics_cvc_words', true);
       applySweep(1, true);
       track.classList.remove('is-sweeping', 'is-ready');
       hero.classList.add('is-ready-replay');
@@ -662,6 +695,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
     const placed: Array<{ letter: string; tile: HTMLButtonElement }> = [];
     let spellTimer = 0;
     let spellLocked = false;
+    let hadMistake = false;
     roundSignal.addEventListener('abort', () => window.clearTimeout(spellTimer), { once: true });
 
     const hero = document.createElement('div');
@@ -698,6 +732,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
       spellLocked = true;
       const got = placed.map((p) => p.letter).join('');
       if (got === w.word) {
+        if (!hadMistake) storage.recordSkill('phonics_cvc_words', true);
         slotEls.forEach((b) => b.classList.add('is-right'));
         audio.celebrateChime();
         burstElement(boxesRow, 20);
@@ -713,6 +748,10 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
           }, prefersReducedMotion() ? 300 : 500);
         });
       } else {
+        if (!hadMistake) {
+          hadMistake = true;
+          storage.recordSkill('phonics_cvc_words', false);
+        }
         // Keep the letters that are already right; only the first wrong one onward wobbles and clears.
         let keep = placed.findIndex((p, i) => p.letter !== w.sounds[i]);
         if (keep < 0) keep = placed.length;
@@ -776,12 +815,14 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
     };
 
     const taught = storage.getPhonics().taught;
+    const cvcLvl = storage.levelOf('phonics_cvc_words');
+    const distCount = cvcLvl === 1 ? 1 : cvcLvl === 2 ? 2 : 3;
     const rawDistPool = taught.length >= 6 ? taught : LESSON_ORDER;
     let distPool = rawDistPool.filter((c) => !w.sounds.some((s) => hasSoundCollision(s, c)));
-    if (distPool.length < 2) {
+    if (distPool.length < distCount) {
       distPool = LESSON_ORDER.filter((c) => !w.sounds.some((s) => hasSoundCollision(s, c)));
     }
-    const distractors = sample(distPool, Math.min(2, distPool.length));
+    const distractors = sample(distPool, Math.min(distCount, distPool.length));
     const tiles = shuffle([...w.sounds, ...distractors]);
 
     const pool = document.createElement('div');
@@ -887,6 +928,8 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
 
   const pickerPanel = document.createElement('div');
   pickerPanel.className = 'space-panel trace-picker';
+  const pageTabs = document.createElement('div');
+  pageTabs.className = 'trace-page-tabs';
   const lettersGrid = document.createElement('div');
   lettersGrid.className = 'trace-letters';
 
@@ -935,12 +978,13 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
 
   bar.append(crayons, meterWrap, watchBtn, againBtn);
   mainPanel.append(mountFrame, bar, wordLine);
-  pickerPanel.append(lettersGrid, namesRow);
+  pickerPanel.append(pageTabs, lettersGrid, namesRow);
   layout.append(pickerPanel, mainPanel);
   stage.appendChild(layout);
 
   let mode: 'letter' | 'word' = 'letter';
   let curLetter = 'a';
+  let letterPage: 0 | 1 = 0;
   let curWord = '';
   let wordIdx = 0;
   const tracedMap: Record<string, boolean> = {};
@@ -1011,7 +1055,32 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
 
   const taught = storage.getPhonics().taught;
   const letterBtns: HTMLButtonElement[] = [];
-  ALPHABET_ORDER.forEach((ch) => {
+  const pageTabBtns: HTMLButtonElement[] = [];
+
+  const syncLetterPage = () => {
+    pageTabBtns.forEach((tb, idx) => tb.classList.toggle('is-active', idx === letterPage));
+    letterBtns.forEach((btn, idx) => {
+      const onPage = letterPage === 0 ? idx < 13 : idx >= 13;
+      btn.hidden = !onPage;
+    });
+  };
+
+  (['A–M', 'N–Z'] as const).forEach((label, pIdx) => {
+    const tb = document.createElement('button');
+    tb.type = 'button';
+    tb.className = `toy-pill toy-pill--${pIdx === 0 ? 'sky' : 'grape'} toy-pill--sm trace-page-tab`;
+    tb.textContent = label;
+    tb.addEventListener('click', () => {
+      letterPage = pIdx as 0 | 1;
+      popElement(tb);
+      audio.happyChime();
+      syncLetterPage();
+    }, { signal });
+    pageTabs.appendChild(tb);
+    pageTabBtns.push(tb);
+  });
+
+  ALPHABET_ORDER.forEach((ch, idx) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `trace-letter-btn${ch === curLetter ? ' is-active' : ''}${taught.includes(ch) ? ' is-learned' : ''}`;
@@ -1021,6 +1090,8 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
       () => {
         mode = 'letter';
         curLetter = ch;
+        letterPage = idx >= 13 ? 1 : 0;
+        syncLetterPage();
         Object.keys(tracedMap).forEach((k) => delete tracedMap[k]);
         popElement(b);
         audio.happyChime();
@@ -1037,6 +1108,7 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
     lettersGrid.appendChild(b);
     letterBtns.push(b);
   });
+  syncLetterPage();
 
   // Privacy-safe built-in words + optional custom local-only child name from Grown-Ups
   const custom = storage.getCustomTraceName();
@@ -1172,16 +1244,19 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
     drawDots();
     gameStage.innerHTML = '';
 
+    const matchLvl = storage.levelOf('phonics_sound_match');
+    const distCount = matchLvl === 1 ? 1 : matchLvl === 2 ? 2 : 3;
+
     if (gameName === 'pop') {
       const taught = storage.getPhonics().taught;
       const targetPool = taught.length ? taught : LESSON_ORDER;
       const target = pick(targetPool);
       const basePool = taught.length >= 5 ? taught : LESSON_ORDER;
       let choicePool = basePool.filter((c) => !hasSoundCollision(target, c));
-      if (choicePool.length < 2) {
+      if (choicePool.length < distCount) {
         choicePool = LESSON_ORDER.filter((c) => !hasSoundCollision(target, c));
       }
-      const choices = shuffle([target, ...sample(choicePool, 2)]);
+      const choices = shuffle([target, ...sample(choicePool, Math.min(distCount, choicePool.length))]);
 
       // Zero-reading pressable Sound Orb (never prints the target letter on screen!)
       const orb = document.createElement('button');
@@ -1193,6 +1268,7 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
       const row = document.createElement('div');
       row.className = 'game-choices';
       let locked = false;
+      let hadMistake = false;
 
       const speakPopPrompt = () => {
         void audio.sayText(`Pop the sound: ${PHONICS_LETTERS[target].sound}!`, 'listening', {
@@ -1219,6 +1295,7 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
           popElement(b);
           if (ch === target) {
             locked = true;
+            if (!hadMistake) storage.recordSkill('phonics_sound_match', true);
             b.classList.add('is-right');
             winRound(
               `${PHONICS_LETTERS[target].say}!`,
@@ -1228,6 +1305,10 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
               rSig,
             );
           } else {
+            if (!hadMistake) {
+              hadMistake = true;
+              storage.recordSkill('phonics_sound_match', false);
+            }
             wobbleElement(b);
             audio.tryChime();
             void audio.sayText(`${PHONICS_LETTERS[target].sound}!`, 'try-again', {
@@ -1247,12 +1328,13 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
       const w = pick(pool);
       const target = w.sounds[0];
       let onsets = Array.from(new Set(pool.map((x) => x.sounds[0]))).filter((c) => !hasSoundCollision(target, c));
-      if (onsets.length < 2) {
+      if (onsets.length < distCount) {
         onsets = Array.from(new Set(PHONICS_WORDS.map((x) => x.sounds[0]))).filter((c) => !hasSoundCollision(target, c));
       }
-      const choices = shuffle([target, ...sample(onsets, 2)]);
+      const choices = shuffle([target, ...sample(onsets, Math.min(distCount, onsets.length))]);
 
       let locked = false;
+      let hadMistake = false;
 
       // Pressable picture button + visual Elkonin boxes [ ? ] [ a ] [ t ] (zero printed answer spoiler!)
       const heroRow = document.createElement('div');
@@ -1300,6 +1382,7 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
           popElement(b);
           if (ch === target) {
             locked = true;
+            if (!hadMistake) storage.recordSkill('phonics_sound_match', true);
             b.classList.add('is-right');
             firstSlot.textContent = target;
             firstSlot.classList.remove('is-empty');
@@ -1312,6 +1395,10 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
               rSig,
             );
           } else {
+            if (!hadMistake) {
+              hadMistake = true;
+              storage.recordSkill('phonics_sound_match', false);
+            }
             wobbleElement(b);
             audio.tryChime();
             void audio.sayText(`${w.word}!`, 'try-again', {

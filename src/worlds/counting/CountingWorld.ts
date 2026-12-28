@@ -186,8 +186,9 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
     if (!isGive) {
       const baseSkill = 'correspondence_10' as const;
       const max = storage.maxCountFor(baseSkill);
-      const useTeens = storage.levelOf(baseSkill) >= 3 && !storage.guidesOn('teens_11_20');
-      const n = useTeens ? randInt(11, 20) : randInt(Math.min(3, max), max);
+      const cap10 = Math.min(10, max);
+      const useTeens = storage.levelOf(baseSkill) >= 3 && storage.getSkill('teens_11_20').missStreak < 2;
+      const n = useTeens ? randInt(11, 20) : randInt(Math.min(3, cap10), cap10);
       const skill = n > 10 ? ('teens_11_20' as const) : baseSkill;
       const type = pick(COUNTABLE_TYPES);
 
@@ -217,14 +218,20 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
             makeNumChoices(
               choices,
               n,
-              n > 10 ? 20 : max,
-              storage.guidesOn(skill),
+              n > 10 ? 20 : cap10,
+              storage.guidesOn(skill) || (!useTeens && storage.levelOf(baseSkill) >= 3),
               (btn, picked) => {
                 if (done) return;
                 if (picked === n) {
                   done = true;
                   btn.classList.add('is-correct');
-                  if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
+                  if (!recorded) {
+                    storage.recordSkill(skill, true);
+                    if (n <= 10 && storage.levelOf(baseSkill) >= 3) {
+                      storage.clearMissStreak('teens_11_20');
+                    }
+                    recorded = true;
+                  }
                   audio.celebrateChime();
                   burstElement(btn, 18);
                   void audio.sayText(`Yes, ${n}!`, 'happy', {

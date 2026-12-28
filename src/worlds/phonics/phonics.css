@@ -232,8 +232,8 @@
 .tracer-mount {
   position: relative;
   flex: none;
-  width: min(100cqw, calc(100cqh * 56 / 62), 360px);
-  height: min(100cqh, calc(100cqw * 62 / 56), 399px);
+  width: min(100cqw, calc(100cqh * 56 / 62), 460px);
+  height: min(100cqh, calc(100cqw * 62 / 56), 510px);
   background: var(--starlight);
   border: 5px solid var(--space);
   border-radius: 30px;
@@ -447,28 +447,54 @@
   overflow: hidden;
 }
 
+.trace-page-tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.trace-page-tab {
+  min-width: 0;
+  min-height: 48px;
+  padding: 6px 10px;
+  font-size: 20px;
+  opacity: 0.72;
+}
+
+.trace-page-tab.is-active {
+  opacity: 1;
+  outline: 4px solid var(--starlight);
+  outline-offset: 2px;
+  transform: scale(1.03);
+}
+
 .trace-letters {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  grid-auto-rows: minmax(0, 1fr);
-  gap: 5px;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  grid-template-rows: repeat(4, minmax(0, 1fr));
+  gap: 7px;
   align-content: stretch;
   overflow: hidden;
   padding-right: 0;
+}
+
+.trace-letter-btn[hidden] {
+  display: none;
 }
 
 .trace-letter-btn {
   min-height: 0;
   height: 100%;
   min-width: 0;
-  border-radius: 14px;
+  border-radius: 16px;
   border: 3px solid var(--space);
   cursor: pointer;
   font-family: inherit;
   font-weight: 800;
-  font-size: clamp(16px, 1.55vw, 20px);
+  font-size: clamp(20px, 1.9vw, 24px);
   color: var(--space);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   box-shadow: inset 0 4px 0 rgba(255, 255, 255, 0.55), 0 4px 0 rgba(0, 0, 0, 0.24);
@@ -494,7 +520,7 @@
   min-width: 48px;
   max-width: 100%;
   padding: 6px 12px;
-  font-size: clamp(15px, 1.4vw, 18px);
+  font-size: 20px;
   overflow: hidden;
   text-overflow: ellipsis;
 }
@@ -722,12 +748,13 @@ button.word-hero--btn.is-ready-replay .word-hero-word { color: var(--sunny); }
   .word-text { font-size: clamp(24px, 3vw, 34px); }
   .word-action { display: none; } /* reading sentence; the word card says it aloud */
   .step-paw { font-size: 20px; padding: 2px 10px; }
-  .trace-layout { grid-template-columns: minmax(218px, 33%) minmax(0, 1fr); gap: 10px; }
+  .trace-layout { grid-template-columns: minmax(226px, 34%) minmax(0, 1fr); gap: 10px; }
   .trace-picker { padding: 8px; gap: 6px; }
-  .trace-letters { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; overflow: hidden; }
-  .trace-letter-btn { min-height: 0; height: 100%; font-size: clamp(13.5px, 1.6vw, 16px); border-radius: 11px; border-width: 3px; }
+  .trace-page-tab { min-height: 42px; padding: 4px 8px; font-size: 18px; }
+  .trace-letters { grid-template-columns: repeat(4, minmax(0, 1fr)); grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 5px; overflow: hidden; }
+  .trace-letter-btn { min-height: 0; height: 100%; font-size: clamp(17px, 2vw, 20px); border-radius: 12px; border-width: 3px; }
   .trace-names { gap: 5px; }
-  .trace-names .toy-pill--sm { min-height: 48px; min-width: 48px; padding: 4px 10px; font-size: 14.5px; }
+  .trace-names .toy-pill--sm { min-height: 44px; min-width: 48px; padding: 4px 10px; font-size: 17px; }
   .trace-main { padding: 8px 10px; gap: 6px; }
   .crayon { width: 48px; height: 48px; min-width: 48px; }
   .paw-meter { height: 22px; min-width: 72px; }
@@ -795,22 +822,22 @@ button.word-hero--btn.is-ready-replay .word-hero-word { color: var(--sunny); }
   .lesson-trace .paw-meter { min-width: 52px; height: 22px; }
   .trace-layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto minmax(0, 1fr); gap: 8px; }
   .trace-picker { padding: 8px 10px; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
+  .trace-page-tab { min-height: 44px; font-size: 18px; padding: 4px 8px; }
   .trace-letters {
-    display: flex;
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    overflow-y: hidden;
-    gap: 6px;
-    padding: 2px 2px 6px;
+    display: grid;
+    grid-template-columns: repeat(7, minmax(0, 1fr));
+    grid-template-rows: repeat(2, 46px);
+    gap: 5px;
+    padding: 2px;
     flex: 0 0 auto;
     width: 100%;
     max-width: 100%;
     min-width: 0;
-    -webkit-overflow-scrolling: touch;
+    overflow: hidden;
   }
-  .trace-letter-btn { flex: 0 0 52px; height: auto; min-height: 48px; font-size: 18px; }
+  .trace-letter-btn { height: 46px; min-height: 46px; font-size: 17px; border-radius: 12px; }
   .trace-names { gap: 6px; }
-  .trace-names .toy-pill--sm { min-height: 48px; min-width: 48px; padding: 6px 12px; font-size: 16px; }
+  .trace-names .toy-pill--sm { min-height: 44px; min-width: 48px; padding: 6px 12px; font-size: 17px; }
   .trace-main { padding: 10px; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
   .crayon { width: 48px; height: 48px; min-width: 48px; }
 }

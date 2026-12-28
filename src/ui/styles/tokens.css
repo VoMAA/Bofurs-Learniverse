@@ -404,7 +404,19 @@ body.is-calm .moon-btn,
 body.is-calm .planet-bob,
 body.is-calm .hub-dest-bob,
 body.is-calm .bofur-avatar-btn,
-body.is-calm .hub-planet-btn {
+body.is-calm .hub-planet-btn,
+body.is-calm .toy-pill.is-cta-ready,
+body.is-calm .letter-btn.is-next,
+body.is-calm .demo-tip,
+body.is-calm .sweep-track.is-ready .sweep-star,
+body.is-calm .orbiter-a,
+body.is-calm .orbiter-b,
+body.is-calm .orbiter-a img,
+body.is-calm .orbiter-b img,
+body.is-calm .det-planet img,
+body.is-calm .bond-badge.is-asking,
+body.is-calm .mystery-q,
+body.is-calm .mystery-spark {
   animation: none !important;
 }
 
@@ -427,7 +439,19 @@ body.is-calm .is-popped {
   .planet-bob,
   .hub-dest-bob,
   .bofur-avatar-btn,
-  .hub-planet-btn {
+  .hub-planet-btn,
+  .toy-pill.is-cta-ready,
+  .letter-btn.is-next,
+  .demo-tip,
+  .sweep-track.is-ready .sweep-star,
+  .orbiter-a,
+  .orbiter-b,
+  .orbiter-a img,
+  .orbiter-b img,
+  .det-planet img,
+  .bond-badge.is-asking,
+  .mystery-q,
+  .mystery-spark {
     animation: none !important;
   }
 

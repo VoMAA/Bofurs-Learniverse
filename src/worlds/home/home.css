@@ -94,7 +94,7 @@
 .moon-btn {
   position: absolute;
   right: clamp(16px, 2.4vw, 40px);
-  top: clamp(54px, 7.2vh, 76px);
+  top: clamp(92px, 11.5vh, 118px);
   width: clamp(84px, min(8.8vw, 13.5dvh), 134px);
   height: clamp(84px, min(8.8vw, 13.5dvh), 134px);
   animation: float-moon 7.4s ease-in-out infinite;
@@ -293,9 +293,9 @@
   left: max(20px, env(safe-area-inset-left));
   bottom: max(24px, env(safe-area-inset-bottom));
   z-index: 112;
-  min-height: 68px;
-  font-size: clamp(18px, 2vw, 24px);
-  padding: 10px 22px;
+  min-height: 82px;
+  font-size: clamp(22px, 2.2vw, 28px);
+  padding: 12px 26px;
 }
 
 .intro-skip {
@@ -303,8 +303,9 @@
   right: max(20px, env(safe-area-inset-right));
   bottom: max(24px, env(safe-area-inset-bottom));
   z-index: 112;
-  min-height: 72px;
-  min-width: 138px;
+  min-height: 84px;
+  min-width: 156px;
+  font-size: clamp(24px, 2.4vw, 30px);
 }
 
 /* ---- Foldable Unfolded / Compact-Height Wide (keeps 3x2 galaxy) ---- */

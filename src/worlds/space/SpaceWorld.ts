@@ -217,7 +217,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
     requestAnimationFrame(tick);
     if (!startTs) startTs = ts;
     const tSec = (ts - startTs) / 1000;
-    const amp = prefersReducedMotion() ? 1.2 : 5.2;
+    const amp = prefersReducedMotion() ? 0 : 5.2;
     SPACE_PLANETS.forEach((p, idx) => {
       const el = placedMap[p.id];
       if (!el) return;
@@ -413,11 +413,12 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       const orderNum = buildSet.indexOf(id) + 1;
       const src = getAsset(p.assetId).path;
 
+      const showOrderBadge = storage.levelOf('planet_order_8') < 3 || storage.guidesOn('planet_order_8');
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tray-planet';
       b.dataset.tray = id;
-      b.innerHTML = `<i class="tray-planet-order" aria-hidden="true">${orderNum}</i><img src="${src}" alt=""><span>${p.name.toUpperCase()}</span>`;
+      b.innerHTML = `${showOrderBadge ? `<i class="tray-planet-order" aria-hidden="true">${orderNum}</i>` : ''}<img src="${src}" alt=""><span>${p.name.toUpperCase()}</span>`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
         selected = selected === id ? null : id;
@@ -1213,10 +1214,15 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
           audio.happyChime();
           drawAll();
         } else if (!moved) {
-          // Non-destructive tap: joyful bounce + sparkle instead of deleting the child's art!
-          popElement(el);
-          burstElement(el, 10);
-          audio.happyChime();
+          if (selected) {
+            const r = scene.getBoundingClientRect();
+            placeTreasure(selected, ((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
+          } else {
+            // Non-destructive tap: joyful bounce + sparkle instead of deleting the child's art!
+            popElement(el);
+            burstElement(el, 10);
+            audio.happyChime();
+          }
         } else {
           storage.save();
         }
@@ -1228,7 +1234,8 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
     });
 
     scene.addEventListener('click', (ev) => {
-      if (!selected || ev.target !== scene) return;
+      if (!selected) return;
+      if ((ev.target as HTMLElement).closest('.station-placed')) return;
       const r = scene.getBoundingClientRect();
       placeTreasure(selected, ((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
     }, { signal: rSig });

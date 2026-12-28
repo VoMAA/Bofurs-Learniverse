@@ -7,7 +7,9 @@
 import { audio } from '../core/audio';
 import { burstElement, popElement } from '../core/feedback';
 import { router, type WorldId } from '../core/router';
+import { storage } from '../core/storage';
 import { randInt, shuffle } from '../core/utils';
+import { getAsset } from '../data/assets';
 
 export interface TopBarOptions {
   world: WorldId;
@@ -177,11 +179,11 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
   const right = document.createElement('div');
   right.className = 'top-bar-right';
 
-  // Global SOUND ON / OFF toggle
+  // Global SOUND ON / OFF toggle (quiet navy when ON so kids aren't lured into muting; bright coral when OFF!)
   const soundBtn = document.createElement('button');
   soundBtn.type = 'button';
   const syncSound = (muted: boolean) => {
-    soundBtn.className = `toy-pill ${muted ? 'toy-pill--navy' : 'toy-pill--sunny'} top-utility-btn`;
+    soundBtn.className = `toy-pill ${muted ? 'toy-pill--coral is-muted-alert' : 'toy-pill--navy'} top-utility-btn top-sound-btn`;
     soundBtn.setAttribute('aria-pressed', String(!muted));
     soundBtn.setAttribute('aria-label', muted ? 'Turn sound on' : 'Turn sound off');
     soundBtn.textContent = muted ? '🔇 OFF' : '🔊 ON';
@@ -207,13 +209,24 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
   opts.signal.addEventListener('abort', unsubMute);
   right.appendChild(soundBtn);
 
-  // Parental-gated GROWN-UPS button (quiet navy lock utility so pre-readers don't mistake it for a game)
+  // Parental-gated GROWN-UPS button showing active daycare Space Cubby emblem so teachers & kids see whose turn it is
   if (!opts.hideGrownups) {
     const guBtn = document.createElement('button');
     guBtn.type = 'button';
-    guBtn.className = 'toy-pill toy-pill--navy top-utility-btn';
-    guBtn.textContent = '🔒 GROWN-UPS';
-    guBtn.setAttribute('aria-label', 'Grown-ups progress and settings');
+    guBtn.className = 'toy-pill toy-pill--navy top-utility-btn top-cubby-btn';
+    const syncCubbyPill = () => {
+      const cubby = storage.getActiveCubby();
+      const custom = storage.getCustomTraceName();
+      const badgeAsset = getAsset(cubby.icon);
+      const label = custom ? custom.toUpperCase() : cubby.isFreePlay ? 'CLASS' : cubby.label.toUpperCase();
+      guBtn.innerHTML =
+        `<img class="top-cubby-icon" src="${badgeAsset.path}" alt="" draggable="false">` +
+        `<span>🔒 ${label}</span>`;
+      guBtn.setAttribute('aria-label', `Grown-ups settings and cubbies (active cubby: ${cubby.label})`);
+    };
+    syncCubbyPill();
+    const unsubCubby = storage.onCubbyChange(syncCubbyPill);
+    opts.signal.addEventListener('abort', unsubCubby);
     guBtn.addEventListener(
       'click',
       () => {

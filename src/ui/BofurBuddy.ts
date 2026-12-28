@@ -3,7 +3,7 @@
  * Automatically updates Bofur's pose and bubble text whenever `audio.say*` fires.
  */
 import { audio } from '../core/audio';
-import { burstElement, popElement } from '../core/feedback';
+import { burstElement, popElement, wobbleElement } from '../core/feedback';
 import { getAsset } from '../data/assets';
 import { POSE_ASSET_MAP, type BofurPose } from '../data/bofurVoice';
 
@@ -66,6 +66,11 @@ export function createBofurBuddy(opts: BofurBuddyOptions): HTMLElement {
     audio.ensureAudio();
     popElement(sourceEl);
     if (sourceEl !== btn) popElement(btn);
+    if (audio.isMuted()) {
+      const soundBtn = document.querySelector<HTMLElement>('.top-sound-btn');
+      if (soundBtn) wobbleElement(soundBtn);
+      return;
+    }
     burstElement(sourceEl, 10);
     audio.puppyChirp();
     if (opts.onTap) {

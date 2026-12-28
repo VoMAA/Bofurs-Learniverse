@@ -1326,10 +1326,14 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
           audio.happyChime();
           drawAll();
         } else if (!moved) {
-          // Non-destructive tap: joyful bounce + sparkle instead of deleting the child's building!
-          popElement(d);
-          burstElement(d, 10);
-          audio.happyChime();
+          if (picked) {
+            placeAt(picked, ev.clientX, ev.clientY);
+          } else {
+            // Non-destructive tap: joyful bounce + sparkle instead of deleting the child's building!
+            popElement(d);
+            burstElement(d, 10);
+            audio.happyChime();
+          }
         } else {
           storage.setShapeCity(placed);
         }

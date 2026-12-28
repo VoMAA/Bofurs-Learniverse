@@ -121,7 +121,19 @@
 @media (prefers-reduced-motion: reduce) {
   .toy-pill.is-cta-ready { animation: none; }
 }
+body.is-calm .toy-pill.is-cta-ready,
 body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
+
+.top-cubby-btn {
+  gap: 8px;
+}
+.top-cubby-icon {
+  width: 30px;
+  height: 30px;
+  object-fit: contain;
+  flex: none;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
 
 /* ---- Luminous Velvet Cosmic Glass Stage (replaces flat opaque boxes) ---- */
 .space-panel {
@@ -668,14 +680,114 @@ body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
 
 .gu-section-title {
   margin: 0 0 8px;
-  font-size: 26px;
+  font-size: 25px;
   font-weight: 800;
   color: var(--sunny);
 }
 
+.gu-sec-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+.gu-sec-head .gu-section-title { margin: 0; }
+
+.gu-preset-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.gu-mini-pill {
+  min-height: 46px;
+  min-width: 0;
+  padding: 6px 16px;
+  font-size: 20px;
+}
+
+.gu-legend {
+  margin: 0 0 10px;
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--starlight);
+  opacity: 0.9;
+}
+
+.gu-cubbies-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(156px, 1fr));
+  gap: 12px;
+}
+
+.gu-cubby-card {
+  appearance: none;
+  font-family: inherit;
+  cursor: pointer;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 12px 10px;
+  border-radius: 26px;
+  border: 4px solid var(--space);
+  background: rgba(255, 246, 229, 0.09);
+  color: var(--starlight);
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.14s ease, background 0.14s ease;
+}
+.gu-cubby-card:hover { transform: translateY(-2px); }
+.gu-cubby-card.is-active {
+  background: linear-gradient(180deg, rgba(78, 205, 196, 0.34) 0%, rgba(31, 42, 92, 0.92) 100%);
+  outline: 4px solid var(--sunny);
+  outline-offset: 2px;
+}
+.gu-cubby-card.is-free-play {
+  border-color: var(--grape);
+}
+.gu-cubby-add {
+  border-style: dashed;
+  border-color: rgba(255, 246, 229, 0.45);
+}
+.gu-cubby-img {
+  width: 58px;
+  height: 58px;
+  object-fit: contain;
+  filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.4));
+}
+.gu-cubby-plus {
+  display: grid;
+  place-items: center;
+  width: 54px;
+  height: 54px;
+  border-radius: 50%;
+  background: var(--sky);
+  color: var(--space);
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+}
+.gu-cubby-title {
+  font-size: 21px;
+  font-weight: 800;
+  color: var(--starlight);
+  text-align: center;
+  line-height: 1.15;
+}
+.gu-cubby-sub {
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--sunny);
+  text-align: center;
+}
+
 .gu-row {
   display: grid;
-  grid-template-columns: 1.8fr 0.7fr 0.7fr 0.8fr 0.9fr;
+  grid-template-columns: 1.75fr 1.05fr 0.55fr 0.65fr 0.8fr;
   gap: 10px;
   align-items: center;
   padding: 8px 14px;
@@ -684,6 +796,30 @@ body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
   margin-bottom: 6px;
   font-size: 20px;
   font-weight: 700;
+}
+
+.gu-lvl-pills {
+  display: inline-flex;
+  gap: 6px;
+  flex-wrap: nowrap;
+}
+
+.gu-lvl-btn {
+  appearance: none;
+  font-family: inherit;
+  font-size: 20px;
+  font-weight: 800;
+  padding: 4px 10px;
+  min-height: 40px;
+  border-radius: 999px;
+  border: 3px solid var(--space);
+  background: var(--space);
+  color: var(--starlight);
+  cursor: pointer;
+}
+.gu-lvl-btn.is-active {
+  background: var(--mint);
+  color: var(--space);
 }
 
 .gu-row--head {

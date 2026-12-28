@@ -190,6 +190,7 @@
   height: 100%;
   min-height: 0;
   overflow: hidden;
+  touch-action: none;
   background: radial-gradient(circle at 50% 72%, rgba(255, 201, 60, 0.16) 0%, rgba(35, 48, 108, 0.68) 66%);
 }
 
@@ -205,14 +206,25 @@
 .rainbow-cloud--left { left: 2%; }
 .rainbow-cloud--right { right: 2%; transform: scaleX(-1); }
 
-.rainbow-svg { width: min(100%, 720px); height: auto; max-height: min(100%, 38dvh); overflow: visible; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.36)); }
-.rainbow-band { cursor: pointer; transition: filter 0.18s ease; }
+.rainbow-svg { width: min(100%, 720px); height: auto; max-height: min(100%, 36dvh); overflow: visible; filter: drop-shadow(0 10px 18px rgba(0, 0, 0, 0.36)); }
+.rainbow-band { cursor: pointer; transition: filter 0.18s ease, stroke-opacity 0.18s ease; }
 .rainbow-band.is-lit { filter: brightness(1.32) drop-shadow(0 0 22px currentColor); }
+.rainbow-band.is-unbuilt { stroke-dasharray: 16 14; cursor: default; }
+.rainbow-band.is-target-band {
+  stroke: rgba(255, 201, 60, 0.78);
+  filter: drop-shadow(0 0 12px rgba(255, 201, 60, 0.55));
+  animation: rainbow-target-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes rainbow-target-pulse {
+  0%, 100% { stroke-opacity: 0.55; }
+  50% { stroke-opacity: 1; }
+}
 
 .rainbow-side { display: flex; flex-direction: column; align-items: center; gap: clamp(10px, 1.8dvh, 16px); }
 .rainbow-big {
   position: relative;
-  width: clamp(128px, min(18vw, 24dvh), 220px);
+  width: clamp(120px, min(17vw, 22dvh), 210px);
   aspect-ratio: 1;
   border-radius: 50%;
   border: 5px solid var(--space);
@@ -231,16 +243,24 @@
   transition: background 0.25s ease, transform 0.2s ease;
 }
 
-.rainbow-dots { display: flex; gap: clamp(8px, 1.5vw, 18px); justify-content: center; flex-wrap: wrap; flex-shrink: 0; }
+.rainbow-dots {
+  display: flex;
+  gap: clamp(8px, 1.5vw, 18px);
+  justify-content: center;
+  flex-wrap: wrap;
+  flex-shrink: 0;
+  touch-action: none;
+}
 
 .rainbow-dot {
-  width: clamp(64px, min(7.6vw, 10.6dvh), 86px);
-  height: clamp(64px, min(7.6vw, 10.6dvh), 86px);
+  width: clamp(60px, min(7.4vw, 10dvh), 84px);
+  height: clamp(60px, min(7.4vw, 10dvh), 84px);
   min-width: 48px;
   min-height: 48px;
   border-radius: 50%;
   border: var(--border-chunky);
   cursor: pointer;
+  touch-action: none;
   box-shadow:
     inset 0 8px 0 rgba(255, 246, 229, 0.5),
     inset 0 -5px 0 rgba(20, 27, 61, 0.18),
@@ -254,19 +274,26 @@
   align-items: center;
   justify-content: center;
   padding: 0;
-  transition: transform 0.14s ease;
+  transition: transform 0.14s ease, opacity 0.18s ease;
 }
 
 .rainbow-dot:hover { transform: translateY(-3px) scale(1.06); }
 
 .rainbow-dot.is-lit { outline: 5px solid var(--starlight); transform: scale(1.12); box-shadow: inset 0 8px 0 rgba(255, 246, 229, 0.6), 0 0 24px rgba(255, 246, 229, 0.65), 0 7px 0 rgba(20, 27, 61, 0.42); }
+.rainbow-dot.is-placed { opacity: 0.28; transform: scale(0.92); cursor: default; }
+.rainbow-dot.is-hint-dot {
+  outline: 5px solid var(--sunny);
+  outline-offset: 3px;
+  box-shadow: inset 0 8px 0 rgba(255, 246, 229, 0.6), 0 0 28px 6px rgba(255, 201, 60, 0.9), 0 7px 0 rgba(20, 27, 61, 0.42);
+  animation: cta-ready-pulse 1.2s ease-in-out infinite;
+}
 
-/* ---- Draw & Colour (8 MIT colouring pages, 3 simple tools) ---- */
+/* ---- Draw & Colour (12 MIT colouring pages, 3 simple tools) ---- */
 .draw-layout {
   flex: 1 1 auto;
   min-height: 0;
   display: grid;
-  grid-template-columns: 196px minmax(0, 1fr) 236px;
+  grid-template-columns: 214px minmax(0, 1fr) 236px;
   gap: 12px;
 }
 
@@ -296,7 +323,7 @@
   cursor: pointer;
   font-family: inherit;
   font-weight: 800;
-  font-size: clamp(18px, 2.2dvh, 22px);
+  font-size: clamp(20px, 2.2dvh, 22px);
   color: var(--space);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 86%, var(--sunny)) 100%);
   display: flex;
@@ -338,7 +365,7 @@
 .width-btn.is-active { background: linear-gradient(180deg, color-mix(in srgb, var(--mint) 70%, var(--starlight)) 0%, var(--mint) 100%); outline: 3px solid var(--starlight); }
 
 .draw-actions { flex: none; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
-.draw-actions .toy-pill--sm { min-width: 0; padding: 6px 4px; font-size: 15px; min-height: 48px; white-space: nowrap; }
+.draw-actions .toy-pill--sm { min-width: 0; padding: 6px 4px; font-size: 20px; min-height: 50px; white-space: nowrap; }
 
 /* ---- Offline My Art Shelf Modal ---- */
 .shelf-dialog {
@@ -494,7 +521,7 @@
   }
 }
 
-.pics-blank-btn { min-height: 48px; font-size: 18px; width: 100%; flex: none; }
+.pics-blank-btn { min-height: 48px; font-size: 20px; width: 100%; flex: none; }
 .pics-blank-btn.is-active { outline: 3px solid var(--starlight); }
 .pics-grid { flex: 1 1 auto; display: grid; grid-template-columns: 1fr 1fr; grid-template-rows: repeat(4, minmax(0, 1fr)); gap: 8px; min-height: 0; }
 .pic-btn {

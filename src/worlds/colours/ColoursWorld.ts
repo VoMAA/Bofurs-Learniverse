@@ -6,10 +6,10 @@
 import { Capacitor } from '@capacitor/core';
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, prefersReducedMotion } from '../../core/feedback';
+import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
-import { pick } from '../../core/utils';
+import { pick, shuffle } from '../../core/utils';
 import {
   COLOURING_PAGES,
   DRAW_PALETTE,
@@ -314,8 +314,22 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
 }
 
 /* ================= 2. RAINBOW ================= */
+const RAINBOW_SING_ONSETS_MS = [0, 1100, 2000, 2900, 4000, 5000, 6100] as const;
+
 function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeHead('RAINBOW!', 'sunny', 'Tap any rainbow stripe to hear its name and note!', signal));
+  stage.appendChild(makeHead('RAINBOW!', 'sunny', 'Tap or strum the rainbow, or build it from Red to Violet!', signal));
+
+  const tabs = document.createElement('div');
+  tabs.className = 'subtabs';
+  const exploreTab = document.createElement('button');
+  exploreTab.type = 'button';
+  exploreTab.className = 'toy-pill toy-pill--sunny subtab is-active';
+  exploreTab.textContent = 'EXPLORE!';
+  const buildTab = document.createElement('button');
+  buildTab.type = 'button';
+  buildTab.className = 'toy-pill toy-pill--mint subtab';
+  buildTab.textContent = 'BUILD RAINBOW!';
+  tabs.append(exploreTab, buildTab);
 
   const layout = document.createElement('div');
   layout.className = 'rainbow-layout';
@@ -348,39 +362,169 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
   big.className = 'rainbow-big';
   big.textContent = 'TAP!';
   const singBtn = document.createElement('button');
-  singBtn.type = 'button'; singBtn.className = 'toy-pill toy-pill--grape toy-pill--action'; singBtn.textContent = '🎵 SING RAINBOW';
+  singBtn.type = 'button';
+  singBtn.className = 'toy-pill toy-pill--grape toy-pill--action';
+  singBtn.textContent = '🎵 SING RAINBOW';
   side.append(big, singBtn);
   layout.append(wrap, side);
 
   const dotsRow = document.createElement('div');
   dotsRow.className = 'rainbow-dots';
-  stage.append(layout, dotsRow);
+  stage.append(tabs, layout, dotsRow);
 
   const bands: SVGPathElement[] = [];
-  const dots: HTMLButtonElement[] = [];
+  const dotsByBand: HTMLButtonElement[] = new Array(RAINBOW_BANDS.length);
+  let mode: 'explore' | 'build' = 'explore';
+  let singing = false;
+  let buildStep = 0;
+  let totalMistakes = 0;
+  let stepMistakes = 0;
   let noteSayTimer = 0;
-  signal.addEventListener('abort', () => window.clearTimeout(noteSayTimer), { once: true });
+  const singTimers: number[] = [];
+
+  const clearSingTimers = () => {
+    window.clearTimeout(noteSayTimer);
+    while (singTimers.length) {
+      window.clearTimeout(singTimers.pop()!);
+    }
+  };
+  signal.addEventListener('abort', clearSingTimers, { once: true });
+
+  const announceBand = (idx: number, delayMs = 200) => {
+    window.clearTimeout(noteSayTimer);
+    const c = RAINBOW_BANDS[idx];
+    const colId = `col-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    noteSayTimer = window.setTimeout(() => {
+      if (!signal.aborted && !singing) {
+        void audio.sayText(`${c.name}!`, 'happy', { id: colId });
+      }
+    }, delayMs);
+  };
 
   const light = (idx: number, announce: boolean) => {
     bands.forEach((b, j) => b.classList.toggle('is-lit', j === idx));
-    dots.forEach((d, j) => d.classList.toggle('is-lit', j === idx));
+    dotsByBand.forEach((d, j) => d?.classList.toggle('is-lit', j === idx));
     const c = RAINBOW_BANDS[idx];
     big.style.background = c.hex;
     big.style.color = textOn(hexToRgb(c.hex));
     big.textContent = `${c.name.toUpperCase()}!`;
     popElement(big);
-    popElement(dots[idx]);
+    if (dotsByBand[idx]) popElement(dotsByBand[idx]);
     audio.colourNote(idx);
     burstElement(big, 10);
-    if (announce) {
-      window.clearTimeout(noteSayTimer);
-      const colId = `col-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-      noteSayTimer = window.setTimeout(() => {
-        if (!signal.aborted && !singing) {
-          void audio.sayText(`${c.name}!`, 'happy', { id: colId });
-        }
-      }, 240);
+    if (announce) announceBand(idx, 200);
+  };
+
+  const runSingSequence = (onFinished?: () => void) => {
+    if (singing) return;
+    clearSingTimers();
+    singing = true;
+    const singPromise = audio.sayId('colours.rainbowSing');
+    const fastFallback = audio.isMuted() || prefersReducedMotion();
+    const rate = storage.getVoiceSpeed() === 'slow' ? 0.94 : 1;
+
+    RAINBOW_BANDS.forEach((_, idx) => {
+      const delay = fastFallback
+        ? idx * 320
+        : Math.round(RAINBOW_SING_ONSETS_MS[idx] / rate);
+      const tid = window.setTimeout(() => {
+        if (!signal.aborted) light(idx, false);
+      }, delay);
+      singTimers.push(tid);
+    });
+
+    void singPromise.then(() => {
+      if (signal.aborted) return;
+      clearSingTimers();
+      singing = false;
+      burstElement(wrap, 22);
+      audio.celebrateChime();
+      onFinished?.();
+    });
+  };
+
+  const syncArchBuildVisuals = () => {
+    bands.forEach((path, i) => {
+      const c = RAINBOW_BANDS[i];
+      if (mode === 'explore' || i < buildStep) {
+        path.setAttribute('stroke', c.hex);
+        path.classList.remove('is-unbuilt', 'is-target-band');
+      } else {
+        path.setAttribute('stroke', 'rgba(255, 246, 229, 0.34)');
+        path.classList.add('is-unbuilt');
+        path.classList.toggle('is-target-band', i === buildStep);
+        path.classList.remove('is-lit');
+      }
+    });
+  };
+
+  const handleBuildPick = (bandIdx: number) => {
+    if (singing || mode !== 'build' || buildStep >= RAINBOW_BANDS.length) return;
+    const dot = dotsByBand[bandIdx];
+    if (!dot || dot.classList.contains('is-placed')) return;
+
+    if (bandIdx === buildStep) {
+      audio.ensureAudio();
+      dot.classList.add('is-placed');
+      dotsByBand.forEach((d) => d?.classList.remove('is-hint-dot'));
+      const placedIdx = buildStep;
+      buildStep += 1;
+      stepMistakes = 0;
+      syncArchBuildVisuals();
+      light(placedIdx, false);
+      burstElement(bands[placedIdx] as unknown as HTMLElement, 12);
+
+      if (buildStep >= RAINBOW_BANDS.length) {
+        storage.recordSkill('colour_mixing', totalMistakes === 0);
+        singBtn.textContent = '↻ PLAY AGAIN';
+        singBtn.className = 'toy-pill toy-pill--sunny toy-pill--action is-cta-ready';
+        runSingSequence();
+      } else {
+        announceBand(placedIdx, 120);
+      }
+    } else {
+      audio.ensureAudio();
+      totalMistakes += 1;
+      stepMistakes += 1;
+      wobbleElement(dot);
+      audio.tryChime();
+      const showHint = stepMistakes >= 2 || (storage.guidesOn('colour_mixing') && stepMistakes >= 1);
+      if (showHint && dotsByBand[buildStep]) {
+        dotsByBand[buildStep].classList.add('is-hint-dot');
+      }
     }
+  };
+
+  const rebuildDots = () => {
+    dotsRow.innerHTML = '';
+    let order = RAINBOW_BANDS.map((_, i) => i);
+    if (mode === 'build') {
+      order = shuffle(order);
+      if (order.every((v, idx) => v === idx)) {
+        order.reverse();
+      }
+    }
+    order.forEach((bandIdx) => {
+      const c = RAINBOW_BANDS[bandIdx];
+      const dot = document.createElement('button');
+      dot.type = 'button';
+      dot.className = 'rainbow-dot';
+      dot.dataset.bandIdx = String(bandIdx);
+      dot.style.background = c.hex;
+      dot.setAttribute('aria-label', c.name);
+      dot.addEventListener('click', (ev) => {
+        if (singing) return;
+        // Keyboard activation (pointer taps/strums are handled seamlessly via pointer events in explore mode)
+        if (mode === 'build') {
+          handleBuildPick(bandIdx);
+        } else if (ev.detail === 0) {
+          audio.ensureAudio();
+          light(bandIdx, true);
+        }
+      }, { signal });
+      dotsRow.appendChild(dot);
+      dotsByBand[bandIdx] = dot;
+    });
   };
 
   RAINBOW_BANDS.forEach((c, i) => {
@@ -392,46 +536,141 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     path.setAttribute('stroke-width', '38');
     path.setAttribute('stroke-linecap', 'round');
     path.setAttribute('class', 'rainbow-band');
+    path.dataset.bandIdx = String(i);
     path.style.color = c.hex;
-    path.addEventListener('click', () => light(i, true), { signal });
     svg.appendChild(path);
     bands.push(path);
-
-    const dot = document.createElement('button');
-    dot.type = 'button';
-    dot.className = 'rainbow-dot';
-    dot.style.background = c.hex;
-    dot.setAttribute('aria-label', c.name);
-    dot.addEventListener('click', () => light(i, true), { signal });
-    dotsRow.appendChild(dot);
-    dots.push(dot);
   });
 
-  let singing = false;
-  singBtn.addEventListener('click', () => {
-    if (singing) return;
-    window.clearTimeout(noteSayTimer);
-    singing = true;
-    popElement(singBtn);
-    const singPromise = audio.sayId('colours.rainbowSing');
-    let i = 0;
-    const step = () => {
-      if (signal.aborted) return;
-      if (i >= RAINBOW_BANDS.length) {
-        void singPromise.then(() => {
-          if (signal.aborted) return;
-          singing = false;
-          burstElement(wrap, 22);
-          audio.celebrateChime();
-        });
-        return;
-      }
-      light(i++, false);
-      window.setTimeout(step, prefersReducedMotion() ? 320 : 780);
+  // Smooth finger-strumming across rainbow bands and colour dots in Explore mode
+  const attachExploreStrum = (surface: HTMLElement) => {
+    let strumPid: number | null = null;
+    let lastBand = -1;
+
+    const bandAt = (x: number, y: number): number => {
+      const el = document.elementFromPoint(x, y)?.closest<Element>('[data-band-idx]');
+      if (!el) return -1;
+      const idx = Number(el.getAttribute('data-band-idx'));
+      return Number.isInteger(idx) && idx >= 0 && idx < RAINBOW_BANDS.length ? idx : -1;
     };
-    step();
+
+    surface.addEventListener('pointerdown', (ev: PointerEvent) => {
+      if (mode !== 'explore' || singing || strumPid !== null) return;
+      const idx = bandAt(ev.clientX, ev.clientY);
+      if (idx < 0) return;
+      audio.ensureAudio();
+      ev.preventDefault();
+      strumPid = ev.pointerId;
+      lastBand = idx;
+      try { surface.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
+      light(idx, false);
+    }, { signal });
+
+    surface.addEventListener('pointermove', (ev: PointerEvent) => {
+      if (ev.pointerId !== strumPid || mode !== 'explore' || singing) return;
+      const idx = bandAt(ev.clientX, ev.clientY);
+      if (idx >= 0 && idx !== lastBand) {
+        lastBand = idx;
+        light(idx, false);
+      }
+    }, { signal });
+
+    const endStrum = (ev: PointerEvent, speak: boolean) => {
+      if (ev.pointerId !== strumPid) return;
+      try { if (surface.hasPointerCapture(ev.pointerId)) surface.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
+      const finalBand = lastBand;
+      strumPid = null;
+      lastBand = -1;
+      if (speak && mode === 'explore' && !singing && finalBand >= 0) {
+        announceBand(finalBand, 140);
+      }
+    };
+    surface.addEventListener('pointerup', (ev) => endStrum(ev, true), { signal });
+    surface.addEventListener('pointercancel', (ev) => endStrum(ev, false), { signal });
+    surface.addEventListener('lostpointercapture', (ev) => endStrum(ev, false), { signal });
+  };
+  attachExploreStrum(wrap);
+  attachExploreStrum(dotsRow);
+
+  const setMode = (nextMode: 'explore' | 'build', resetBuild = true) => {
+    if (singing) {
+      clearSingTimers();
+      audio.stopSpeech();
+      singing = false;
+    }
+    mode = nextMode;
+    exploreTab.classList.toggle('is-active', mode === 'explore');
+    buildTab.classList.toggle('is-active', mode === 'build');
+    if (mode === 'explore') {
+      singBtn.textContent = '🎵 SING RAINBOW';
+      singBtn.className = 'toy-pill toy-pill--grape toy-pill--action';
+      big.style.background = '';
+      big.style.color = '';
+      big.textContent = 'TAP!';
+      rebuildDots();
+      syncArchBuildVisuals();
+    } else {
+      if (resetBuild) {
+        buildStep = 0;
+        totalMistakes = 0;
+        stepMistakes = 0;
+      }
+      singBtn.textContent = '🎵 SING RAINBOW';
+      singBtn.className = 'toy-pill toy-pill--grape toy-pill--action';
+      big.style.background = '';
+      big.style.color = '';
+      big.textContent = '?';
+      rebuildDots();
+      syncArchBuildVisuals();
+    }
+  };
+
+  exploreTab.addEventListener('click', () => {
+    if (mode === 'explore') return;
+    popElement(exploreTab);
+    audio.happyChime();
+    setMode('explore');
   }, { signal });
 
+  buildTab.addEventListener('click', () => {
+    if (mode === 'build') return;
+    popElement(buildTab);
+    audio.happyChime();
+    setMode('build', true);
+  }, { signal });
+
+  singBtn.addEventListener('click', () => {
+    if (singing) return;
+    popElement(singBtn);
+    if (mode === 'build' && buildStep >= RAINBOW_BANDS.length) {
+      audio.happyChime();
+      setMode('build', true);
+      return;
+    }
+    if (mode === 'build') {
+      // Singing in Build mode previews the full rainbow song, then restores current unbuilt state
+      bands.forEach((p, idx) => {
+        p.setAttribute('stroke', RAINBOW_BANDS[idx].hex);
+        p.classList.remove('is-unbuilt', 'is-target-band');
+      });
+      runSingSequence(() => {
+        if (!signal.aborted && mode === 'build' && buildStep < RAINBOW_BANDS.length) {
+          syncArchBuildVisuals();
+          bands.forEach((b, j) => b.classList.toggle('is-lit', j === buildStep - 1));
+          dotsByBand.forEach((d) => d?.classList.remove('is-lit'));
+          if (buildStep === 0) {
+            big.style.background = '';
+            big.style.color = '';
+            big.textContent = '?';
+          }
+        }
+      });
+      return;
+    }
+    runSingSequence();
+  }, { signal });
+
+  setMode('explore');
   void audio.sayId('colours.rainbow', audio.shouldSpeakIntro('colours.rainbow') ? undefined : { silentBubbleOnly: true });
 }
 
@@ -512,7 +751,18 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   let drawTool: DrawTool = 'fill';
   let brushWidth = 24;
   let curPage = 0; // -1 = blank, 0..11 = COLOURING_PAGES[i]
+  let pageInitialized = false;
+  const pageCache = new Map<number, string>();
   const history: string[] = [];
+  let clearArmedAt = 0;
+  let clearArmTimer = 0;
+  signal.addEventListener('abort', () => window.clearTimeout(clearArmTimer), { once: true });
+
+  const disarmClearBtn = () => {
+    clearArmedAt = 0;
+    window.clearTimeout(clearArmTimer);
+    clearBtn.textContent = '↻ CLEAR';
+  };
 
   const resetPaperToCream = () => {
     ctx.globalCompositeOperation = 'source-over';
@@ -536,12 +786,32 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     }
   };
 
+  const restoreCachedPaint = (idx: number) => {
+    const snap = pageCache.get(idx);
+    if (!snap) return;
+    const img = new Image();
+    img.onload = () => {
+      if (!signal.aborted && curPage === idx) {
+        resetPaperToCream();
+        ctx.drawImage(img, 0, 0, PAPER_W, PAPER_H);
+      }
+    };
+    img.src = snap;
+  };
+
   const selectPage = (idx: number, announce: boolean) => {
+    if (pageInitialized && idx === curPage) return;
+    if (pageInitialized) {
+      pageCache.set(curPage, paperCanvas.toDataURL());
+    }
+    pageInitialized = true;
     curPage = idx;
+    disarmClearBtn();
     blankBtn.classList.toggle('is-active', idx < 0);
     picBtns.forEach((b, i) => b.classList.toggle('is-active', i === idx));
     history.length = 0;
     resetPaperToCream();
+    restoreCachedPaint(idx);
     if (idx < 0) {
       lineartImg.style.display = 'none';
       lineartImg.removeAttribute('src');
@@ -817,6 +1087,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   paperCanvas.addEventListener('pointerdown', (ev: PointerEvent) => {
     if (activePid !== null) return;
     audio.ensureAudio();
+    disarmClearBtn();
     ev.preventDefault();
     const p = toCanvas(ev.clientX, ev.clientY);
     if (drawTool === 'fill') {
@@ -859,6 +1130,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   paperCanvas.addEventListener('lostpointercapture', endDraw, { signal });
 
   undoBtn.addEventListener('click', () => {
+    disarmClearBtn();
     popElement(undoBtn);
     const snap = history.pop();
     if (!snap) { audio.tryChime(); return; }
@@ -872,11 +1144,23 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   }, { signal });
 
   clearBtn.addEventListener('click', () => {
-    pushHistory();
     popElement(clearBtn);
-    resetPaperToCream();
-    audio.happyChime();
-    void audio.sayId('colours.drawClear', { silentBubbleOnly: true });
+    if (Date.now() - clearArmedAt < 3200) {
+      disarmClearBtn();
+      pageCache.delete(curPage);
+      pushHistory();
+      resetPaperToCream();
+      audio.happyChime();
+      void audio.sayId('colours.drawClear', { silentBubbleOnly: true });
+      return;
+    }
+    clearArmedAt = Date.now();
+    clearBtn.textContent = 'AGAIN?';
+    audio.tryChime();
+    window.clearTimeout(clearArmTimer);
+    clearArmTimer = window.setTimeout(() => {
+      if (!signal.aborted) disarmClearBtn();
+    }, 3200);
   }, { signal });
 
   const renderDrawingDataUrl = (
