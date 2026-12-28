@@ -113,10 +113,34 @@
 .build-confirm-line { stroke: var(--sunny); stroke-width: 11; stroke-linecap: round; pointer-events: none; }
 .build-num { font-family: inherit; font-weight: 800; font-size: 20px; fill: var(--space); text-anchor: middle; dominant-baseline: central; pointer-events: none; }
 
-.sticks-tray { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; min-height: 38px; flex-shrink: 0; }
-.tray-stick { width: 58px; height: 16px; border-radius: 999px; background: var(--coral); border: 4px solid var(--space); display: block; box-shadow: inset 0 3px 0 rgba(255, 246, 229, 0.45), 0 4px 0 rgba(0, 0, 0, 0.24); }
-.tray-stick:nth-child(2n) { background: var(--sky); }
-.tray-stick:nth-child(3n) { background: var(--mint); }
+.sticks-tray { display: flex; gap: 10px; justify-content: center; align-items: center; flex-wrap: wrap; min-height: 48px; flex-shrink: 0; }
+.tray-stick {
+  appearance: none;
+  background: transparent;
+  border: 0;
+  padding: 14px 4px;
+  min-height: 48px;
+  cursor: grab;
+  touch-action: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: transform 0.12s ease;
+}
+.tray-stick:hover { transform: translateY(-2px) scale(1.06); }
+.tray-stick:active { transform: translateY(2px) scale(0.95); }
+.tray-stick-bar {
+  width: 62px;
+  height: 18px;
+  border-radius: 999px;
+  background: var(--coral);
+  border: 4px solid var(--space);
+  display: block;
+  box-shadow: inset 0 3px 0 rgba(255, 246, 229, 0.45), 0 4px 0 rgba(0, 0, 0, 0.24);
+}
+.tray-stick:nth-child(2n) .tray-stick-bar { background: var(--sky); }
+.tray-stick:nth-child(3n) .tray-stick-bar { background: var(--mint); }
+.tray-stick-bar.is-ghost-stick { width: 72px; height: 20px; background: var(--sunny); }
 .build-tray-label { font-weight: 800; font-size: 21px; color: var(--sunny); text-shadow: 0 2px 0 var(--space); }
 
 /* Puzzles */

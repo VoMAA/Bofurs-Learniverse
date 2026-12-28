@@ -57,6 +57,17 @@ class Router {
   private current: Route = { world: 'home', view: 'hub' };
   private listeners = new Set<RouteListener>();
   private initialized = false;
+  private grownupsAccessGranted = false;
+
+  public grantGrownupsAccess(): void {
+    this.grownupsAccessGranted = true;
+  }
+
+  public consumeGrownupsAccess(): boolean {
+    const ok = this.grownupsAccessGranted;
+    this.grownupsAccessGranted = false;
+    return ok;
+  }
 
   public init(): void {
     if (this.initialized) return;
@@ -81,9 +92,20 @@ class Router {
   }
 
   public go(world: WorldId, view = 'hub', param?: string): void {
+    const wasGrownups = this.current.world === 'grownups';
     const next: Route = { world, view, param };
     const hash = formatRoute(next);
     this.current = next;
+    if (wasGrownups && world !== 'grownups') {
+      try {
+        window.history.replaceState(null, '', hash);
+      } catch {
+        window.location.hash = hash;
+        return;
+      }
+      this.notify();
+      return;
+    }
     if (window.location.hash !== hash) {
       window.location.hash = hash;
     } else {

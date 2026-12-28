@@ -219,6 +219,7 @@ class StorageStore {
     if (this.registry.deviceIntroSeen === undefined) this.registry.deviceIntroSeen = this.data.introSeen;
     this.data.muted = Boolean(this.registry.deviceMuted);
     this.data.introSeen = Boolean(this.registry.deviceIntroSeen);
+    this.applyDomComfort();
   }
 
   private safeGet(key: string): string | null {
@@ -350,7 +351,7 @@ class StorageStore {
         if (Array.isArray(d.spaceStation.placed)) {
           fresh.spaceStation.placed = d.spaceStation.placed
             .filter((p) => p && typeof p.kind === 'string' && Number.isFinite(p.x) && Number.isFinite(p.y))
-            .map((p) => ({ kind: p.kind, x: Math.min(92, Math.max(0, p.x)), y: Math.min(82, Math.max(0, p.y)) }));
+            .map((p) => ({ kind: p.kind, x: Math.min(95, Math.max(0, p.x)), y: Math.min(92, Math.max(0, p.y)) }));
         }
         const ni = Number(d.spaceStation.nextItem);
         if (Number.isFinite(ni) && ni >= 0) fresh.spaceStation.nextItem = Math.floor(ni);
@@ -735,6 +736,27 @@ class StorageStore {
     return payload;
   }
 
+  /**
+   * Record guided/errorless exploration practice (e.g. Blend It sweep, Mix Colours free bowl, Build a Shape sticks):
+   * logs engagement tries without pushing evaluative history or auto-promoting L1 -> L3 scaffolding.
+   */
+  public recordPractice(id: SkillId): SkillUpdatePayload {
+    const s = this.data.skills[id];
+    s.attempts += 1;
+    s.correct += 1;
+    const last5 = s.history.slice(-5);
+    const acc = last5.length ? last5.filter(Boolean).length / last5.length : 0;
+    this.save();
+    const payload: SkillUpdatePayload = {
+      skillId: id,
+      attempts: s.attempts,
+      accuracy: Math.round(acc * 100) / 100,
+      level: s.level,
+    };
+    this.notifySkill(payload);
+    return payload;
+  }
+
   public subscribeSkills(fn: (p: SkillUpdatePayload) => void): () => void {
     this.skillSubscribers.add(fn);
     return () => this.skillSubscribers.delete(fn);
@@ -814,9 +836,13 @@ class StorageStore {
   /** Human-readable Canadian Kindergarten Observation Summary (zero base64 bloat, Storypark/Seesaw ready). */
   public buildObservationSummary(): string {
     const cubby = this.getActiveCubby();
-    const displayName = this.data.customTraceName ? `${cubby.label} (${this.data.customTraceName})` : cubby.label;
+    const displayName = !cubby.isFreePlay && this.data.customTraceName ? `${cubby.label} (${this.data.customTraceName})` : cubby.label;
     const dateStr = new Date().toISOString().slice(0, 10);
     const taught = this.data.phonics.taught.slice().sort().map((c) => c.toUpperCase());
+    const fullThreeStep = Object.entries(this.data.phonics.skills)
+      .filter(([, s]) => s.heard && s.word && s.traced)
+      .map(([c]) => c.toUpperCase())
+      .sort();
     const traced = Object.entries(this.data.phonics.skills)
       .filter(([, s]) => s.traced)
       .map(([c]) => c.toUpperCase())
@@ -826,20 +852,47 @@ class StorageStore {
       `Bofur's Learniverse — Kindergarten Observation Note (${dateStr})`,
       `Cubby: ${displayName}`,
       `Phonics Letters Learned (${taught.length}/26): ${taught.length ? taught.join(', ') : 'None yet'}`,
+      `Letters Completed All 3 Steps — Hear + Word + Trace (${fullThreeStep.length}/26): ${fullThreeStep.length ? fullThreeStep.join(', ') : 'None yet'}`,
       `Letters Traced (${traced.length}/26): ${traced.length ? traced.join(', ') : 'None yet'}`,
       '',
-      'Readiness Skills (Levels 1–3):',
+      'Readiness Skills by Kindergarten Domain (Levels 1–3):',
     ];
 
+    const domainTitles: Record<string, string> = {
+      phonics: 'Early Literacy & Phonics',
+      counting: 'Numeracy & Place Value',
+      space: 'Earth & Space Science',
+      colours: 'Colour & Light Science',
+      shapes: '2D & 3D Geometry',
+      memory: 'Working Memory',
+    };
+
+    const grouped = new Map<string, SkillId[]>();
     (Object.keys(ALL_SKILLS) as SkillId[]).forEach((id) => {
-      const meta = ALL_SKILLS[id];
-      const rec = this.data.skills[id];
-      const last5 = rec.history.slice(-5);
-      const acc = last5.length ? `${Math.round((last5.filter(Boolean).length / last5.length) * 100)}%` : '—';
-      const status =
-        rec.attempts === 0 ? 'New' : last5.length >= 3 && last5.filter(Boolean).length / last5.length >= 0.8 ? 'Ready' : 'Growing';
-      lines.push(`- ${meta.label}: L${rec.level}/3 · ${rec.attempts} tries · Last 5: ${acc} (${status})`);
+      const w = ALL_SKILLS[id].world;
+      const list = grouped.get(w) ?? [];
+      list.push(id);
+      grouped.set(w, list);
     });
+
+    for (const [world, ids] of grouped.entries()) {
+      lines.push(`[${domainTitles[world] ?? world}]`);
+      for (const id of ids) {
+        const meta = ALL_SKILLS[id];
+        const rec = this.data.skills[id];
+        const last5 = rec.history.slice(-5);
+        const acc = last5.length ? `${Math.round((last5.filter(Boolean).length / last5.length) * 100)}%` : '—';
+        const status =
+          rec.attempts === 0
+            ? 'New'
+            : last5.length >= 3 && last5.filter(Boolean).length / last5.length >= 0.8
+              ? 'Ready'
+              : last5.length === 0
+                ? 'Explored'
+                : 'Growing';
+        lines.push(`- ${meta.label}: L${rec.level}/3 · ${rec.attempts} tries · Eval Last 5: ${acc} (${status})`);
+      }
+    }
 
     lines.push(
       '',

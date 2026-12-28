@@ -5,7 +5,7 @@
  */
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
+import { burstElement, nudgeSoundBtnIfMuted, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { numberToWords, pick, randInt, shuffle } from '../../core/utils';
@@ -831,6 +831,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
         () => {
           if (done) return;
           wobbleElement(lid);
+          nudgeSoundBtnIfMuted(audio.isMuted());
           audio.playNote(520, 0.14, 0, 'sine', 0.11);
           void audio.sayText(
             `There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`,
@@ -1035,6 +1036,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         if (done || hopping) return;
         if (num === land) {
           done = true;
+          stones[land - 1].style.outline = '';
           btn.classList.add('is-correct');
           if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
           animateHop(() => {
@@ -1051,12 +1053,12 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
           wobbleElement(btn);
           if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
           audio.tryChime();
-          animateHop(() => {
-            stones[land - 1].style.outline = '6px solid var(--starlight)';
-            void audio.sayText(`Look for ${land}! Tap ${land}!`, 'thinking', {
-              id: `mk-tap-${land}`,
-              bubbleText: `Look for ${land}! Tap ${land}!`,
-            });
+          moveBofurTo(start);
+          stones[land - 1].style.outline = '6px solid var(--sunny)';
+          popElement(stones[land - 1]);
+          void audio.sayText(`Look for ${land}! Tap ${land}!`, 'thinking', {
+            id: `mk-tap-${land}`,
+            bubbleText: `Look for ${land}! Tap ${land}!`,
           });
         }
       };
@@ -1075,6 +1077,8 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       // Pointer-captured Bofur drag across stepping stones
       let dragPid: number | null = null;
       let dragPointerType = 'mouse';
+      let dragStartX = 0;
+      let dragStartY = 0;
 
       const findNearestStone = (
         clientX: number,
@@ -1119,6 +1123,8 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         audio.ensureAudio();
         dragPid = ev.pointerId;
         dragPointerType = ev.pointerType;
+        dragStartX = ev.clientX;
+        dragStartY = ev.clientY;
         bofur.classList.add('is-dragging');
         try { bofur.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
       }, { signal: sSig });
@@ -1141,9 +1147,11 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         dragPid = null;
         bofur.classList.remove('is-dragging');
         stones.forEach((st) => st.classList.remove('is-over'));
+        const movedDist = Math.hypot(ev.clientX - dragStartX, ev.clientY - dragStartY);
+        const isTap = movedDist < 10;
         const isTouch = dragPointerType === 'touch';
-        const hit = cancelled ? null : findNearestStone(ev.clientX, ev.clientY - (isTouch ? 10 : 0), isTouch ? 6 : 0);
-        if (hit && hit.num !== at) {
+        const hit = cancelled ? null : findNearestStone(ev.clientX, ev.clientY - (!isTap && isTouch ? 10 : 0), isTouch ? 6 : 0);
+        if (hit && hit.num !== start) {
           onStonePick(hit.el, hit.num);
         } else {
           moveBofurTo(at);
@@ -1330,6 +1338,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
   let recorded = false;
   let done = false;
   let overshot = false;
+  let hadOvershoot = false;
 
   const tabs = document.createElement('div');
   tabs.className = 'subtabs';
@@ -1419,7 +1428,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
     mode = nextMode;
     tabFree.classList.toggle('is-active', mode === 'free');
     tabTarget.classList.toggle('is-active', mode === 'target');
-    total = 0; history = []; recorded = false; done = false; overshot = false; backBtn.classList.remove('is-cta-ready');
+    total = 0; history = []; recorded = false; done = false; overshot = false; hadOvershoot = false; backBtn.classList.remove('is-cta-ready');
     nextBtn.hidden = true;
     if (mode === 'target') {
       const lvl = storage.levelOf('place_value_skip');
@@ -1480,7 +1489,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
     if (mode === 'target') {
       if (total === target) {
         done = true;
-        if (!recorded) { storage.recordSkill('place_value_skip', !overshot); recorded = true; }
+        if (!recorded) { storage.recordSkill('place_value_skip', !hadOvershoot); recorded = true; }
         backBtn.classList.remove('is-cta-ready');
         nextBtn.hidden = false;
         audio.celebrateChime();
@@ -1494,6 +1503,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
       }
       if (total > target) {
         overshot = true;
+        hadOvershoot = true;
         wobbleElement(totalEl);
         backBtn.classList.add('is-cta-ready');
         sayLine.textContent = 'A little too far! Tap BACK and try a smaller jump!';

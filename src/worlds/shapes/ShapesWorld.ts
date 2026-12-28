@@ -442,9 +442,35 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
     let preview: 'side' | 'corner' | null = null;
     let confirm: { type: 'side' | 'corner'; upto: number } | null = null;
 
+    clearBtn.hidden = false;
     nextBtn.hidden = true;
     recapRow.hidden = true;
     banner.textContent = prebuilt ? `FINISH THE ${SHAPE_DEFS[kind].name.toUpperCase()}!` : `BUILD A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
+
+    const placeStickAt = (idx: number) => {
+      if (done || idx < 0 || idx >= total || built.includes(idx)) return;
+      audio.ensureAudio();
+      built.push(idx);
+      audio.playNote(460 + built.length * 55, 0.16, 0, 'triangle', 0.12);
+      if (built.length >= total) {
+        done = true;
+        if (!recorded) { storage.recordPractice('compose_shapes'); recorded = true; }
+        banner.textContent = `YOU BUILT A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
+        runConfirm();
+      } else {
+        draw();
+        popElement(stageBox);
+      }
+    };
+
+    const placeNextUnbuiltStick = () => {
+      for (let i = 0; i < total; i++) {
+        if (!built.includes(i)) {
+          placeStickAt(i);
+          return;
+        }
+      }
+    };
 
     const draw = () => {
       recapRow.hidden = !done;
@@ -484,27 +510,50 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
 
       stageBox.querySelectorAll<SVGElement>('.build-hit').forEach((el) => {
         el.addEventListener('click', () => {
-          if (done) return;
-          const idx = Number(el.dataset.i);
-          if (built.includes(idx)) return;
-          built.push(idx);
-          audio.playNote(460 + built.length * 55, 0.16, 0, 'triangle', 0.12);
-          if (built.length >= total) {
-            done = true;
-            if (!recorded) { storage.recordSkill('compose_shapes', true); recorded = true; }
-            banner.textContent = `YOU BUILT A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
-            runConfirm();
-          } else {
-            draw();
-            popElement(stageBox);
-          }
+          placeStickAt(Number(el.dataset.i));
         }, { signal: rSig });
       });
 
       const left = total - built.length;
-      tray.innerHTML = done
-        ? '<span class="build-tray-label">ALL DONE!</span>'
-        : `${'<span class="tray-stick"></span>'.repeat(left)}<span class="build-tray-label">${left} ${left === 1 ? 'STICK' : 'STICKS'} TO GO!</span>`;
+      tray.innerHTML = '';
+      if (done) {
+        const doneLbl = document.createElement('span');
+        doneLbl.className = 'build-tray-label';
+        doneLbl.textContent = 'ALL DONE!';
+        tray.appendChild(doneLbl);
+      } else {
+        for (let k = 0; k < left; k++) {
+          const stickBtn = document.createElement('button');
+          stickBtn.type = 'button';
+          stickBtn.className = 'tray-stick';
+          stickBtn.setAttribute('aria-label', `Place stick ${k + 1}`);
+          stickBtn.innerHTML = '<span class="tray-stick-bar"></span>';
+          stickBtn.addEventListener('click', () => {
+            if (isClickSuppressed() || done) return;
+            popElement(stickBtn);
+            placeNextUnbuiltStick();
+          }, { signal: rSig });
+          attachGhostDrag({
+            handle: stickBtn,
+            canDrag: () => !done,
+            createGhost: () => {
+              const g = document.createElement('div');
+              g.className = 'tray-stick-bar is-ghost-stick';
+              return g;
+            },
+            getDropTargets: () => [{ el: stageBox, pad: 24 }],
+            onDrop: (_x, _y, hit) => {
+              if (hit) placeNextUnbuiltStick();
+            },
+            signal: rSig,
+          });
+          tray.appendChild(stickBtn);
+        }
+        const remLbl = document.createElement('span');
+        remLbl.className = 'build-tray-label';
+        remLbl.textContent = `${left} ${left === 1 ? 'STICK' : 'STICKS'} TO GO!`;
+        tray.appendChild(remLbl);
+      }
     };
 
     const runConfirm = () => {
@@ -557,6 +606,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
       done = false;
       confirm = null;
       preview = null;
+      clearBtn.hidden = false;
       nextBtn.hidden = true;
       banner.textContent = prebuilt ? `FINISH THE ${SHAPE_DEFS[kind].name.toUpperCase()}!` : `BUILD A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
       draw();
@@ -1262,8 +1312,8 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
       storage.setShapeCity(placed);
       picked = null;
       audio.happyChime();
-      burstElement(canvas, 10);
       drawAll();
+      burstElement((canvas.lastElementChild as HTMLElement | null) ?? canvas, 10);
     };
 
     if (!placed.length) {

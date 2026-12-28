@@ -35,6 +35,12 @@ export function wobbleElement(el: Element | null): void {
   window.setTimeout(() => el.classList.remove('is-wobble'), 480);
 }
 
+export function nudgeSoundBtnIfMuted(isMuted: boolean): boolean {
+  if (!isMuted || typeof document === 'undefined') return false;
+  wobbleElement(document.querySelector('.top-sound-btn'));
+  return true;
+}
+
 export function spawnBurst(x: number, y: number, count = 12): void {
   const layer = document.getElementById('burst-layer');
   if (!layer) return;

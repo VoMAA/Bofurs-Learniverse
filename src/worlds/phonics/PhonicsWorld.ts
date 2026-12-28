@@ -4,7 +4,7 @@
  */
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, prefersReducedMotion, spawnBurst, wobbleElement } from '../../core/feedback';
+import { burstElement, nudgeSoundBtnIfMuted, popElement, prefersReducedMotion, spawnBurst, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { pick, sample, shuffle } from '../../core/utils';
@@ -42,7 +42,7 @@ function getWordPool(): readonly CvcWord[] {
   const untaught = (w: CvcWord) => w.sounds.filter((s) => !taught.has(s)).length;
   const known = PHONICS_WORDS.filter((w) => untaught(w) === 0);
   const distinctOnsets = new Set(known.map((w) => w.sounds[0])).size;
-  if (known.length >= 6 && distinctOnsets >= 4) return known;
+  if (known.length >= 4 && distinctOnsets >= 4) return known;
   // Fallback: words with at most one not-yet-taught letter, before the whole list.
   const near = PHONICS_WORDS.filter((w) => untaught(w) <= 1);
   return near.length >= 6 ? near : PHONICS_WORDS;
@@ -329,11 +329,15 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   tracer.setPair(ch);
   window.setTimeout(() => watchBtn.classList.remove('demo-tip'), 3200);
 
+  mount.addEventListener('pointerdown', () => mount.classList.remove('demo-tip'), { signal });
+
   planet.addEventListener(
     'click',
     () => {
       if (advancing) return;
+      planet.classList.remove('demo-tip');
       audio.ensureAudio();
+      nudgeSoundBtnIfMuted(audio.isMuted());
       popElement(planet);
       burstElement(planet, 10);
       storage.markLetterSkill(ch, 'heard');
@@ -347,7 +351,9 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
     'click',
     () => {
       if (advancing) return;
+      wordCard.classList.remove('demo-tip');
       audio.ensureAudio();
+      nudgeSoundBtnIfMuted(audio.isMuted());
       popElement(wordCard);
       burstElement(wordCard, 10);
       storage.markLetterSkill(ch, 'word');
@@ -394,8 +400,14 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
       burstElement(learnedBtn, 20);
       const next = nextUnlearnedLetter();
       if (!next) {
-        void audio.sayId('phonics.allLearned');
+        advancing = true;
+        learnedBtn.classList.remove('is-cta-ready');
         spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 26);
+        void audio.sayId('phonics.allLearned').then(() => {
+          window.setTimeout(() => {
+            if (!signal.aborted) router.go('phonics', 'sounds');
+          }, prefersReducedMotion() ? 220 : 420);
+        });
       } else {
         advancing = true;
         audio.stopSpeech();
@@ -539,7 +551,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       if (done) return;
       done = true;
       activePointerId = null;
-      storage.recordSkill('phonics_cvc_words', true);
+      storage.recordPractice('phonics_cvc_words');
       applySweep(1, true);
       track.classList.remove('is-sweeping', 'is-ready');
       hero.classList.add('is-ready-replay');
@@ -708,6 +720,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
     hearBtn.setAttribute('aria-label', `Hear the word ${w.word}`);
     hearBtn.addEventListener('click', () => {
       popElement(hearBtn);
+      nudgeSoundBtnIfMuted(audio.isMuted());
       if (spellLocked) return;
       void audio.sayText(`Spell ${w.word}! ${w.hint}`, 'listening', {
         id: `ph-spell-ask-${w.word}`,
@@ -717,12 +730,26 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
 
     const boxesRow = document.createElement('div');
     boxesRow.className = 'sound-boxes';
-    const slotEls: HTMLDivElement[] = [];
+    const slotEls: HTMLButtonElement[] = [];
     w.sounds.forEach((_, i) => {
-      const slot = document.createElement('div');
+      const slot = document.createElement('button');
+      slot.type = 'button';
       slot.className = 'sound-box is-empty';
       slot.textContent = '?';
       slot.setAttribute('aria-label', `Letter space ${i + 1}`);
+      slot.addEventListener('click', () => {
+        if (spellLocked || i >= placed.length) return;
+        window.clearTimeout(spellTimer);
+        popElement(slot);
+        audio.playNote(380, 0.12, 0, 'sine', 0.1);
+        const removed = placed.splice(i);
+        removed.forEach((p) => p.tile.classList.remove('is-used'));
+        for (let k = i; k < slotEls.length; k++) {
+          slotEls[k].textContent = '?';
+          slotEls[k].classList.add('is-empty');
+          slotEls[k].classList.remove('is-right');
+        }
+      }, { signal: roundSignal });
       boxesRow.appendChild(slot);
       slotEls.push(slot);
     });
@@ -1281,6 +1308,7 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
         if (locked) return;
         audio.ensureAudio();
         popElement(orb);
+        nudgeSoundBtnIfMuted(audio.isMuted());
         speakPopPrompt();
       }, { signal: rSig });
 
@@ -1349,6 +1377,7 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
         if (locked) return;
         audio.ensureAudio();
         popElement(glyphBtn);
+        nudgeSoundBtnIfMuted(audio.isMuted());
         void audio.sayText(`${w.word}!`, 'listening', {
           id: `ph-w-${w.word}`,
           bubbleText: 'Listen to the first sound!',

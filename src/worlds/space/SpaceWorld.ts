@@ -5,7 +5,7 @@
  */
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
+import { burstElement, nudgeSoundBtnIfMuted, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { pick, sample, shuffle } from '../../core/utils';
@@ -751,6 +751,7 @@ function renderDetective(stage: HTMLElement, signal: AbortSignal): void {
     cluePill.onclick = () => {
       if (done) return;
       popElement(cluePill);
+      nudgeSoundBtnIfMuted(audio.isMuted());
       void audio.sayText(target.clue, 'thinking', {
         id: `sp-clue-${target.id}`,
         bubbleText: `Who am I? ${target.clue}`,

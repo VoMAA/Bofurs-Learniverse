@@ -221,7 +221,8 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
       const label = custom ? custom.toUpperCase() : cubby.isFreePlay ? 'CLASS' : cubby.label.toUpperCase();
       guBtn.innerHTML =
         `<img class="top-cubby-icon" src="${badgeAsset.path}" alt="" draggable="false">` +
-        `<span>🔒 ${label}</span>`;
+        `<span class="top-cubby-lock" aria-hidden="true">🔒</span>` +
+        `<span class="top-cubby-name">${label}</span>`;
       guBtn.setAttribute('aria-label', `Grown-ups settings and cubbies (active cubby: ${cubby.label})`);
     };
     syncCubbyPill();
@@ -233,7 +234,10 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
         audio.ensureAudio();
         popElement(guBtn);
         audio.happyChime();
-        openParentalGate(() => router.go('grownups'));
+        openParentalGate(() => {
+          router.grantGrownupsAccess();
+          router.go('grownups');
+        });
       },
       { signal: opts.signal },
     );

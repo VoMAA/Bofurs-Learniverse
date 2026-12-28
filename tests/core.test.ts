@@ -26,7 +26,7 @@ import {
 import { ROLL_SOLIDS, STAMP_SOLIDS, stampSolidSVG } from '../src/data/shapesData';
 import { SPACE_PLANETS } from '../src/data/spaceData';
 import { advanceFrontier, evaluateStrokeStats, FRONTIER_LOOK, guideCells } from '../src/worlds/phonics/Tracer';
-import { parseHash, formatRoute } from '../src/core/router';
+import { parseHash, formatRoute, router } from '../src/core/router';
 import { hitTestTargets, type DropTarget } from '../src/core/drag';
 import { audio, normalizeSpokenText } from '../src/core/audio';
 import { ALL_SKILLS, sanitizeTraceName, storage } from '../src/core/storage';
@@ -476,6 +476,44 @@ describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
     storage.selectCubby('cubby-1');
     storage.setCustomTraceName('');
     storage.setMuted(false);
+    storage.resetAllProgress();
+  });
+
+  it('enforces one-time Grown-Ups parental gate token, keeps errorless recordPractice at L1, and preserves horizon Space Station stickers', () => {
+    expect(router.consumeGrownupsAccess()).toBe(false);
+    router.grantGrownupsAccess();
+    expect(router.consumeGrownupsAccess()).toBe(true);
+    // Second consumption without re-solving parental gate must fail (blocks browser Back / #grownups bypass)
+    expect(router.consumeGrownupsAccess()).toBe(false);
+
+    storage.selectCubby('cubby-1');
+    storage.resetAllProgress();
+    for (let i = 0; i < 6; i++) {
+      storage.recordPractice('phonics_cvc_words');
+      storage.recordPractice('colour_mixing');
+      storage.recordPractice('compose_shapes');
+    }
+    expect(storage.levelOf('phonics_cvc_words')).toBe(1);
+    expect(storage.levelOf('colour_mixing')).toBe(1);
+    expect(storage.levelOf('compose_shapes')).toBe(1);
+    expect(storage.getSkill('phonics_cvc_words').attempts).toBe(6);
+
+    // Horizon ground sticker at y = 89 must persist across cubby round-trip without clamping to 82
+    storage.getStation().placed = [{ kind: 'rover', x: 93.5, y: 89.2 }];
+    storage.save();
+    storage.selectCubby('free-play');
+    storage.selectCubby('cubby-1');
+    expect(storage.getStation().placed).toEqual([{ kind: 'rover', x: 93.5, y: 89.2 }]);
+
+    // Distinguish teacher-scoped letters from child-completed 3-step mastery in Observation Note
+    storage.setTaughtLetters(['a', 'b', 'c']);
+    storage.markLetterSkill('a', 'traced');
+    const obs = storage.buildObservationSummary();
+    expect(obs).toContain('Phonics Letters Learned (3/26): A, B, C');
+    expect(obs).toContain('Letters Completed All 3 Steps — Hear + Word + Trace (1/26): A');
+    expect(obs).toContain('[Early Literacy & Phonics]');
+    expect(obs).toContain('[Numeracy & Place Value]');
+
     storage.resetAllProgress();
   });
 

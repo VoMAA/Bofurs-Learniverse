@@ -6,7 +6,7 @@
 import { Capacitor } from '@capacitor/core';
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
+import { burstElement, popElement, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { pick, shuffle } from '../../core/utils';
@@ -205,7 +205,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
           silentBubbleOnly: true,
         });
       } else {
-        storage.recordSkill('colour_mixing', true);
+        storage.recordPractice('colour_mixing');
         const names = chosen.map((p) => p.name).join(' and ');
         const mixId = `col-mix-${res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
         void audio.sayText(`${names} make ${res.name}!`, 'happy', { id: mixId });
@@ -420,20 +420,27 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     clearSingTimers();
     singing = true;
     const singPromise = audio.sayId('colours.rainbowSing');
-    const fastFallback = audio.isMuted() || prefersReducedMotion();
+    const fastFallback = audio.isMuted();
     const rate = storage.getVoiceSpeed() === 'slow' ? 0.94 : 1;
+    let lastDelay = 0;
 
     RAINBOW_BANDS.forEach((_, idx) => {
       const delay = fastFallback
         ? idx * 320
         : Math.round(RAINBOW_SING_ONSETS_MS[idx] / rate);
+      lastDelay = Math.max(lastDelay, delay);
       const tid = window.setTimeout(() => {
         if (!signal.aborted) light(idx, false);
       }, delay);
       singTimers.push(tid);
     });
 
-    void singPromise.then(() => {
+    const minSeqDone = new Promise<void>((resolve) => {
+      const tid = window.setTimeout(resolve, lastDelay + 380);
+      singTimers.push(tid);
+    });
+
+    void Promise.all([singPromise, minSeqDone]).then(() => {
       if (signal.aborted) return;
       clearSingTimers();
       singing = false;
@@ -448,12 +455,18 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
       const c = RAINBOW_BANDS[i];
       if (mode === 'explore' || i < buildStep) {
         path.setAttribute('stroke', c.hex);
+        path.setAttribute('stroke-width', '38');
         path.classList.remove('is-unbuilt', 'is-target-band');
-      } else {
-        path.setAttribute('stroke', 'rgba(255, 246, 229, 0.34)');
-        path.classList.add('is-unbuilt');
-        path.classList.toggle('is-target-band', i === buildStep);
+      } else if (i === buildStep) {
+        path.setAttribute('stroke', '#FFC93C');
+        path.setAttribute('stroke-width', '18');
+        path.classList.add('is-unbuilt', 'is-target-band');
         path.classList.remove('is-lit');
+      } else {
+        path.setAttribute('stroke', 'rgba(78, 168, 255, 0.36)');
+        path.setAttribute('stroke-width', '11');
+        path.classList.add('is-unbuilt');
+        path.classList.remove('is-target-band', 'is-lit');
       }
     });
   };
@@ -478,7 +491,10 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
         storage.recordSkill('colour_mixing', totalMistakes === 0);
         singBtn.textContent = '↻ PLAY AGAIN';
         singBtn.className = 'toy-pill toy-pill--sunny toy-pill--action is-cta-ready';
-        runSingSequence();
+        const tid = window.setTimeout(() => {
+          if (!signal.aborted && mode === 'build') runSingSequence();
+        }, 480);
+        singTimers.push(tid);
       } else {
         announceBand(placedIdx, 120);
       }
@@ -513,7 +529,7 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
       dot.style.background = c.hex;
       dot.setAttribute('aria-label', c.name);
       dot.addEventListener('click', (ev) => {
-        if (singing) return;
+        if (singing || isClickSuppressed()) return;
         // Keyboard activation (pointer taps/strums are handled seamlessly via pointer events in explore mode)
         if (mode === 'build') {
           handleBuildPick(bandIdx);
@@ -522,6 +538,27 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
           light(bandIdx, true);
         }
       }, { signal });
+
+      if (mode === 'build') {
+        attachGhostDrag({
+          handle: dot,
+          canDrag: () => mode === 'build' && !singing && !dot.classList.contains('is-placed') && buildStep < RAINBOW_BANDS.length,
+          createGhost: () => {
+            const g = document.createElement('div');
+            g.className = 'drag-ghost-paint';
+            g.style.width = '68px';
+            g.style.height = '68px';
+            g.style.background = c.hex;
+            return g;
+          },
+          getDropTargets: () => [{ el: wrap, pad: 18 }],
+          onDrop: (_x, _y, hit) => {
+            if (hit) handleBuildPick(bandIdx);
+          },
+          signal,
+        });
+      }
+
       dotsRow.appendChild(dot);
       dotsByBand[bandIdx] = dot;
     });
@@ -592,9 +629,9 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
   attachExploreStrum(wrap);
   attachExploreStrum(dotsRow);
 
-  const setMode = (nextMode: 'explore' | 'build', resetBuild = true) => {
+  const setMode = (nextMode: 'explore' | 'build', resetBuild = true, updateBubble = false) => {
+    clearSingTimers();
     if (singing) {
-      clearSingTimers();
       audio.stopSpeech();
       singing = false;
     }
@@ -609,6 +646,11 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
       big.textContent = 'TAP!';
       rebuildDots();
       syncArchBuildVisuals();
+      if (updateBubble) {
+        void audio.sayText('Tap or strum the rainbow to hear its colour and musical note!', 'happy', {
+          silentBubbleOnly: true,
+        });
+      }
     } else {
       if (resetBuild) {
         buildStep = 0;
@@ -622,6 +664,11 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
       big.textContent = '?';
       rebuildDots();
       syncArchBuildVisuals();
+      if (updateBubble) {
+        void audio.sayText('Build the rainbow from Red on the outside to Violet inside!', 'happy', {
+          silentBubbleOnly: true,
+        });
+      }
     }
   };
 
@@ -629,14 +676,14 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     if (mode === 'explore') return;
     popElement(exploreTab);
     audio.happyChime();
-    setMode('explore');
+    setMode('explore', true, true);
   }, { signal });
 
   buildTab.addEventListener('click', () => {
     if (mode === 'build') return;
     popElement(buildTab);
     audio.happyChime();
-    setMode('build', true);
+    setMode('build', true, true);
   }, { signal });
 
   singBtn.addEventListener('click', () => {
@@ -644,13 +691,14 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     popElement(singBtn);
     if (mode === 'build' && buildStep >= RAINBOW_BANDS.length) {
       audio.happyChime();
-      setMode('build', true);
+      setMode('build', true, true);
       return;
     }
     if (mode === 'build') {
       // Singing in Build mode previews the full rainbow song, then restores current unbuilt state
       bands.forEach((p, idx) => {
         p.setAttribute('stroke', RAINBOW_BANDS[idx].hex);
+        p.setAttribute('stroke-width', '38');
         p.classList.remove('is-unbuilt', 'is-target-band');
       });
       runSingSequence(() => {
@@ -662,6 +710,11 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
             big.style.background = '';
             big.style.color = '';
             big.textContent = '?';
+          } else {
+            const prevBand = RAINBOW_BANDS[buildStep - 1];
+            big.style.background = prevBand.hex;
+            big.style.color = textOn(hexToRgb(prevBand.hex));
+            big.textContent = `${prevBand.name.toUpperCase()}!`;
           }
         }
       });

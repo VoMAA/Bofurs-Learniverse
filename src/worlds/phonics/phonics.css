@@ -557,8 +557,9 @@
   display: flex;
   justify-content: center;
   align-items: center;
-  flex-wrap: nowrap;
-  gap: 10px;
+  flex-wrap: wrap;
+  max-width: 100%;
+  gap: 6px 8px;
   min-height: 0;
 }
 .trace-word-chips:empty { display: none; }
@@ -838,6 +839,10 @@ button.word-hero--btn.is-ready-replay .word-hero-word { color: var(--sunny); }
   .trace-letter-btn { height: 46px; min-height: 46px; font-size: 17px; border-radius: 12px; }
   .trace-names { gap: 6px; }
   .trace-names .toy-pill--sm { min-height: 44px; min-width: 48px; padding: 6px 12px; font-size: 17px; }
-  .trace-main { padding: 10px; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
-  .crayon { width: 48px; height: 48px; min-width: 48px; }
+  .trace-main { padding: 8px 10px; gap: 6px; min-width: 0; max-width: 100%; overflow: hidden; }
+  .trace-main .tracer-bar { gap: 6px 8px; }
+  .trace-main .crayons { gap: 7px; }
+  .crayon { width: 42px; height: 42px; min-width: 42px; }
+  .trace-main .paw-meter { flex: 1 1 110px; min-width: 96px; height: 22px; }
+  .trace-main .tracer-bar .toy-pill--sm { flex: 1 1 42%; min-height: 46px; padding: 6px 12px; font-size: 18px; }
 }

@@ -8,7 +8,7 @@
  * - Zero timers, zero fail buzzers, warm Bofur cues, tracks `memory_matching` skill
  */
 import { audio } from '../../core/audio';
-import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
+import { burstElement, popElement, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { shuffle } from '../../core/utils';
@@ -67,7 +67,9 @@ function buildDeck(deck: DeckId, pairCount: number): CardFace[] {
   }
 
   if (deck === 'letters') {
-    const letters = shuffle(ALPHABET_ORDER).slice(0, pairCount);
+    const taught = storage.getPhonics().taught;
+    const pool = taught.length >= pairCount ? taught : ALPHABET_ORDER;
+    const letters = shuffle(pool).slice(0, pairCount);
     const out: CardFace[] = [];
     letters.forEach((ch) => {
       const L = PHONICS_LETTERS[ch];
@@ -269,7 +271,7 @@ export function mountMemory(
           burstElement(prev.el, 14);
 
           if (matches >= pairCount) {
-            storage.recordSkill('memory_matching', mismatches <= Math.max(1, Math.floor(pairCount / 2)));
+            storage.recordSkill('memory_matching', mismatches <= pairCount);
             playAgain.classList.add('is-cta-ready');
             audio.celebrateChime();
             burstElement(boardWrap, 26);
@@ -307,7 +309,7 @@ export function mountMemory(
             prev.el.classList.remove('is-flipped');
             btn.classList.remove('is-flipped');
             busy = false;
-          }, prefersReducedMotion() ? 650 : 1050);
+          }, 1050);
         }
       }, { signal: rSig });
 

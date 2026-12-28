@@ -416,7 +416,9 @@ body.is-calm .orbiter-b img,
 body.is-calm .det-planet img,
 body.is-calm .bond-badge.is-asking,
 body.is-calm .mystery-q,
-body.is-calm .mystery-spark {
+body.is-calm .mystery-spark,
+body.is-calm .rainbow-band.is-target-band,
+body.is-calm .rainbow-dot.is-hint-dot {
   animation: none !important;
 }
 
@@ -451,7 +453,9 @@ body.is-calm .is-popped {
   .det-planet img,
   .bond-badge.is-asking,
   .mystery-q,
-  .mystery-spark {
+  .mystery-spark,
+  .rainbow-band.is-target-band,
+  .rainbow-dot.is-hint-dot {
     animation: none !important;
   }
 

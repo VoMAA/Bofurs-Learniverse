@@ -65,8 +65,10 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       card.type = 'button';
       card.className = `gu-cubby-card${isAct ? ' is-active' : ''}${c.isFreePlay ? ' is-free-play' : ''}`;
       card.setAttribute('aria-pressed', String(isAct));
-      const title = preview.customName ? `${c.label} · ${preview.customName}` : c.label;
-      const sub = c.isFreePlay ? 'Shared group centre' : `${preview.taughtCount}/26 letters · ${preview.artCount}/6 art`;
+      const title = !c.isFreePlay && preview.customName ? `${c.label} · ${preview.customName}` : c.label;
+      const sub = c.isFreePlay
+        ? `Shared drop-in play · ${preview.taughtCount}/26 letters`
+        : `${preview.taughtCount}/26 letters · ${preview.artCount}/6 art`;
       card.innerHTML =
         `<img class="gu-cubby-img" src="${getAsset(c.icon).path}" alt="" draggable="false">` +
         `<span class="gu-cubby-title">${title}</span>` +
@@ -175,51 +177,53 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
     comfortSec.appendChild(comfortRow);
     panel.appendChild(comfortSec);
 
-    // 3. Local-only custom tracing name for active cubby
-    const nameSec = document.createElement('div');
-    nameSec.innerHTML = `<h2 class="gu-section-title">Custom Tracing Name for ${activeCubby.label} (Local Only)</h2>`;
-    const form = document.createElement('div');
-    form.className = 'gu-name-form';
-    const input = document.createElement('input');
-    input.type = 'text';
-    input.maxLength = 14;
-    input.placeholder = 'Optional first name (e.g. Sam)';
-    input.value = snap.customTraceName;
-    input.className = 'gu-name-input';
-    input.setAttribute('aria-label', 'Optional custom name for tracing');
+    // 3. Local-only custom tracing name for individual learner cubbies (hidden on shared Class Free Play)
+    if (!activeCubby.isFreePlay) {
+      const nameSec = document.createElement('div');
+      nameSec.innerHTML = `<h2 class="gu-section-title">Custom Tracing Name for ${activeCubby.label} (Local Only)</h2>`;
+      const form = document.createElement('div');
+      form.className = 'gu-name-form';
+      const input = document.createElement('input');
+      input.type = 'text';
+      input.maxLength = 14;
+      input.placeholder = 'Optional first name (e.g. Sam)';
+      input.value = snap.customTraceName;
+      input.className = 'gu-name-input';
+      input.setAttribute('aria-label', 'Optional custom name for tracing');
 
-    const saveBtn = document.createElement('button');
-    saveBtn.type = 'button';
-    saveBtn.className = 'toy-pill toy-pill--mint toy-pill--sm';
-    saveBtn.textContent = 'SAVE NAME';
-    saveBtn.addEventListener('click', () => {
-      popElement(saveBtn);
-      const saved = storage.setCustomTraceName(input.value);
-      input.value = saved;
-      audio.happyChime();
-      void audio.sayText(
-        saved ? `Added ${saved} to ${activeCubby.label}!` : 'Cleared custom tracing name!',
-        'happy',
-        { silentBubbleOnly: true },
-      );
-      renderContent();
-    });
+      const saveBtn = document.createElement('button');
+      saveBtn.type = 'button';
+      saveBtn.className = 'toy-pill toy-pill--mint toy-pill--sm';
+      saveBtn.textContent = 'SAVE NAME';
+      saveBtn.addEventListener('click', () => {
+        popElement(saveBtn);
+        const saved = storage.setCustomTraceName(input.value);
+        input.value = saved;
+        audio.happyChime();
+        void audio.sayText(
+          saved ? `Added ${saved} to ${activeCubby.label}!` : 'Cleared custom tracing name!',
+          'happy',
+          { silentBubbleOnly: true },
+        );
+        renderContent();
+      });
 
-    const clearNameBtn = document.createElement('button');
-    clearNameBtn.type = 'button';
-    clearNameBtn.className = 'toy-pill toy-pill--sky toy-pill--sm';
-    clearNameBtn.textContent = 'CLEAR';
-    clearNameBtn.addEventListener('click', () => {
-      popElement(clearNameBtn);
-      storage.setCustomTraceName('');
-      input.value = '';
-      audio.happyChime();
-      void audio.sayText('Cleared custom tracing name!', 'happy', { silentBubbleOnly: true });
-      renderContent();
-    });
-    form.append(input, saveBtn, clearNameBtn);
-    nameSec.appendChild(form);
-    panel.appendChild(nameSec);
+      const clearNameBtn = document.createElement('button');
+      clearNameBtn.type = 'button';
+      clearNameBtn.className = 'toy-pill toy-pill--sky toy-pill--sm';
+      clearNameBtn.textContent = 'CLEAR';
+      clearNameBtn.addEventListener('click', () => {
+        popElement(clearNameBtn);
+        storage.setCustomTraceName('');
+        input.value = '';
+        audio.happyChime();
+        void audio.sayText('Cleared custom tracing name!', 'happy', { silentBubbleOnly: true });
+        renderContent();
+      });
+      form.append(input, saveBtn, clearNameBtn);
+      nameSec.appendChild(form);
+      panel.appendChild(nameSec);
+    }
 
     // 4. Educator Phonics Scope Controls (In-Place Click-to-Toggle + Classroom Presets)
     const phSec = document.createElement('div');

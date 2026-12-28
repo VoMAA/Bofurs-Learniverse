@@ -57,6 +57,15 @@ function mountRoute(root: HTMLElement, route: Route): void {
   activeController = controller;
   const { signal } = controller;
 
+  if (route.world === 'grownups' && !router.consumeGrownupsAccess()) {
+    try {
+      window.history.replaceState(null, '', '#home');
+    } catch {
+      // ignore
+    }
+    route = { world: 'home', view: 'hub' };
+  }
+
   root.innerHTML = '';
   root.dataset.world = route.world;
   root.dataset.view = route.view;
@@ -156,7 +165,9 @@ function bootstrap(): void {
   const root = document.getElementById('app-root');
   if (!root) return;
 
-  document.body.classList.toggle('is-calm', storage.getCalmMode());
+  const calm = storage.getCalmMode();
+  document.body.classList.toggle('is-calm', calm);
+  document.body.classList.toggle('is-calm-mode', calm);
 
   const twinkleLayer = document.getElementById('twinkle-layer');
   if (twinkleLayer) {

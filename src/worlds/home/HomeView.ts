@@ -4,7 +4,7 @@
  * first-open intro overlay, and 6 floating planet worlds with Option A soft pill banners.
  */
 import { audio } from '../../core/audio';
-import { burstElement, popElement, prefersReducedMotion } from '../../core/feedback';
+import { burstElement, nudgeSoundBtnIfMuted, popElement, prefersReducedMotion } from '../../core/feedback';
 import { router, type WorldId } from '../../core/router';
 import { storage } from '../../core/storage';
 import { getAsset, type AssetAccent, type AssetId } from '../../data/assets';
@@ -73,8 +73,9 @@ export function mountHome(container: HTMLElement, signal: AbortSignal): void {
       audio.ensureAudio();
       popElement(bofurBtn);
       burstElement(bofurBtn, 14);
+      nudgeSoundBtnIfMuted(audio.isMuted());
       audio.puppyChirp();
-      audio.sayId('home.bofurTap');
+      void audio.sayId('home.bofurTap');
     },
     { signal },
   );
@@ -252,6 +253,7 @@ function maybeMountIntro(container: HTMLElement, signal: AbortSignal): void {
       if (video.muted && !audio.isMuted()) {
         video.muted = false;
         unmuteBtn.hidden = true;
+        void video.play().catch(() => {});
       } else {
         close();
       }

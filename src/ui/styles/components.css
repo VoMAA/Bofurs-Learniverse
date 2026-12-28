@@ -125,7 +125,8 @@ body.is-calm .toy-pill.is-cta-ready,
 body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
 
 .top-cubby-btn {
-  gap: 8px;
+  gap: 7px;
+  max-width: 100%;
 }
 .top-cubby-icon {
   width: 30px;
@@ -133,6 +134,16 @@ body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
   object-fit: contain;
   flex: none;
   filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+}
+.top-cubby-lock {
+  flex: none;
+  line-height: 1;
+}
+.top-cubby-name {
+  max-width: 132px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* ---- Luminous Velvet Cosmic Glass Stage (replaces flat opaque boxes) ---- */
@@ -1113,8 +1124,21 @@ body.is-calm-mode .toy-pill.is-cta-ready { animation: none; }
   .top-utility-btn {
     min-height: 50px;
     min-width: 0;
-    padding: 6px 11px;
+    padding: 6px 10px;
     font-size: 16.5px;
+  }
+
+  .top-cubby-icon {
+    width: 24px;
+    height: 24px;
+  }
+
+  .top-bar:not(.top-bar--home) .top-cubby-name {
+    display: none;
+  }
+
+  .top-bar--home .top-cubby-name {
+    max-width: 96px;
   }
 
   .world-stage {
