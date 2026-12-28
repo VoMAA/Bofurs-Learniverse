@@ -1151,12 +1151,18 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         },
       );
     } else {
-      // MORE OR FEWER
+      // MORE OR FEWER (with genuine ~28% equal-sets rounds so '= THE SAME!' is never a giveaway!)
       const max = Math.min(10, storage.maxCountFor('compare_sets'));
       const a = randInt(1, max);
-      const q = pick(['MORE', 'FEWER', 'SAME'] as const);
-      let b = q === 'SAME' ? a : randInt(1, max);
-      if (q !== 'SAME' && Math.random() < 0.25) b = a;
+      const q = pick(['MORE', 'FEWER'] as const);
+      let b = a;
+      if (Math.random() >= 0.28) {
+        const others: number[] = [];
+        for (let n = 1; n <= max; n++) {
+          if (n !== a) others.push(n);
+        }
+        b = others.length ? pick(others) : a;
+      }
 
       let recorded = false;
       let done = false;
@@ -1170,6 +1176,8 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         btn.type = 'button';
         btn.className = 'space-panel compare-side';
         btn.setAttribute('aria-label', label);
+        const grid = document.createElement('div');
+        grid.className = 'compare-grid';
         const type = pick(COUNTABLE_TYPES);
         const imgs: HTMLImageElement[] = [];
         for (let i = 0; i < count; i++) {
@@ -1177,9 +1185,10 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
           img.src = countableSrc(type);
           img.alt = '';
           img.draggable = false;
-          btn.appendChild(img);
+          grid.appendChild(img);
           imgs.push(img);
         }
+        btn.appendChild(grid);
         return { btn, imgs };
       };
 
@@ -1188,12 +1197,12 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       const mid = document.createElement('div');
       mid.className = 'compare-mid';
       const qPill = document.createElement('span');
-      qPill.className = 'toy-pill toy-pill--coral toy-pill--banner';
-      qPill.textContent = q === 'SAME' ? 'THE SAME?' : `WHICH HAS ${q}?`;
+      qPill.className = `toy-pill toy-pill--${q === 'MORE' ? 'mint' : 'sky'} toy-pill--banner`;
+      qPill.textContent = q === 'MORE' ? '••••• MORE?' : '• FEWER?';
       const sameBtn = document.createElement('button');
       sameBtn.type = 'button';
       sameBtn.className = 'toy-pill toy-pill--sunny toy-pill--action';
-      sameBtn.textContent = 'THE SAME!';
+      sameBtn.textContent = '= THE SAME!';
       mid.append(qPill, sameBtn);
       layout.append(left.btn, mid, right.btn);
 
@@ -1207,9 +1216,15 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
       nextRow.appendChild(nextBtn);
 
+      const clearPairMarks = () => {
+        left.imgs.forEach((im) => im.classList.remove('is-paired', 'is-extra'));
+        right.imgs.forEach((im) => im.classList.remove('is-paired', 'is-extra'));
+      };
+
       const answer = (side: 'LEFT' | 'RIGHT' | 'SAME', el: HTMLElement) => {
         if (done || checking) return;
         checking = true;
+        clearPairMarks();
         popElement(el);
         const correctSide = a === b ? 'SAME' : q === 'MORE' ? (a > b ? 'LEFT' : 'RIGHT') : (a < b ? 'LEFT' : 'RIGHT');
         const ok = side === correctSide;
@@ -1224,7 +1239,7 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
             right.imgs[idx].classList.add('is-paired');
             audio.playNote(580 + idx * 55, 0.12, 0, 'triangle', 0.11);
             idx++;
-            window.setTimeout(pairStep, 190);
+            window.setTimeout(pairStep, 175);
             return;
           }
           for (let x = pairs; x < a; x++) left.imgs[x].classList.add('is-extra');
@@ -1247,10 +1262,11 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
                 });
               }
             } else {
+              wobbleElement(el);
               audio.tryChime();
               void audio.sayId('counting.compareTry', { silentBubbleOnly: true });
             }
-          }, 300);
+          }, 280);
         };
         pairStep();
       };
@@ -1260,8 +1276,9 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       sameBtn.addEventListener('click', () => answer('SAME', sameBtn), { signal: sSig });
 
       body.append(layout, nextRow);
-      const askId = q === 'MORE' ? 'counting.compareMore' : q === 'FEWER' ? 'counting.compareFewer' : 'counting.compareSame';
-      void audio.sayId(askId, { silentBubbleOnly: !audio.shouldSpeakIntro(askId) });
+      // Always speak the round's MORE vs FEWER question so pre-readers never guess a silent rule switch!
+      const askId = q === 'MORE' ? 'counting.compareMore' : 'counting.compareFewer';
+      void audio.sayId(askId);
     }
   };
 

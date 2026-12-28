@@ -265,7 +265,7 @@ export function mountMemory(
             const matchSpoken =
               deck === 'letters'
                 ? card.pairId === 'z'
-                  ? 'Zee!'
+                  ? 'Zed!'
                   : `${card.pairId.toUpperCase()}!`
                 : deck === 'numbers'
                   ? `${card.pairId}!`

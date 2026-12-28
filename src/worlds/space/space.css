@@ -175,6 +175,28 @@
   filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.45));
 }
 
+.tray-planet-order {
+  position: absolute;
+  top: 2px;
+  right: 6px;
+  z-index: 3;
+  min-width: 28px;
+  height: 28px;
+  padding: 0 6px;
+  border-radius: 50%;
+  border: 3px solid var(--space);
+  background: var(--sunny);
+  color: var(--space);
+  font-style: normal;
+  font-weight: 800;
+  font-size: 16px;
+  line-height: 1;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow: 0 3px 0 rgba(0, 0, 0, 0.28);
+}
+
 .tray-planet span {
   position: relative;
   z-index: 2;
@@ -238,19 +260,19 @@
 .spin-rays { position: absolute; inset: 0; background: linear-gradient(90deg, rgba(255, 201, 60, 0.36), transparent 55%); pointer-events: none; z-index: 2; }
 .spin-earth { position: absolute; inset: 3%; }
 .spin-earth img { width: 100%; height: 100%; object-fit: contain; display: block; pointer-events: none; }
-.spin-shadow { position: absolute; inset: 3%; border-radius: 50%; background: linear-gradient(90deg, transparent 50%, rgba(20, 27, 61, 0.72) 50%); pointer-events: none; z-index: 3; }
+.spin-shadow { position: absolute; inset: 14%; border-radius: 50%; background: linear-gradient(90deg, transparent 50%, rgba(20, 27, 61, 0.74) 50%); pointer-events: none; z-index: 3; }
 
 .house-marker {
   position: absolute;
-  width: 60px;
-  height: 60px;
+  width: 54px;
+  height: 54px;
   border-radius: 50%;
   border: var(--border-chunky);
   background: linear-gradient(180deg, var(--starlight) 0%, color-mix(in srgb, var(--starlight) 84%, var(--sunny)) 100%);
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 30px;
+  font-size: 28px;
   transform: translate(-50%, -50%);
   z-index: 4;
   pointer-events: none;
@@ -427,7 +449,8 @@
 
 .space-sort-bin:hover { transform: translateY(-3px); }
 .space-sort-bin:active { transform: translateY(3px) scale(0.98); }
-.space-sort-bin.is-over { outline: 6px solid var(--sunny); outline-offset: -4px; box-shadow: 0 0 28px rgba(255, 201, 60, 0.48); }
+.space-sort-bin.is-over,
+.space-sort-bin.is-hint { outline: 6px solid var(--sunny); outline-offset: -4px; box-shadow: 0 0 28px rgba(255, 201, 60, 0.48); }
 .bin-head { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; justify-content: center; }
 .bin-items { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; align-items: center; flex: 1 1 auto; }
 .bin-items img { width: clamp(50px, 6.5dvh, 64px); height: clamp(50px, 6.5dvh, 64px); object-fit: contain; filter: drop-shadow(0 5px 8px rgba(0, 0, 0, 0.36)); }
@@ -567,6 +590,7 @@
 .station-placed img { width: 100%; display: block; pointer-events: none; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.48)); }
 
 .station-tray { padding: 10px; display: flex; flex-direction: column; gap: 8px; min-height: 0; overflow: hidden; }
+.station-tray.is-over { outline: 5px solid var(--sunny); outline-offset: -4px; box-shadow: 0 0 26px rgba(255, 201, 60, 0.45); }
 .station-items {
   flex: 1 1 auto;
   min-height: 0;

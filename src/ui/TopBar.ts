@@ -51,7 +51,8 @@ export function openParentalGate(onPass: () => void): void {
   const existing = document.getElementById('parental-gate');
   if (existing) existing.remove();
 
-  const { a, b, answer, choices } = makeMultiplicationGate();
+  const TOTAL_STEPS = 2;
+  let step = 1;
 
   const backdrop = document.createElement('div');
   backdrop.id = 'parental-gate';
@@ -65,33 +66,12 @@ export function openParentalGate(onPass: () => void): void {
 
   const title = document.createElement('h2');
   title.className = 'gate-title';
-  title.textContent = 'GROWN-UPS CHECK';
 
   const prompt = document.createElement('p');
   prompt.className = 'gate-prompt';
-  prompt.textContent = `What is ${a} × ${b}?`;
 
   const row = document.createElement('div');
   row.className = 'gate-choices';
-
-  choices.forEach((n) => {
-    const btn = document.createElement('button');
-    btn.type = 'button';
-    btn.className = 'toy-pill toy-pill--sunny';
-    btn.textContent = String(n);
-    btn.addEventListener('click', () => {
-      popElement(btn);
-      if (n === answer) {
-        audio.happyChime();
-        backdrop.remove();
-        onPass();
-      } else {
-        audio.tryChime();
-        backdrop.remove();
-      }
-    });
-    row.appendChild(btn);
-  });
 
   const cancel = document.createElement('button');
   cancel.type = 'button';
@@ -102,6 +82,37 @@ export function openParentalGate(onPass: () => void): void {
     backdrop.remove();
   });
 
+  const renderStep = () => {
+    const { a, b, answer, choices } = makeMultiplicationGate();
+    title.textContent = `🔒 GROWN-UPS CHECK (${step}/${TOTAL_STEPS})`;
+    prompt.textContent = `What is ${a} × ${b}?`;
+    row.innerHTML = '';
+    choices.forEach((n) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = 'toy-pill toy-pill--sunny';
+      btn.textContent = String(n);
+      btn.addEventListener('click', () => {
+        popElement(btn);
+        if (n === answer) {
+          audio.happyChime();
+          if (step < TOTAL_STEPS) {
+            step += 1;
+            renderStep();
+          } else {
+            backdrop.remove();
+            onPass();
+          }
+        } else {
+          audio.tryChime();
+          backdrop.remove();
+        }
+      });
+      row.appendChild(btn);
+    });
+  };
+
+  renderStep();
   box.append(title, prompt, row, cancel);
   backdrop.appendChild(box);
   backdrop.addEventListener('click', (ev) => {
@@ -144,7 +155,10 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
     const color = opts.backColor ?? 'coral';
     backBtn.className = `toy-pill toy-pill--${color} top-back-btn`;
     backBtn.setAttribute('aria-label', opts.backLabel ?? 'Back to Home');
-    backBtn.innerHTML = `<span aria-hidden="true">&#8592;</span><span>${label}</span>`;
+    backBtn.innerHTML =
+      label === 'HOME'
+        ? '<span aria-hidden="true">&#8962;</span><span>HOME</span>'
+        : `<span aria-hidden="true">&#8592;</span><span>${label}</span>`;
     backBtn.addEventListener(
       'click',
       () => {
@@ -193,12 +207,12 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
   opts.signal.addEventListener('abort', unsubMute);
   right.appendChild(soundBtn);
 
-  // Parental-gated GROWN-UPS button
+  // Parental-gated GROWN-UPS button (quiet navy lock utility so pre-readers don't mistake it for a game)
   if (!opts.hideGrownups) {
     const guBtn = document.createElement('button');
     guBtn.type = 'button';
-    guBtn.className = 'toy-pill toy-pill--grape top-utility-btn';
-    guBtn.textContent = 'GROWN-UPS';
+    guBtn.className = 'toy-pill toy-pill--navy top-utility-btn';
+    guBtn.textContent = '🔒 GROWN-UPS';
     guBtn.setAttribute('aria-label', 'Grown-ups progress and settings');
     guBtn.addEventListener(
       'click',

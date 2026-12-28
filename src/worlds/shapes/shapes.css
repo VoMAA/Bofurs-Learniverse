@@ -65,7 +65,9 @@
 .shape-sort-bin:active { transform: translateY(3px) scale(0.98); }
 .shape-sort-bin.is-over,
 .shape-sort-bin.is-hint { outline: 6px solid var(--sunny); outline-offset: -4px; box-shadow: 0 0 28px rgba(255, 201, 60, 0.46); }
+.shape-sort-bin .bin-icon { display: flex; align-items: center; justify-content: center; gap: 6px; }
 .shape-sort-bin .bin-icon svg { width: 76px; height: 76px; filter: drop-shadow(0 6px 10px rgba(0, 0, 0, 0.35)); }
+.shape-sort-bin .bin-icon--pair svg { width: 54px; height: 54px; }
 .shape-sort-bin .bin-items { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .shape-sort-bin .bin-items svg { width: 42px; height: 42px; }
 

@@ -74,16 +74,28 @@ export const PHONEME_TTS_CUE: Readonly<Record<string, string>> = {
 };
 
 const PHONICS_ACTION_SPOKEN: Readonly<Record<string, string>> = {
-  l: 'Lick a pretend lollipop, luh, luh!',
-  o: 'Make a round orange with your arms, aaw!',
-  r: 'Wrinkle your nose like a rabbit, ruh, ruh!',
+  o: 'Wiggle eight arms like an octopus, aaw!',
   x: 'Open a surprise box, ksss!',
+};
+
+/**
+ * Preserves the exact carrier anchor hashes for the 26 already-extracted pure
+ * phonemes (`ph-snd-a..z.mp3`, mastered by `build_pure_phonemes.mjs` with the
+ * `"as in <word>"` tail stripped out) so `generate-puck-voice.mjs` never
+ * overwrites a pure isolated phoneme with a full sentence.
+ */
+const PURE_PHONEME_CARRIER_WORD: Readonly<Record<string, string>> = {
+  e: 'egg',
+  g: 'grapes',
+  i: 'igloo',
+  o: 'orange',
+  w: 'whale',
 };
 
 /**
  * Normalize any spoken text into a canonical lookup key:
  * - strips emojis, quotes, smart punctuation, and extra whitespace
- * - normalizes standalone letter Z/z to "zee" and +N to "plus N"
+ * - normalizes standalone letter Z/z to Canadian school standard "zed" and +N to "plus N"
  */
 export function normalizePhraseKey(raw: string): string {
   return raw
@@ -92,8 +104,8 @@ export function normalizePhraseKey(raw: string): string {
     .replace(/[\u201C\u201D]/g, '"')
     .replace(/[\u2013\u2014]/g, ' ')
     .replace(/\+(\d+)/g, 'plus $1')
-    .replace(/\bLetter\s+z\b/gi, 'letter zee')
-    .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zee')
+    .replace(/\bLetter\s+z\b/gi, 'letter zed')
+    .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zed')
     .toLowerCase()
     .replace(/[^a-z0-9' ]+/g, ' ')
     .replace(/\s+/g, ' ')
@@ -162,8 +174,8 @@ function buildCatalog(): PuckClipSpec[] {
   for (const [lineId, entry] of Object.entries(BOFUR_LINES)) {
     const clipId = lineId.replace(/\./g, '-');
     const spoken = (entry.spoken ?? entry.text)
-      .replace(/\bLetter\s+z\b/gi, 'Letter zee')
-      .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zee')
+      .replace(/\bLetter\s+z\b/gi, 'Letter zed')
+      .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zed')
       .replace(/\+(\d+)/g, 'plus $1');
     add(clipId, spoken, POSE_STYLE[entry.pose] ?? STYLE_CHEERFUL, [entry.text]);
   }
@@ -180,18 +192,20 @@ function buildCatalog(): PuckClipSpec[] {
   // 4. Phonics: 26 letters (name, pure carrier phoneme, say, action, lesson, games) + 48 CVC words
   for (const ch of ALPHABET_ORDER) {
     const L = PHONICS_LETTERS[ch];
-    const spokenName = ch === 'z' ? 'zee' : ch.toUpperCase();
-    const ltrDisplay = ch === 'z' ? 'Zee!' : `${ch.toUpperCase()}!`;
+    const spokenName = ch === 'z' ? 'zed' : ch.toUpperCase();
+    const ltrDisplay = ch === 'z' ? 'Zed!' : `${ch.toUpperCase()}!`;
     const cue = PHONEME_TTS_CUE[ch] ?? L.sound;
-    const saySpoken = `${cue}, as in ${L.wordSay}!`;
+    const prep = ch === 'x' ? 'at the end of' : 'as in';
+    const saySpoken = `${cue}, ${prep} ${L.wordSay}!`;
     const actSpoken = PHONICS_ACTION_SPOKEN[ch] ?? L.action;
+    const pureCarrierWord = PURE_PHONEME_CARRIER_WORD[ch] ?? L.wordSay;
 
     add(`ltr-${ch}`, ltrDisplay, STYLE_BOFUR, [ch, ch.toUpperCase(), `${ch}!`, `${ch.toUpperCase()}!`]);
     // Pure phoneme extracted from carrier phrase "<cue>... as in <word>!" via build_pure_phonemes.mjs
-    add(`ph-snd-${ch}`, `${cue}... as in ${L.wordSay}!`, STYLE_BOFUR, [L.sound, `${L.sound}!`]);
+    add(`ph-snd-${ch}`, `${cue}... as in ${pureCarrierWord}!`, STYLE_BOFUR, [L.sound, `${L.sound}!`]);
     add(`ph-say-${ch}`, saySpoken, STYLE_BOFUR, [L.say, `${L.say}!`]);
     add(`ph-act-${ch}`, actSpoken, STYLE_BOFUR, [L.action]);
-    add(`ph-pop-ask-${ch}`, `Pop the sound: ${cue}, as in ${L.wordSay}!`, STYLE_BOFUR, [
+    add(`ph-pop-ask-${ch}`, `Pop the sound: ${cue}, ${prep} ${L.wordSay}!`, STYLE_BOFUR, [
       `Pop the sound: ${L.sound}!`,
       `Pop the sound: ${L.say}!`,
     ]);
@@ -349,11 +363,13 @@ function buildCatalog(): PuckClipSpec[] {
   add('sh-hint-circle', 'A circle is curvy all the way round!', STYLE_BOFUR);
   add('sh-hint-triangle', 'A triangle has 3 sides and 3 corners!', STYLE_BOFUR);
   add('sh-hint-square', 'A square has 4 equal sides and 4 corners!', STYLE_BOFUR);
-  add('sh-hint-rectangle', 'A rectangle has 4 straight sides and 4 corners!', STYLE_BOFUR);
+  add('sh-hint-rectangle', 'A rectangle has 2 long sides, 2 short sides, and 4 corners!', STYLE_BOFUR);
   add('sh-what-shape', 'What shape is it?', STYLE_CURIOUS);
   add('sh-det-win-triangle', 'Yes! That’s a triangle!', STYLE_BOFUR);
   add('sh-det-win-square', 'Yes! That’s a square!', STYLE_BOFUR);
   add('sh-det-win-rectangle', 'Yes! That’s a rectangle!', STYLE_BOFUR);
+  add('sh-det-diff-square', 'Close! Both have 4 sides, and this square has 4 equal sides!', STYLE_GENTLE);
+  add('sh-det-diff-rectangle', 'Close! Both have 4 sides, and this rectangle has 2 long sides and 2 short sides!', STYLE_GENTLE);
   for (const kind of ['triangle', 'square', 'rectangle'] as const) {
     const d = SHAPE_DEFS[kind];
     add(`sh-sticks-ask-${kind}`, `Build a ${d.name}!`, STYLE_BOFUR);
@@ -368,10 +384,12 @@ function buildCatalog(): PuckClipSpec[] {
     add(`sh-puz-win-${slug(puz.name)}`, `Yay! You built the ${puz.name}!`, STYLE_BOFUR);
   }
   add('sh-roll-stack-slide', 'Will it roll, stack, or slide?', STYLE_CURIOUS);
+  add('sh-roll-try-flat', 'Flat faces stack and slide — try another button!', STYLE_GENTLE);
+  add('sh-roll-try-curved', 'Curved sides can’t stack flat — try another button!', STYLE_GENTLE);
   for (const [solidId, spec] of Object.entries(ROLL_SOLIDS)) {
     add(`sh-why-${solidId}`, spec.why, STYLE_CHEERFUL);
   }
-  for (const face of ['circle', 'square', 'rectangle'] as const) {
+  for (const face of ['circle', 'square', 'rectangle', 'triangle'] as const) {
     add(`sh-stamp-win-${face}`, `Yes! Stamping it makes a ${face}!`, STYLE_BOFUR);
   }
 

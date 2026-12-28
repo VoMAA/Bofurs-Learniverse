@@ -82,7 +82,7 @@
   transform: translateX(-50%);
   background: linear-gradient(180deg, color-mix(in srgb, var(--coral) 72%, var(--starlight)) 0%, var(--coral) 55%, color-mix(in srgb, var(--coral) 84%, var(--space)) 100%);
   color: var(--starlight);
-  font-size: 16px;
+  font-size: 20px;
   font-weight: 800;
   border: 3px solid var(--space);
   border-radius: 999px;
@@ -526,6 +526,52 @@
   text-shadow: 0 2px 0 var(--space);
 }
 
+/* Name-tracing progress as big letter chips a pre-reader can follow: done = mint, now = sunny, next = navy */
+.trace-word-chips {
+  display: flex;
+  justify-content: center;
+  align-items: center;
+  flex-wrap: nowrap;
+  gap: 10px;
+  min-height: 0;
+}
+.trace-word-chips:empty { display: none; }
+.trace-chip {
+  display: grid;
+  place-items: center;
+  min-width: 56px;
+  height: 56px;
+  padding: 0 10px;
+  border-radius: 999px;
+  border: 4px solid var(--space);
+  background: var(--space-2);
+  color: var(--starlight);
+  font-family: "Baloo 2", "Comic Sans MS", "Chalkboard SE", system-ui, sans-serif;
+  font-size: 36px;
+  font-weight: 800;
+  line-height: 1;
+  box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25);
+  transition: transform 0.18s ease, background 0.18s ease;
+}
+.trace-chip.is-done { background: var(--mint); color: var(--space); }
+.trace-chip.is-current { background: var(--sunny); color: var(--space); transform: scale(1.18); box-shadow: 0 6px 0 rgba(0, 0, 0, 0.25), 0 0 18px rgba(255, 201, 60, 0.8); }
+.trace-chip.is-next { opacity: 0.8; }
+
+/* Blend It: the word hero is a pressable toy once the blend is done */
+button.word-hero--btn {
+  appearance: none;
+  background: none;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  cursor: pointer;
+  border-radius: 28px;
+  transition: transform 0.12s ease;
+}
+button.word-hero--btn:active { transform: translateY(4px) scale(0.96); }
+button.word-hero--btn.is-ready-replay .word-hero-word { color: var(--sunny); }
+
 /* ---- Games ---- */
 .game-stage {
   flex: 1 1 auto;
@@ -549,6 +595,62 @@
 
 .game-glyph { font-size: clamp(68px, 8.5vw, 108px); line-height: 1; filter: drop-shadow(0 10px 16px rgba(0, 0, 0, 0.38)); }
 .game-glyph.is-over { transform: scale(1.16); filter: drop-shadow(0 0 22px var(--sunny)); }
+
+.sound-orb-btn,
+.game-glyph-btn {
+  width: clamp(98px, min(14vw, 18dvh), 144px);
+  height: clamp(98px, min(14vw, 18dvh), 144px);
+  border-radius: 50%;
+  border: 5px solid var(--space);
+  background: radial-gradient(circle at 35% 28%, var(--starlight) 0%, var(--sunny) 60%, #EAA91E 100%);
+  color: var(--space);
+  font-family: inherit;
+  font-size: clamp(50px, min(7vw, 10dvh), 78px);
+  line-height: 1;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  box-shadow:
+    inset 0 8px 0 rgba(255, 246, 229, 0.65),
+    0 0 28px rgba(255, 201, 60, 0.55),
+    0 8px 0 rgba(20, 27, 61, 0.44);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+}
+
+.game-glyph-btn {
+  background: radial-gradient(circle at 35% 28%, var(--starlight) 0%, color-mix(in srgb, var(--sky) 56%, var(--starlight)) 65%, var(--sky) 100%);
+  box-shadow:
+    inset 0 8px 0 rgba(255, 246, 229, 0.65),
+    0 0 26px rgba(78, 168, 255, 0.48),
+    0 8px 0 rgba(20, 27, 61, 0.44);
+}
+
+.sound-orb-btn:hover,
+.game-glyph-btn:hover { transform: translateY(-3px) scale(1.05); }
+.sound-orb-btn:active,
+.game-glyph-btn:active { transform: translateY(3px) scale(0.95); }
+
+.first-sound-hero {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: clamp(14px, 2.4vw, 26px);
+  flex-wrap: wrap;
+}
+
+.first-sound-boxes {
+  display: flex;
+  gap: 8px;
+  align-items: center;
+}
+
+.first-sound-boxes .sound-box {
+  width: clamp(54px, min(7vw, 10dvh), 82px);
+  font-size: clamp(28px, min(3.8vw, 5.4dvh), 44px);
+  border-radius: 20px;
+  cursor: default;
+}
 
 .game-choices {
   display: flex;
@@ -611,15 +713,15 @@
 
 /* ---- Foldable Unfolded / Compact-Height Wide (stays multi-column) ---- */
 @media (min-width: 601px) and (max-width: 960px), (min-width: 601px) and (max-height: 700px) {
-  .next-line { font-size: 18px; }
+  .next-line { font-size: 20px; }
   .lesson-layout { grid-template-columns: minmax(150px, 24%) minmax(160px, 24%) minmax(0, 1fr); gap: 10px; }
   .letter-planet { width: clamp(106px, 16vw, 164px); font-size: clamp(54px, 7.5vw, 86px); }
   .letter-planet.is-wide-glyph { font-size: clamp(46px, 6.5vw, 74px); }
   .word-card { min-height: 112px; padding: 8px; }
   .word-glyph { font-size: clamp(44px, 6vw, 64px); }
   .word-text { font-size: clamp(24px, 3vw, 34px); }
-  .word-action { font-size: 16px; }
-  .step-paw { font-size: 15px; padding: 4px 10px; }
+  .word-action { display: none; } /* reading sentence; the word card says it aloud */
+  .step-paw { font-size: 20px; padding: 2px 10px; }
   .trace-layout { grid-template-columns: minmax(218px, 33%) minmax(0, 1fr); gap: 10px; }
   .trace-picker { padding: 8px; gap: 6px; }
   .trace-letters { grid-template-columns: repeat(5, minmax(0, 1fr)); grid-auto-rows: minmax(0, 1fr); gap: 4px; overflow: hidden; }
@@ -629,7 +731,8 @@
   .trace-main { padding: 8px 10px; gap: 6px; }
   .crayon { width: 48px; height: 48px; min-width: 48px; }
   .paw-meter { height: 22px; min-width: 72px; }
-  .trace-word-line { font-size: 18px; min-height: 22px; }
+  .trace-word-line { font-size: 20px; min-height: 22px; }
+  .trace-chip { min-width: 46px; height: 46px; font-size: 30px; }
   .blend-main, .spell-main { gap: 8px; }
   .word-hero-glyph { font-size: clamp(48px, 10dvh, 78px); }
   .word-hero-word { font-size: clamp(34px, 6.5dvh, 52px); }
@@ -673,15 +776,15 @@
   .word-card { min-height: 92px; padding: 6px; border-radius: 22px; }
   .word-glyph { font-size: clamp(36px, 10.5vw, 52px); }
   .word-text { font-size: clamp(20px, 5.8vw, 28px); }
-  .word-action { font-size: 14px; line-height: 1.15; }
+  .word-action { display: none; } /* reading sentence; the word card says it aloud */
   .step-paws { gap: 4px; }
-  .step-paw { font-size: 13px; padding: 3px 8px; border-width: 3px; }
+  .step-paw { font-size: 20px; padding: 1px 8px; border-width: 3px; }
   .lesson-left .action-row { gap: 6px; }
   .lesson-left .action-row .toy-pill--sm,
   .lesson-mid .toy-pill--action {
     min-width: 0;
     padding: 6px 10px;
-    font-size: 15px;
+    font-size: 20px;
     min-height: 48px;
     white-space: normal;
     text-align: center;

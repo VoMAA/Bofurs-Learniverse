@@ -5,7 +5,9 @@
  *   draw (child's crayon ink, preserved across WATCH demos), demo (Bofur paw animation overlay)
  * - Uses authored centreline paths (`LETTER_STROKES` A–Z, a–z) — never font outlines
  * - Chaikin corner-preserving smoothing + 9px resampling
- * - Strict 3-zone + maxGap<=3 + closed-loop join gap verification so letters never pass with missing strokes
+ * - Strict 3-zone + length-scaled maxGap + closed-loop join gap verification so letters never pass with missing strokes
+ * - School-direction forward frontier: strokes fill only from their start badge in writing order
+ *   (top-to-bottom, counter-clockwise Magic C, retrace up-and-over), with a 2-try any-direction fallback
  * - Android touch hardened: single `activePointerId` lock, `setPointerCapture`, `getCoalescedEvents()`,
  *   proper `pointercancel` / `lostpointercapture` cleanup, and AbortSignal teardown
  */
@@ -153,7 +155,10 @@ export function evaluateStrokeStats(
     if (zoneN[k]) minZone = Math.min(minZone, zoneCov[k] / zoneN[k]);
   }
   const cov = got / sp.count;
-  const gapOk = maxGap <= 3;
+  // Forgiving for 4–5 year old finger wobble: the gap allowance scales with
+  // stroke length, and a near-complete trace (90%+) tolerates a double gap.
+  const gapLimit = Math.max(4, Math.ceil(sp.count * 0.12));
+  const gapOk = maxGap <= gapLimit || (cov >= 0.9 && maxGap <= gapLimit * 2);
   return {
     cov,
     minZone,
@@ -161,6 +166,72 @@ export function evaluateStrokeStats(
     done: cov >= ratio && minZone >= zoneNeed && gapOk,
     progress: Math.min(1, cov / ratio, minZone / zoneNeed) * (gapOk ? 1 : 0.85),
   };
+}
+
+/** How many resampled dots (~9 canvas px each) ahead of the frontier a finger may fill in one move. */
+export const FRONTIER_LOOK = 4;
+
+function segDist2(p: StrokePoint, x1: number, y1: number, x2: number, y2: number): number {
+  const dx = x2 - x1;
+  const dy = y2 - y1;
+  const len2 = dx * dx + dy * dy || 1;
+  const t = Math.max(0, Math.min(1, ((p[0] - x1) * dx + (p[1] - y1) * dy) / len2));
+  const ex = x1 + t * dx - p[0];
+  const ey = y1 + t * dy - p[1];
+  return ex * ex + ey * ey;
+}
+
+/**
+ * Forgiving school-direction coverage for one stroke.
+ * Dots only fill forward from the stroke's start badge, in its authored writing
+ * direction (top-to-bottom, left-to-right, counter-clockwise Magic C, retrace
+ * up-and-over). Small wobble gaps inside the look-ahead window are filled in.
+ * Tracing backwards (bottom-up `l`, clockwise `O`) does not advance; those
+ * out-of-order hits are reported as `stray` so the caller can show the start badge.
+ */
+export function advanceFrontier(
+  points: StrokePoint[],
+  sp: StrokeSpan,
+  covered: Uint8Array,
+  frontier: number,
+  x1: number,
+  y1: number,
+  x2: number,
+  y2: number,
+  R: number,
+  canStart: boolean,
+  look = FRONTIER_LOOK,
+): { frontier: number; stray: number } {
+  const R2 = R * R;
+  const near = (i: number) => segDist2(points[sp.start + i], x1, y1, x2, y2) < R2;
+  let f = frontier;
+  if (f < 0) {
+    if (!canStart) return { frontier: f, stray: 0 };
+    let k0 = -1;
+    for (let k = 0; k <= Math.min(sp.count - 1, look); k++) if (near(k)) k0 = k;
+    if (k0 < 0) {
+      let stray = 0;
+      for (let i = look + 1; i < sp.count; i++) if (near(i)) stray++;
+      return { frontier: f, stray };
+    }
+    for (let j = 0; j <= k0; j++) covered[sp.start + j] = 1;
+    f = k0;
+  }
+  let moved = true;
+  while (moved) {
+    moved = false;
+    for (let k = Math.min(sp.count - 1, f + look); k > f; k--) {
+      if (near(k)) {
+        for (let j = f + 1; j <= k; j++) covered[sp.start + j] = 1;
+        f = k;
+        moved = true;
+        break;
+      }
+    }
+  }
+  let stray = 0;
+  for (let i = f + look + 1; i < sp.count; i++) if (!covered[sp.start + i] && near(i)) stray++;
+  return { frontier: f, stray };
 }
 
 function drawGuideArrow(ctx: CanvasRenderingContext2D, pts: StrokePoint[], frac: number): void {
@@ -391,6 +462,21 @@ export function createTracer(
   let crayon = opts.crayon ?? '#FF6B6B';
   let activePointerId: number | null = null;
   let lastPt: { x: number; y: number } | null = null;
+  let lastTouchGi = 0;
+  // School-direction frontier per stroke (-1 = not started). After 2 touches that only
+  // traced a stroke backwards, that stroke falls back to any-direction so nobody gets stuck.
+  let frontier = new Int32Array(0);
+  let freeMode = new Uint8Array(0);
+  let reverseTries = new Uint8Array(0);
+  let sessionStray = new Int32Array(0);
+  let sessionStartF = new Int32Array(0);
+  const resetFrontier = () => {
+    frontier = new Int32Array(spans.length).fill(-1);
+    freeMode = new Uint8Array(spans.length);
+    reverseTries = new Uint8Array(spans.length);
+    sessionStray = new Int32Array(spans.length);
+    sessionStartF = new Int32Array(spans.length).fill(-1);
+  };
   let animId = 0;
   let drawnKey = '';
 
@@ -417,6 +503,7 @@ export function createTracer(
       for (const p of cell.pts) points.push(p);
     });
     covered = new Uint8Array(points.length);
+    resetFrontier();
     drawnKey = '';
   };
 
@@ -485,7 +572,7 @@ export function createTracer(
     const rectW = Math.max(180, draw.getBoundingClientRect().width || 360);
     const canvasPerCssPx = W / rectW;
     if (pointerType === 'touch') {
-      return Math.max(40, Math.min(62, Math.round(23 * canvasPerCssPx)));
+      return Math.max(46, Math.min(62, Math.round(23 * canvasPerCssPx)));
     }
     return Math.max(34, Math.min(52, Math.round(17 * canvasPerCssPx)));
   };
@@ -501,32 +588,44 @@ export function createTracer(
     const dy = y2 - y1;
     const len2 = dx * dx + dy * dy || 1;
 
-    for (let i = 0; i < points.length; i++) {
-      if (covered[i]) continue;
-      const [px, py] = points[i];
-      if (px < minX || px > maxX || py < minY || py > maxY) continue;
-      const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
-      const ex = x1 + t * dx - px;
-      const ey = y1 + t * dy - py;
-      if (ex * ex + ey * ey < R2) covered[i] = 1;
-    }
+    // The stroke each letter is "on" (first unfinished one) is the only one that may start;
+    // Big and little letters in a pair can each be in progress.
+    const currentByGlyph = new Map<number, number>();
+    spans.forEach((sp, si) => {
+      if (!currentByGlyph.has(sp.gi) && !statsOf(sp).done) currentByGlyph.set(sp.gi, si);
+    });
 
-    // Gentle endpoint snap forgiveness: when a finger finishes right near the start or end
-    // of a stroke, snap the outermost terminal dot so kids don't stall at 84%.
+    spans.forEach((sp, si) => {
+      if (sp.count === 1 || freeMode[si]) {
+        // Dots (i, j) and fallback strokes: any-direction forgiving corridor.
+        for (let i = sp.start; i < sp.start + sp.count; i++) {
+          if (covered[i]) continue;
+          const [px, py] = points[i];
+          if (px < minX || px > maxX || py < minY || py > maxY) continue;
+          const t = Math.max(0, Math.min(1, ((px - x1) * dx + (py - y1) * dy) / len2));
+          const ex = x1 + t * dx - px;
+          const ey = y1 + t * dy - py;
+          if (ex * ex + ey * ey < R2) covered[i] = 1;
+        }
+        return;
+      }
+      const canStart = currentByGlyph.get(sp.gi) === si;
+      const res = advanceFrontier(points, sp, covered, frontier[si], x1, y1, x2, y2, R, canStart);
+      frontier[si] = res.frontier;
+      if (canStart) sessionStray[si] += res.stray;
+    });
+
+    // Gentle end snap: once a stroke is nearly finished in the right direction,
+    // finishing right near its end dot snaps it so kids don't stall at 84%.
     const endSnapR2 = (R * 1.18) * (R * 1.18);
-    for (const sp of spans) {
-      if (sp.count < 3) continue;
-      const sIdx = sp.start;
+    spans.forEach((sp, si) => {
+      if (sp.count < 3) return;
       const eIdx = sp.start + sp.count - 1;
-      if (!covered[sIdx]) {
-        const [sx, sy] = points[sIdx];
-        if ((x2 - sx) * (x2 - sx) + (y2 - sy) * (y2 - sy) < endSnapR2) covered[sIdx] = 1;
-      }
-      if (!covered[eIdx]) {
-        const [ex, ey] = points[eIdx];
-        if ((x2 - ex) * (x2 - ex) + (y2 - ey) * (y2 - ey) < endSnapR2) covered[eIdx] = 1;
-      }
-    }
+      if (covered[eIdx]) return;
+      if (!freeMode[si] && frontier[si] < sp.count - 1 - FRONTIER_LOOK * 2) return;
+      const [ex, ey] = points[eIdx];
+      if ((x2 - ex) * (x2 - ex) + (y2 - ey) * (y2 - ey) < endSnapR2) covered[eIdx] = 1;
+    });
   };
 
   const toCanvasPt = (clientX: number, clientY: number) => {
@@ -557,6 +656,9 @@ export function createTracer(
         // ignore
       }
       lastPt = toCanvasPt(ev.clientX, ev.clientY);
+      lastTouchGi = Math.floor(lastPt.x / 560);
+      sessionStray.fill(0);
+      sessionStartF.set(frontier);
       dctx.lineCap = 'round';
       dctx.lineJoin = 'round';
       dctx.strokeStyle = crayon;
@@ -596,26 +698,8 @@ export function createTracer(
     { signal: opts.signal },
   );
 
-  const pulseMissedDots = () => {
-    const activeIdx = activeStrokeIdx();
-    if (activeIdx < 0) return;
-    const sp = spans[activeIdx];
-    const st = statsOf(sp);
-    if (st.done || st.cov < 0.55) return;
-
-    const missed: StrokePoint[] = [];
-    for (let i = 0; i < sp.count; i++) {
-      if (!covered[sp.start + i]) missed.push(points[sp.start + i]);
-    }
-    if (!missed.length) return;
-
-    // Sample up to 6 clean target markers spaced across the missed region(s)
-    const step = Math.max(1, Math.ceil(missed.length / 6));
-    const targets: StrokePoint[] = [];
-    for (let i = 0; i < missed.length; i += step) targets.push(missed[i]);
-    const lastMissed = missed[missed.length - 1];
-    if (targets[targets.length - 1] !== lastMissed) targets.push(lastMissed);
-
+  const pulseTargets = (targets: StrokePoint[]) => {
+    if (!targets.length) return;
     const myAnim = ++animId;
     const reduced = prefersReducedMotion();
     const duration = 1600;
@@ -659,6 +743,51 @@ export function createTracer(
     requestAnimationFrame(frame);
   };
 
+  const pulseMissedDots = () => {
+    // Hint on the letter the child last touched (Big/little pairs), not just the first unfinished stroke.
+    const lastGi = Math.max(0, Math.min(glyphs.length - 1, lastTouchGi));
+    let activeIdx = spans.findIndex((s) => s.gi === lastGi && !statsOf(s).done);
+    if (activeIdx < 0) activeIdx = activeStrokeIdx();
+    if (activeIdx < 0) return;
+    const sp = spans[activeIdx];
+    const st = statsOf(sp);
+    if (st.done || st.cov < 0.3) return;
+
+    const missed: StrokePoint[] = [];
+    for (let i = 0; i < sp.count; i++) {
+      if (!covered[sp.start + i]) missed.push(points[sp.start + i]);
+    }
+    if (!missed.length) return;
+
+    // Sample up to 6 clean target markers spaced across the missed region(s)
+    const step = Math.max(1, Math.ceil(missed.length / 6));
+    const targets: StrokePoint[] = [];
+    for (let i = 0; i < missed.length; i += step) targets.push(missed[i]);
+    const lastMissed = missed[missed.length - 1];
+    if (targets[targets.length - 1] !== lastMissed) targets.push(lastMissed);
+    pulseTargets(targets);
+  };
+
+  /**
+   * A touch that only traced the current stroke backwards (from the wrong end) gently
+   * pulses that stroke's start dot. No sound, no red X. After 2 such tries the stroke
+   * accepts any direction so a 4-year-old is never stuck.
+   */
+  const handleReversedStrokes = (): boolean => {
+    let hintSi = -1;
+    spans.forEach((sp, si) => {
+      if (freeMode[si] || sp.count === 1) return;
+      if (sessionStray[si] >= 3 && frontier[si] === sessionStartF[si] && !statsOf(sp).done) {
+        reverseTries[si] = Math.min(255, reverseTries[si] + 1);
+        if (reverseTries[si] >= 2) freeMode[si] = 1;
+        if (hintSi < 0) hintSi = si;
+      }
+    });
+    if (hintSi < 0) return false;
+    pulseTargets([points[spans[hintSi].start]]);
+    return true;
+  };
+
   const endStroke = (ev: PointerEvent) => {
     if (ev.pointerId !== activePointerId) return;
     try {
@@ -669,7 +798,7 @@ export function createTracer(
     activePointerId = null;
     lastPt = null;
     if (ev.type === 'pointerup' && !passed) {
-      pulseMissedDots();
+      if (!handleReversedStrokes()) pulseMissedDots();
     }
   };
 
@@ -836,6 +965,7 @@ export function createTracer(
       passedGlyphs = glyphs.map(() => false);
       dctx.clearRect(0, 0, W, 620);
       covered = new Uint8Array(points.length);
+      resetFrontier();
       drawGuide();
       updateMeter();
     },

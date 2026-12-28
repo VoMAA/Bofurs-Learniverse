@@ -261,17 +261,17 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       orbitCircles[id] = c;
 
       // Crisp orbit number pill near the bottom of each arc (1–8)
-      const labelY = 392;
+      const labelY = 390;
       const dy = labelY - SUN_Y;
       if (p.vistaR > dy) {
         const lx = SUN_X + Math.sqrt(p.vistaR * p.vistaR - dy * dy);
         const badge = document.createElementNS(NS, 'circle');
         badge.setAttribute('cx', lx.toFixed(1));
         badge.setAttribute('cy', String(labelY));
-        badge.setAttribute('r', '16');
+        badge.setAttribute('r', '18');
         badge.setAttribute('fill', '#1F2A5C');
-        badge.setAttribute('stroke', 'rgba(255,246,229,0.7)');
-        badge.setAttribute('stroke-width', '3');
+        badge.setAttribute('stroke', 'rgba(255,246,229,0.82)');
+        badge.setAttribute('stroke-width', '3.5');
         svg.appendChild(badge);
         const txt = document.createElementNS(NS, 'text');
         txt.setAttribute('x', lx.toFixed(1));
@@ -279,7 +279,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
         txt.setAttribute('text-anchor', 'middle');
         txt.setAttribute('dominant-baseline', 'central');
         txt.setAttribute('fill', '#FFC93C');
-        txt.setAttribute('font-size', '20');
+        txt.setAttribute('font-size', '22');
         txt.setAttribute('font-weight', '800');
         txt.setAttribute('font-family', 'inherit');
         txt.textContent = String(idx + 1);
@@ -305,13 +305,24 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       }
     };
 
-    const previewHover = (clientX: number, clientY: number) => {
+    const previewHover = (dragId: string, clientX: number, clientY: number) => {
       clearOrbitHover();
       const r = orrery.getBoundingClientRect();
       if (clientX < r.left - 34 || clientX > r.right + 34 || clientY < r.top - 34 || clientY > r.bottom + 34) return;
       const dx = ((clientX - r.left) * BOX_W) / Math.max(1, r.width);
       const dy = ((clientY - r.top) * BOX_H) / Math.max(1, r.height);
       const dist = Math.hypot(dx - SUN_X, dy - SUN_Y);
+      const ownP = planetById(dragId);
+      // Prioritize the dragged planet's own ring within generous 68-unit tolerance so nearby rings never steal hover!
+      if (ownP && !placedMap[dragId] && Math.abs(dist - ownP.vistaR) <= 68) {
+        const ring = orbitCircles[dragId];
+        if (ring) {
+          ring.setAttribute('stroke', '#FFC93C');
+          ring.setAttribute('stroke-width', '7');
+          ring.removeAttribute('stroke-dasharray');
+        }
+        return;
+      }
       let nearestId: string | null = null;
       let nearestDiff = Infinity;
       for (const oid of buildSet) {
@@ -375,15 +386,8 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       const p = planetById(id);
       if (!p || placedMap[id]) return;
       const dist = Math.hypot(dx - SUN_X, dy - SUN_Y);
-      let nearestId: string | null = null;
-      let nearestDiff = Infinity;
-      for (const oid of buildSet) {
-        if (placedMap[oid]) continue;
-        const op = planetById(oid)!;
-        const diff = Math.abs(dist - op.vistaR);
-        if (diff < nearestDiff) { nearestDiff = diff; nearestId = oid; }
-      }
-      if (nearestId === id && Math.abs(dist - p.vistaR) <= 54) {
+      // Prioritize the planet's own ring within generous 68-unit tolerance so nearby unplaced rings never reject a good drop!
+      if (Math.abs(dist - p.vistaR) <= 68) {
         placePlanet(p);
         return;
       }
@@ -392,19 +396,20 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       const hintSpoken = farther ? 'Try a ring farther out!' : 'Try a ring closer to the Sun!';
       void audio.gentleTry(hintSpoken, hintSpoken, {
         id: farther ? 'sp-ring-farther' : 'sp-ring-closer',
-        bubbleText: `${p.name} is ${p.orderWord} from the Sun! ${hintSpoken}`,
+        bubbleText: `${p.name} is #${buildSet.indexOf(id) + 1} (${p.orderWord}) from the Sun! ${hintSpoken}`,
       });
     };
 
     shuffle(buildSet).forEach((id) => {
       const p = planetById(id)!;
+      const orderNum = buildSet.indexOf(id) + 1;
       const src = getAsset(p.assetId).path;
 
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'tray-planet';
       b.dataset.tray = id;
-      b.innerHTML = `<img src="${src}" alt=""><span>${p.name.toUpperCase()}</span>`;
+      b.innerHTML = `<i class="tray-planet-order" aria-hidden="true">${orderNum}</i><img src="${src}" alt=""><span>${p.name.toUpperCase()}</span>`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
         selected = selected === id ? null : id;
@@ -424,7 +429,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
           g.innerHTML = `<img src="${src}" alt="">`;
           return g;
         },
-        onMove: (x, y) => previewHover(x, y),
+        onMove: (x, y) => previewHover(id, x, y),
         onCancel: clearOrbitHover,
         onDrop: (x, y) => { clearOrbitHover(); attemptPlace(id, x, y); },
         signal: rSig,
@@ -480,7 +485,7 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   const holdBtn = document.createElement('button');
   holdBtn.type = 'button';
   holdBtn.className = 'toy-pill toy-pill--coral toy-pill--sm spin-hold-btn';
-  holdBtn.textContent = 'HOLD TO SPIN ↻';
+  holdBtn.textContent = 'HOLD TO SPIN ↺';
   holdBtn.style.touchAction = 'none';
   const nextBtn = document.createElement('button');
   nextBtn.type = 'button';
@@ -511,8 +516,9 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   const updateVisual = (force: boolean) => {
     earthInner.style.transform = `rotate(${angle}deg)`;
     const rad = ((180 + angle) * Math.PI) / 180;
-    house.style.left = `${50 + 36 * Math.cos(rad)}%`;
-    house.style.top = `${50 + 36 * Math.sin(rad)}%`;
+    // Place house directly on Earth's solid globe surface (21% radius, inside Earth's disk rather than outer clouds)
+    house.style.left = `${50 + 21 * Math.cos(rad)}%`;
+    house.style.top = `${50 + 21 * Math.sin(rad)}%`;
     const day = houseIsDay();
     house.classList.toggle('is-night', !day);
     if (force || day !== isDay) {
@@ -612,7 +618,7 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     if (delta < -Math.PI) delta += Math.PI * 2;
     lastAngle = a1;
     const deg = (delta * 180) / Math.PI;
-    angle = (angle + deg) % 360;
+    angle = (angle + deg + 360) % 360;
     moved += Math.abs(deg);
     updateVisual(false);
   }, { signal });
@@ -659,7 +665,8 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
     lastTs = ts;
     if (holding && !done) {
       const step = 62 * dt * (prefersReducedMotion() ? 0.4 : 1);
-      angle = (angle + step) % 360;
+      // True counter-clockwise West-to-East Earth rotation as viewed from above the North Pole!
+      angle = (angle - step + 360) % 360;
       moved += step;
       updateVisual(false);
     }
@@ -826,8 +833,9 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
           const rightBin = p.kind === 'rocky' ? binRocky : binGiant;
           rightBin.classList.add('is-hint');
           window.setTimeout(() => rightBin.classList.remove('is-hint'), 900);
+          const giantSubtype = p.id === 'uranus' || p.id === 'neptune' ? 'giant ice planet' : 'giant gas planet';
           void audio.sayText(
-            p.kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a giant gas and ice planet!`,
+            p.kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a ${giantSubtype}!`,
             'try-again',
             { silentBubbleOnly: true },
           );
@@ -1007,7 +1015,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
 const MAX_STATION_STICKERS = 24;
 
 function renderStation(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeHead('MY STATION', 'sunny', 'Drag your space treasures into the sky!', signal));
+  stage.appendChild(makeHead('MY STATION', 'sunny', 'Drag space treasures into the sky — drag back to put away!', signal));
 
   const layout = document.createElement('div');
   layout.className = 'station-layout';
@@ -1024,7 +1032,16 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(layout);
 
   let selected: string | null = null;
+  let clearArmed = false;
+  let clearArmTimer = 0;
   let renderCtrl: AbortController | null = null;
+  signal.addEventListener('abort', () => window.clearTimeout(clearArmTimer), { once: true });
+
+  const disarmClear = () => {
+    clearArmed = false;
+    window.clearTimeout(clearArmTimer);
+    clearBtn.textContent = 'CLEAR SPACE';
+  };
 
   const drawAll = () => {
     renderCtrl?.abort();
@@ -1036,6 +1053,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
     scene.innerHTML = '';
 
     const placeTreasure = (kind: string, xPct: number, yPct: number) => {
+      disarmClear();
       if (st.placed.length >= MAX_STATION_STICKERS) {
         st.placed.shift();
       }
@@ -1056,6 +1074,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       b.innerHTML = `<img src="${src}" alt="${item.name}">`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
+        disarmClear();
         popElement(b);
         selected = selected === item.id ? null : item.id;
         drawAll();
@@ -1102,6 +1121,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         if (pid !== null) return;
         ev.preventDefault();
         ev.stopPropagation();
+        audio.ensureAudio();
         pid = ev.pointerId;
         sx = ev.clientX; sy = ev.clientY; moved = false;
         try { el.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
@@ -1117,21 +1137,33 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         p.y = Math.min(92, Math.max(8, ((ev.clientY - r.top) / r.height) * 100));
         el.style.left = `${p.x}%`;
         el.style.top = `${p.y}%`;
+        const tr = trayPanel.getBoundingClientRect();
+        const overTray = ev.clientX >= tr.left - 14 && ev.clientX <= tr.right + 14 && ev.clientY >= tr.top - 14 && ev.clientY <= tr.bottom + 14;
+        trayPanel.classList.toggle('is-over', overTray);
       }, { signal: rSig });
 
       const finish = (ev: PointerEvent, cancelled: boolean) => {
         if (ev.pointerId !== pid) return;
         try { if (el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
         pid = null;
+        trayPanel.classList.remove('is-over');
         if (cancelled) {
           storage.save();
           return;
         }
-        if (!moved) {
+        const tr = trayPanel.getBoundingClientRect();
+        const overTray = ev.clientX >= tr.left - 14 && ev.clientX <= tr.right + 14 && ev.clientY >= tr.top - 14 && ev.clientY <= tr.bottom + 14;
+        if (moved && overTray) {
+          // Intentional drag back into treasure tray puts the sticker away!
           st.placed.splice(idx, 1);
           storage.save();
           audio.happyChime();
           drawAll();
+        } else if (!moved) {
+          // Non-destructive tap: joyful bounce + sparkle instead of deleting the child's art!
+          popElement(el);
+          burstElement(el, 10);
+          audio.happyChime();
         } else {
           storage.save();
         }
@@ -1151,6 +1183,19 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
 
   clearBtn.addEventListener('click', () => {
     popElement(clearBtn);
+    if (!storage.getStation().placed.length) {
+      disarmClear();
+      return;
+    }
+    if (!clearArmed) {
+      clearArmed = true;
+      clearBtn.textContent = 'TAP AGAIN TO CLEAR';
+      audio.tryChime();
+      window.clearTimeout(clearArmTimer);
+      clearArmTimer = window.setTimeout(disarmClear, 3200);
+      return;
+    }
+    disarmClear();
     audio.happyChime();
     storage.getStation().placed = [];
     storage.save();

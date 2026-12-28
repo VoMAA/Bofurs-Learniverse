@@ -23,7 +23,8 @@ import {
   RGB_TARGETS,
   type RgbTuple,
 } from '../src/data/coloursData';
-import { evaluateStrokeStats, guideCells } from '../src/worlds/phonics/Tracer';
+import { ROLL_SOLIDS, STAMP_SOLIDS } from '../src/data/shapesData';
+import { advanceFrontier, evaluateStrokeStats, FRONTIER_LOOK, guideCells } from '../src/worlds/phonics/Tracer';
 import { parseHash, formatRoute } from '../src/core/router';
 import { hitTestTargets, type DropTarget } from '../src/core/drag';
 import { audio, normalizeSpokenText } from '../src/core/audio';
@@ -41,7 +42,18 @@ describe('Phonics & Tracing Data', () => {
       expect(PHONICS_LETTERS[ch]).toBeDefined();
       expect(PHONICS_LETTERS[ch].word.length).toBeGreaterThan(0);
     }
-    expect(PHONICS_LETTERS.o.sound).toBe('aw');
+    expect(PHONICS_LETTERS.a.sound).toBe('aa');
+    expect(PHONICS_LETTERS.g.word).toBe('goat');
+    expect(PHONICS_LETTERS.i.word).toBe('insect');
+    expect(PHONICS_LETTERS.o.sound).toBe('ah');
+    expect(PHONICS_LETTERS.o.word).toBe('octopus');
+    expect(PHONICS_LETTERS.w.word).toBe('watermelon');
+    expect(PHONICS_LETTERS.x.say).toBe('ks, at the end of box');
+    // Every 3-box Elkonin CVC word must have 3 true single phonemes (never 4-phoneme -x words)
+    for (const w of PHONICS_WORDS) {
+      expect(w.sounds).toHaveLength(3);
+      expect(w.sounds.includes('x')).toBe(false);
+    }
   });
 
   it('defines authored stroke paths for all 52 A–Z and a–z glyphs', () => {
@@ -106,13 +118,87 @@ describe('Phonics & Tracing Data', () => {
     expect(qStats.cov).toBeLessThan(0.8);
     expect(qStats.done).toBe(false);
 
-    // Leaving a >3-point gap in the middle rejects completion even with high overall coverage
-    const gappedCovered = new Uint8Array(first.length).fill(1);
+    // A small finger-wobble gap (3 dots) is forgiven for 4–5 year olds
+    const wobble = new Uint8Array(first.length).fill(1);
     const mid = Math.floor(first.length / 2);
-    for (let i = mid - 2; i <= mid + 2 && i < first.length; i++) gappedCovered[i] = 0;
+    for (let i = mid - 1; i <= mid + 1; i++) wobble[i] = 0;
+    expect(evaluateStrokeStats(span, first, wobble).done).toBe(true);
+
+    // A real gap (longer than the length-scaled limit) still rejects completion
+    const gapLimit = Math.max(4, Math.ceil(first.length * 0.12));
+    const gappedCovered = new Uint8Array(first.length).fill(1);
+    for (let i = mid - 4; i < mid - 4 + gapLimit + 2 && i < first.length; i++) gappedCovered[i] = 0;
     const gapStats = evaluateStrokeStats(span, first, gappedCovered);
-    expect(gapStats.maxGap).toBeGreaterThan(3);
+    expect(gapStats.maxGap).toBeGreaterThan(gapLimit);
     expect(gapStats.done).toBe(false);
+  });
+
+  it('only fills strokes in school writing direction (top-down l, counter-clockwise O)', () => {
+    const traceAlong = (pts: Array<[number, number]>, reverse: boolean) => {
+      const span = { start: 0, count: pts.length, gi: 0 };
+      const covered = new Uint8Array(pts.length);
+      let f = -1;
+      let stray = 0;
+      const path = reverse ? [...pts].reverse() : pts;
+      for (let i = 1; i < path.length; i++) {
+        const [x1, y1] = path[i - 1];
+        const [x2, y2] = path[i];
+        const r = advanceFrontier(pts, span, covered, f, x1, y1, x2, y2, 46, true);
+        f = r.frontier;
+        stray += r.stray;
+      }
+      return { stats: evaluateStrokeStats(span, pts, covered), stray };
+    };
+    const l = guideCells('l')[0];
+    expect(traceAlong(l, false).stats.done).toBe(true);
+    const lUp = traceAlong(l, true);
+    expect(lUp.stats.done).toBe(false);
+    expect(lUp.stray).toBeGreaterThan(0);
+
+    const O = guideCells('O')[0];
+    expect(traceAlong(O, false).stats.done).toBe(true);
+    expect(traceAlong(O, true).stats.done).toBe(false);
+
+    // Retrace letters (a, u) still complete when traced up-and-back-down in order
+    expect(traceAlong(guideCells('a')[0], false).stats.done).toBe(true);
+    expect(traceAlong(guideCells('u')[0], false).stats.done).toBe(true);
+    expect(FRONTIER_LOOK).toBeGreaterThanOrEqual(3);
+  });
+
+  it('uses Canadian school manuscript formation (Magic C, straight t, N ends going up)', () => {
+    // Magic-C letters are ONE stroke starting near 2 o'clock on the x-height
+    for (const ch of ['a', 'd', 'g', 'q']) {
+      expect(LETTER_STROKES[ch]).toHaveLength(1);
+      const [sx, sy] = LETTER_STROKES[ch][0][0];
+      expect(sx).toBeGreaterThan(55);
+      expect(sy).toBeGreaterThanOrEqual(60);
+      expect(sy).toBeLessThan(75);
+    }
+    // t: straight stem with no curly foot, crossbar on the x-height line
+    expect(LETTER_STROKES.t[0].every(([x]) => x === 46)).toBe(true);
+    expect(LETTER_STROKES.t[1].every(([, y]) => y === 60)).toBe(true);
+    // N: down, slant down, then UP the right side
+    expect(LETTER_STROKES.N).toHaveLength(2);
+    const nLast = LETTER_STROKES.N[1][LETTER_STROKES.N[1].length - 1];
+    expect(nLast[1]).toBe(10);
+    // m: 2 strokes (down, then up-and-over twice without lifting)
+    expect(LETTER_STROKES.m).toHaveLength(2);
+    // u: cusp at the x-height doubled so smoothing keeps the retrace reaching the line
+    expect(JSON.stringify(LETTER_STROKES.u[0])).toContain('[64,60],[64,60]');
+  });
+
+  it('gives early-alphabet learners real decodable words with clear, unique pictures', () => {
+    const aToI = new Set(ALPHABET_ORDER.slice(0, 9));
+    const known = PHONICS_WORDS.filter((w) => w.sounds.every((s) => aToI.has(s)));
+    expect(known.length).toBeGreaterThanOrEqual(6);
+    expect(new Set(known.map((w) => w.sounds[0])).size).toBeGreaterThanOrEqual(4);
+    // No two words share a picture (a child names the picture to find the first sound)
+    const glyphs = PHONICS_WORDS.map((w) => w.glyph);
+    expect(new Set(glyphs).size).toBe(glyphs.length);
+    expect(new Set(PHONICS_WORDS.map((w) => w.word)).size).toBe(PHONICS_WORDS.length);
+    // h keyword picture is a hat (not a cap, which is the word "cap")
+    expect(PHONICS_LETTERS.h.glyph).toBe('🎩');
+    expect(PHONICS_LETTERS.e.word).toBe('elephant');
   });
 });
 
@@ -184,6 +270,13 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
       expect(name, `RGB(${rgb.join(',')}) got non-green/teal name '${name}'`).toMatch(/Green|Mint|Teal|Turquoise|Emerald|Olive|Aqua|Cyan/);
     }
 
+    // Exact additive RGB primary/secondary corners for school light science
+    expect(nearestColourName([255, 0, 0])).toBe('Red');
+    expect(nearestColourName([0, 255, 0])).toBe('Green');
+    expect(nearestColourName([0, 0, 255])).toBe('Blue');
+    expect(nearestColourName([0, 255, 255])).toBe('Cyan');
+    expect(nearestColourName([255, 255, 0])).toBe('Yellow');
+
     // Tricky non-green pastels & darks must also keep their hue
     expect(nearestColourName([195, 220, 255])).toMatch(/Blue/);
     expect(nearestColourName([210, 185, 250])).toMatch(/Lavender|Purple/);
@@ -191,7 +284,6 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
     expect(nearestColourName([255, 210, 170])).toMatch(/Peach|Orange|Tan/);
     expect(nearestColourName([18, 30, 96])).toMatch(/Blue/);
     expect(nearestColourName([95, 18, 28])).toMatch(/Red|Maroon/);
-    expect(nearestColourName([0, 255, 255])).toMatch(/Cyan|Aqua/);
     expect(nearestColourName([255, 0, 255])).toMatch(/Magenta|Pink/);
   });
 
@@ -225,7 +317,7 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
   });
 });
 
-describe('Router, Parental Gate, Storage & Utilities', () => {
+describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
   it('parses and formats SPA hash routes cleanly', () => {
     expect(parseHash('')).toEqual({ world: 'home', view: 'hub' });
     expect(parseHash('#home')).toEqual({ world: 'home', view: 'hub' });
@@ -233,6 +325,16 @@ describe('Router, Parental Gate, Storage & Utilities', () => {
     expect(parseHash('#unknown/foo')).toEqual({ world: 'home', view: 'foo', param: undefined });
     expect(formatRoute({ world: 'counting', view: 'hub' })).toBe('#counting');
     expect(formatRoute({ world: 'counting', view: 'hop', param: 'compare' })).toBe('#counting/hop/compare');
+  });
+
+  it('models accurate multi-property 3D solid physics and all 4 core 2D stamp footprints', () => {
+    expect(ROLL_SOLIDS.sphere.behaviours).toEqual(['ROLL']);
+    expect(ROLL_SOLIDS.cube.behaviours).toEqual(['STACK', 'SLIDE']);
+    expect(ROLL_SOLIDS.cylinder.behaviours).toEqual(['ROLL', 'STACK', 'SLIDE']);
+    expect(ROLL_SOLIDS.cone.behaviours).toEqual(['SLIDE', 'ROLL']);
+    expect(new Set(STAMP_SOLIDS.map((s) => s.face))).toEqual(
+      new Set(['circle', 'square', 'rectangle', 'triangle']),
+    );
   });
 
   it('generates adult-level multiplication parental gate with 4 unique choices', () => {
@@ -284,11 +386,14 @@ describe('Router, Parental Gate, Storage & Utilities', () => {
     expect(sanitizeTraceName('12345')).toBe('');
   });
 
-  it('converts numbers 0–20 to friendly words', () => {
+  it('converts numbers 0–999 to friendly hyphenated words', () => {
     expect(numberToWords(0)).toBe('zero');
     expect(numberToWords(7)).toBe('seven');
     expect(numberToWords(14)).toBe('fourteen');
     expect(numberToWords(20)).toBe('twenty');
+    expect(numberToWords(21)).toBe('twenty-one');
+    expect(numberToWords(45)).toBe('forty-five');
+    expect(numberToWords(134)).toBe('one hundred thirty-four');
   });
 });
 
@@ -367,20 +472,26 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['This is the letter A! Tap the planet to hear it!', 'ph-intro-a'],
       ['Way to go! Beautiful big Z and little z!', 'ph-done-lesson-z'],
       ['Beautiful! Big M and little m!', 'ph-done-trace-m'],
-      ['ah, as in apple!', 'ph-say-a'],
+      ['aa, as in apple!', 'ph-say-a'],
+      ['guh, as in goat!', 'ph-say-g'],
+      ['ih, as in insect!', 'ph-say-i'],
       ['lll, as in lion!', 'ph-say-l'],
       ['rrr, as in rabbit!', 'ph-say-r'],
-      ['aw, as in orange!', 'ph-say-o'],
+      ['ah, as in octopus!', 'ph-say-o'],
+      ['wuh, as in watermelon!', 'ph-say-w'],
+      ['ks, at the end of box!', 'ph-say-x'],
       ['Cat!', 'ph-w-cat'],
-      ['Pet!', 'ph-w-pet'],
+      ['Bed!', 'ph-w-bed'],
+      ['Fog!', 'ph-w-fog'],
+      ['Cob!', 'ph-w-cob'],
       ['Spell cat! The cat says meow.', 'ph-spell-ask-cat'],
       ['Awesome! You spelled cat!', 'ph-spell-win-cat'],
       ['Let’s write Bofur! Start with B!', 'ph-tw-start-bofur'],
       ['Yay! You wrote Bofur!', 'ph-tw-win-bofur'],
       ['Let’s trace your special name!', 'ph-tw-custom-start'],
       ['Hooray! You wrote your whole name!', 'ph-tw-custom-win'],
-      ['Pop the sound: ah!', 'ph-pop-ask-a'],
-      ['Pop the sound: aw!', 'ph-pop-ask-o'],
+      ['Pop the sound: aa!', 'ph-pop-ask-a'],
+      ['Pop the sound: ah!', 'ph-pop-ask-o'],
       ['What starts cat?', 'ph-first-ask-cat'],
       // Counting
       ['Yes, 5!', 'cnt-win-5'],
@@ -435,8 +546,9 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       ['Yay! You built the sailboat!', 'sh-puz-win-sailboat'],
       ['Will it roll, stack, or slide?', 'sh-roll-stack-slide'],
       ['Yes! Stamping it makes a circle!', 'sh-stamp-win-circle'],
+      ['Yes! Stamping it makes a triangle!', 'sh-stamp-win-triangle'],
       // Memory
-      ['Zee!', 'ltr-z'],
+      ['Zed!', 'ltr-z'],
       ['6!', 'num-6'],
       ['Heart!', 'sh-name-heart'],
     ];
@@ -502,9 +614,9 @@ describe('Touch-First Drag Hit-Testing (Pass 1)', () => {
 });
 
 describe('Bofur Voice & Clarity (Pass 2)', () => {
-  it('normalizes standalone Z/z to zee and +N to plus N without altering normal words', () => {
-    expect(normalizeSpokenText('Big Z and little z!')).toBe('Big zee and little zee!');
-    expect(normalizeSpokenText('This is the letter Z!')).toBe('This is the Letter zee!');
+  it('normalizes standalone Z/z to Canadian school standard zed and +N to plus N without altering normal words', () => {
+    expect(normalizeSpokenText('Big Z and little z!')).toBe('Big zed and little zed!');
+    expect(normalizeSpokenText('This is the letter Z!')).toBe('This is the Letter zed!');
     expect(normalizeSpokenText('zzz, as in zebra!')).toBe('zzz, as in zebra!');
     expect(normalizeSpokenText('Tap +1, +10, or +100!')).toBe('Tap plus 1, plus 10, or plus 100!');
   });

@@ -99,6 +99,7 @@ const CHROMATIC_PALETTE: ReadonlyArray<[string, RgbTuple]> = [
   ['Yellow Green', [176, 232, 32]],
   ['Chartreuse Green', [156, 196, 36]],
   ['Lime Green', [120, 230, 32]],
+  ['Pure Green', [0, 255, 0]],
   ['Green', [46, 204, 64]],
   ['Light Green', [152, 236, 148]],
   ['Pale Green', [204, 246, 200]],
@@ -115,6 +116,7 @@ const CHROMATIC_PALETTE: ReadonlyArray<[string, RgbTuple]> = [
   ['Light Mint', [176, 242, 228]],
   ['Light Teal', [118, 196, 190]],
   ['Aqua', [64, 232, 240]],
+  ['Pure Cyan', [0, 255, 255]],
   ['Cyan', [0, 212, 240]],
   ['Turquoise', [36, 194, 196]],
   ['Teal', [16, 136, 140]],
@@ -125,6 +127,7 @@ const CHROMATIC_PALETTE: ReadonlyArray<[string, RgbTuple]> = [
   ['Light Blue', [124, 178, 255]],
   ['Sky Blue', [72, 168, 255]],
   ['Blue', [42, 118, 255]],
+  ['Pure Blue', [0, 0, 255]],
   ['Royal Blue', [44, 78, 220]],
   ['Dark Blue', [24, 52, 156]],
   ['Navy Blue', [18, 30, 96]],
@@ -157,11 +160,17 @@ const CHROMATIC_OKLAB: ReadonlyArray<{ name: string; lab: [number, number, numbe
     name:
       name === 'Bright Red'
         ? 'Red'
-        : name === 'Warm Pink'
-          ? 'Pink'
-          : name === 'Chartreuse Green'
-            ? 'Yellow Green'
-            : name,
+        : name === 'Pure Green'
+          ? 'Green'
+          : name === 'Pure Blue'
+            ? 'Blue'
+            : name === 'Pure Cyan'
+              ? 'Cyan'
+              : name === 'Warm Pink'
+                ? 'Pink'
+                : name === 'Chartreuse Green'
+                  ? 'Yellow Green'
+                  : name,
     lab: rgbToOklab(rgb),
   }));
 

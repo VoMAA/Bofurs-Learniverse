@@ -55,7 +55,7 @@ export const ALL_SKILLS = {
   rocky_vs_giant: { world: 'space', label: 'Rocky vs. giant & sizes' },
   space_objects: { world: 'space', label: 'Moon shapes, comets & rocks' },
   // Shapes
-  shapes_2d_varied: { world: 'shapes', label: 'Finding shapes (turned & stretched)' },
+  shapes_2d_varied: { world: 'shapes', label: '2D shapes (circle, triangle, square, rectangle)' },
   attributes_sides_corners: { world: 'shapes', label: 'Sides & corners' },
   compose_shapes: { world: 'shapes', label: 'Building & shape puzzles' },
   shapes_3d_solid: { world: 'shapes', label: '3D solids (roll, stack, stamp)' },

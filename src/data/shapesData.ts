@@ -139,7 +139,7 @@ export const SHAPE_PUZZLES: readonly PuzzleSpec[] = [
   },
 ];
 
-export type SolidKind = 'sphere' | 'cube' | 'cylinder' | 'cone' | 'cuboid';
+export type SolidKind = 'sphere' | 'cube' | 'cylinder' | 'cone' | 'cuboid' | 'triangular-prism';
 
 export function solidSVG(kind: SolidKind): string {
   if (kind === 'sphere') {
@@ -165,6 +165,12 @@ export function solidSVG(kind: SolidKind): string {
       `<polygon class="solid-face" points="-28,-52 60,-24 60,26 -28,54 -78,26 -78,-24" fill="${SHAPE_FILLS.sky}"/>` +
       `<polygon class="solid-face" points="-28,-52 60,-24 -28,4 -78,-24" fill="${SHAPE_FILLS.sunny}"/>` +
       `<polygon class="solid-face" points="-28,4 60,-24 60,26 -28,54" fill="${SHAPE_FILLS.mint}"/>`
+    );
+  }
+  if (kind === 'triangular-prism') {
+    return (
+      `<polygon class="solid-face" points="-8,-54 44,44 -60,44" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="-8,-54 16,-70 68,28 44,44" fill="${SHAPE_FILLS.mint}"/>`
     );
   }
   if (kind === 'cylinder') {
@@ -195,6 +201,14 @@ export function stampSolidSVG(kind: SolidKind): string {
       `<rect class="solid-face" x="-72" y="-14" width="144" height="66" fill="${SHAPE_FILLS.sky}"/>` +
       `<polygon class="solid-face" points="-72,-14 -52,-36 92,-36 72,-14" fill="${SHAPE_FILLS.sunny}"/>` +
       `<polygon class="solid-face" points="72,-14 92,-36 92,30 72,52" fill="${SHAPE_FILLS.mint}"/>`
+    );
+  }
+  if (kind === 'triangular-prism') {
+    // Upright triangular prism standing on its flat triangular base!
+    return (
+      `<polygon class="solid-face" points="-50,48 -50,-32 6,-10 6,58" fill="${SHAPE_FILLS.sky}"/>` +
+      `<polygon class="solid-face" points="6,58 6,-10 54,-32 54,48" fill="${SHAPE_FILLS.grape}"/>` +
+      `<polygon class="solid-face" points="6,-10 -50,-32 2,-56 54,-32" fill="${SHAPE_FILLS.sunny}"/>`
     );
   }
   if (kind === 'cylinder') {
@@ -244,18 +258,54 @@ export function rampSolidSVG(kind: 'sphere' | 'cube' | 'cylinder' | 'cone'): str
   );
 }
 
-export const ROLL_SOLIDS: Record<'sphere' | 'cube' | 'cylinder' | 'cone', { name: string; behaviour: 'ROLL' | 'STACK' | 'SLIDE'; why: string }> = {
-  sphere: { name: 'ball', behaviour: 'ROLL', why: 'A ball is round all over, so it rolls right down!' },
-  cube: { name: 'block', behaviour: 'STACK', why: 'A block has flat sides, so it stacks right on top!' },
-  cylinder: { name: 'can', behaviour: 'ROLL', why: 'A can is round on its side, so it rolls right down!' },
-  cone: { name: 'party hat', behaviour: 'SLIDE', why: 'A party hat slides down on its flat base!' },
+export type SolidBehaviour = 'ROLL' | 'STACK' | 'SLIDE';
+
+export const ROLL_SOLIDS: Record<
+  'sphere' | 'cube' | 'cylinder' | 'cone',
+  {
+    name: string;
+    behaviour: SolidBehaviour;
+    behaviours: readonly SolidBehaviour[];
+    why: string;
+  }
+> = {
+  sphere: {
+    name: 'sphere',
+    behaviour: 'ROLL',
+    behaviours: ['ROLL'],
+    why: 'A sphere is curved all over, so it rolls right down!',
+  },
+  cube: {
+    name: 'cube',
+    behaviour: 'STACK',
+    behaviours: ['STACK', 'SLIDE'],
+    why: 'A cube has flat faces, so it can stack and slide!',
+  },
+  cylinder: {
+    name: 'cylinder',
+    behaviour: 'ROLL',
+    behaviours: ['ROLL', 'STACK', 'SLIDE'],
+    why: 'A cylinder can roll on its curved side, and stack or slide on its flat ends!',
+  },
+  cone: {
+    name: 'cone',
+    behaviour: 'SLIDE',
+    behaviours: ['SLIDE', 'ROLL'],
+    why: 'A cone slides on its flat base and rolls on its curved side!',
+  },
 };
 
-export const STAMP_SOLIDS: ReadonlyArray<{ solid: SolidKind; face: 'square' | 'circle' | 'rectangle'; colour: string }> = [
-  { solid: 'cube', face: 'square', colour: SHAPE_FILLS.coral },
-  { solid: 'cylinder', face: 'circle', colour: SHAPE_FILLS.grape },
-  { solid: 'cone', face: 'circle', colour: SHAPE_FILLS.sunny },
-  { solid: 'cuboid', face: 'rectangle', colour: SHAPE_FILLS.mint },
+export const STAMP_SOLIDS: ReadonlyArray<{
+  solid: SolidKind;
+  label: string;
+  face: 'square' | 'circle' | 'rectangle' | 'triangle';
+  colour: string;
+}> = [
+  { solid: 'cube', label: 'cube', face: 'square', colour: SHAPE_FILLS.coral },
+  { solid: 'cylinder', label: 'cylinder', face: 'circle', colour: SHAPE_FILLS.grape },
+  { solid: 'cone', label: 'cone', face: 'circle', colour: SHAPE_FILLS.sunny },
+  { solid: 'cuboid', label: 'rectangular prism', face: 'rectangle', colour: SHAPE_FILLS.mint },
+  { solid: 'triangular-prism', label: 'triangular prism', face: 'triangle', colour: SHAPE_FILLS.sky },
 ];
 
 export interface CityPieceDef {

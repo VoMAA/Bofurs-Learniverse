@@ -30,7 +30,7 @@ export function numberToWords(n: number): string {
   ];
   const tens = ['', '', 'twenty', 'thirty', 'forty', 'fifty', 'sixty', 'seventy', 'eighty', 'ninety'];
   if (n < 20) return ones[n] ?? String(n);
-  if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? ` ${ones[n % 10]}` : '');
+  if (n < 100) return tens[Math.floor(n / 10)] + (n % 10 ? `-${ones[n % 10]}` : '');
   const rem = n % 100;
   return `${ones[Math.floor(n / 100)]} hundred${rem ? ` ${numberToWords(rem)}` : ''}`;
 }

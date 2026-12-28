@@ -68,16 +68,16 @@ export interface SayOptions {
 }
 
 /**
- * Normalize text for offline Canadian/US TTS fallback:
- * - Pronounce standalone letter Z/z as "zee" (never "zed" under en-CA)
- * - Pronounce "+1", "+10", "+100" as "plus 1", "plus 10", "plus 100"
+ * Normalize text for offline Canadian TTS fallback:
+ * - Pronounce standalone letter Z/z as Canadian school standard "zed"
+ * - Pronounce "+1", "+5", "+10", "+100" as "plus 1", "plus 5", "plus 10", "plus 100"
  */
 export function normalizeSpokenText(text: string): string {
   return text
     .replace(/\bBofur([’']s)\b/gi, 'Boh-fur$1')
     .replace(/\bBofur\b/gi, 'Boh-fur')
-    .replace(/\bLetter\s+z\b/gi, 'Letter zee')
-    .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zee')
+    .replace(/\bLetter\s+z\b/gi, 'Letter zed')
+    .replace(/(^|[\s,!.?'"’])z(?=[\s,!.?'"’]|$)/gi, '$1zed')
     .replace(/\+(\d+)/g, 'plus $1');
 }
 

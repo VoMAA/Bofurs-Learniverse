@@ -313,6 +313,9 @@
 
 .bofur-bubble {
   margin: 0;
+  font-family: inherit;
+  text-align: left;
+  cursor: pointer;
   background: linear-gradient(180deg, #FFFDF8 0%, var(--starlight) 100%);
   color: var(--space);
   font-weight: 800;
@@ -327,6 +330,22 @@
     0 12px 24px rgba(0, 0, 0, 0.34);
   max-width: clamp(260px, 34vw, 410px);
   position: relative;
+  transition: transform 0.08s ease, box-shadow 0.08s ease;
+}
+
+.bofur-bubble:hover,
+.bofur-bubble:focus-visible {
+  transform: translateY(-2px) scale(1.02);
+  outline: 4px solid var(--sunny);
+  outline-offset: 3px;
+}
+
+.bofur-bubble:active {
+  transform: translateY(3px) scale(0.98);
+  box-shadow:
+    inset 0 3px 0 rgba(255, 255, 255, 0.75),
+    0 3px 0 rgba(0, 0, 0, 0.28),
+    0 6px 14px rgba(0, 0, 0, 0.3);
 }
 
 .bofur-bubble::before {

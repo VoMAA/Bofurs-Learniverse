@@ -34,9 +34,11 @@ export function createBofurBuddy(opts: BofurBuddyOptions): HTMLElement {
 
   btn.append(halo, img);
 
-  const bubble = document.createElement('p');
+  const bubble = document.createElement('button');
+  bubble.type = 'button';
   bubble.className = 'bofur-bubble';
   bubble.setAttribute('aria-live', 'polite');
+  bubble.setAttribute('aria-label', 'Tap speech bubble to hear Bofur again');
   bubble.textContent = opts.initialText;
 
   let currentFallback = '';
@@ -60,21 +62,21 @@ export function createBofurBuddy(opts: BofurBuddyOptions): HTMLElement {
 
   setPose(opts.initialPose ?? 'waving');
 
-  btn.addEventListener(
-    'click',
-    () => {
-      audio.ensureAudio();
-      popElement(btn);
-      burstElement(btn, 10);
-      audio.puppyChirp();
-      if (opts.onTap) {
-        opts.onTap();
-      } else {
-        audio.repeatLast();
-      }
-    },
-    { signal: opts.signal },
-  );
+  const handleTap = (sourceEl: HTMLElement) => {
+    audio.ensureAudio();
+    popElement(sourceEl);
+    if (sourceEl !== btn) popElement(btn);
+    burstElement(sourceEl, 10);
+    audio.puppyChirp();
+    if (opts.onTap) {
+      opts.onTap();
+    } else {
+      audio.repeatLast();
+    }
+  };
+
+  btn.addEventListener('click', () => handleTap(btn), { signal: opts.signal });
+  bubble.addEventListener('click', () => handleTap(bubble), { signal: opts.signal });
 
   const unsub = audio.onSpeech((line) => {
     bubble.textContent = line.text;
