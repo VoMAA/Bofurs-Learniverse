@@ -86,40 +86,6 @@ function highlightNumChoice(host: HTMLElement, n: number): void {
   });
 }
 
-let countSeqGen = 0;
-
-function countAloudSequence(
-  els: HTMLElement[],
-  startAt: number,
-  signal: AbortSignal,
-  done: () => void,
-): void {
-  const gen = ++countSeqGen;
-  let i = 0;
-  const step = () => {
-    if (signal.aborted || gen !== countSeqGen) {
-      els.forEach((e) => e.classList.remove('is-counting'));
-      return;
-    }
-    if (i > 0 && els[i - 1]) els[i - 1].classList.remove('is-counting');
-    if (i >= els.length) { done(); return; }
-    const el = els[i];
-    el.classList.add('is-counting');
-    popElement(el);
-    const num = startAt + i;
-    audio.playNote(440 + i * 44, 0.14, 0, 'triangle', 0.08);
-    i++;
-    void audio.sayText(`${num}!`, 'listening', { id: `count-${num}`, ephemeral: true }).then((completed) => {
-      if (!completed || signal.aborted || gen !== countSeqGen) {
-        els.forEach((e) => e.classList.remove('is-counting'));
-        return;
-      }
-      window.setTimeout(step, prefersReducedMotion() ? 70 : 120);
-    });
-  };
-  step();
-}
-
 export function mountCounting(
   container: HTMLElement,
   view: string,
@@ -260,7 +226,10 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
                   if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
                   audio.celebrateChime();
                   burstElement(btn, 18);
-                  void audio.sayText(`Yay! ${n}! The last number tells how many!`, 'happy').then((completed) => {
+                  void audio.sayText(`Yes, ${n}!`, 'happy', {
+                    id: `cnt-win-${n}`,
+                    bubbleText: `Yay! ${n} altogether!`,
+                  }).then((completed) => {
                     if (!completed || sSig.aborted) return;
                     window.setTimeout(() => { if (!sSig.aborted) runSub(); }, prefersReducedMotion() ? 300 : 550);
                   });
@@ -268,23 +237,18 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
                   wobbleElement(btn);
                   if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
                   audio.tryChime();
-                  void audio.sayId('counting.countTogether').then((completed) => {
-                    if (!completed || sSig.aborted) return;
-                    countAloudSequence(els, 1, sSig, () => {
-                      void audio.sayText(`There are ${n}. Tap ${n}!`, 'thinking');
-                      highlightNumChoice(choices, n);
-                    });
-                  });
+                  highlightNumChoice(choices, n);
+                  void audio.sayText(`That is ${n}. Tap ${n}!`, 'thinking', { id: `mk-tap-${n}` });
                 }
               },
               sSig,
             );
-            void audio.sayText(`${tagged}!`, 'listening', { ephemeral: true }).then((completed) => {
+            void audio.sayText(`${tagged}!`, 'listening', { id: `num-${tagged}`, ephemeral: true }).then((completed) => {
               if (!completed || sSig.aborted || done) return;
-              void audio.sayId('counting.howMany');
+              void audio.sayId('counting.howMany', audio.shouldSpeakIntro('counting.howMany') ? undefined : { silentBubbleOnly: true });
             });
           } else {
-            void audio.sayText(`${tagged}!`, 'listening', { ephemeral: true });
+            void audio.sayText(`${tagged}!`, 'listening', { id: `num-${tagged}`, ephemeral: true });
           }
         }, { signal: sSig });
         field.appendChild(el);
@@ -292,7 +256,7 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       }
 
       body.append(field, choices);
-      void audio.sayText(`Tap each ${type.singular} and count with me!`, 'listening');
+      void audio.sayId('counting.count', audio.shouldSpeakIntro('counting.count') ? undefined : { silentBubbleOnly: true });
     } else {
       // GIVE BOFUR (bidirectional drag + tap)
       const skill = 'cardinality_give_n' as const;
@@ -375,7 +339,6 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
         given++;
         popElement(placed);
         audio.playNote(460 + given * 34, 0.14, 0, 'triangle', 0.12);
-        void audio.sayText(`${given}!`, 'happy', { ephemeral: true });
       };
 
       for (let i = 0; i < poolN; i++) {
@@ -402,7 +365,6 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
       doneBtn.addEventListener('click', () => {
         if (done) return;
         popElement(doneBtn);
-        const placedEls = Array.from(basketItems.children) as HTMLElement[];
         if (given === target) {
           done = true;
           if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
@@ -410,28 +372,33 @@ function renderCountMode(stage: HTMLElement, startGive: boolean, signal: AbortSi
           burstElement(basket, 20);
           doneBtn.hidden = true;
           nextBtn.hidden = false;
-          void audio.sayText(`Yum! Exactly ${target} ${targetLabel}! Thank you!`, 'happy');
+          void audio.sayText(`Thank you! That’s ${target}!`, 'happy', {
+            id: `give-win-${target}`,
+            bubbleText: `Yum! Exactly ${target} ${targetLabel}! Thank you!`,
+          });
         } else {
           if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
           audio.tryChime();
-          if (!placedEls.length) {
-            void audio.sayText(`My basket is empty! Give me ${target} ${targetLabel}!`, 'try-again');
-            return;
+          wobbleElement(basket);
+          if (given < target) {
+            void audio.sayText('I need a few more! Check my number!', 'try-again', {
+              id: 'give-need-more',
+              bubbleText: given === 0 ? `My basket is empty! Give me ${target}!` : `That’s ${given}! Put ${target - given} more in!`,
+            });
+          } else {
+            void audio.sayText('That’s a few too many! Take some out!', 'try-again', {
+              id: 'give-too-many',
+              bubbleText: `That’s ${given}! Take ${given - target} back out!`,
+            });
           }
-          const diff = target - given;
-          countAloudSequence(placedEls, 1, sSig, () => {
-            void audio.sayText(
-              diff > 0
-                ? `That’s ${given}! I need ${diff} more to make ${target}!`
-                : `That’s ${given}! Take ${Math.abs(diff)} back out to make ${target}!`,
-              'try-again',
-            );
-          });
         }
       }, { signal: sSig });
 
       nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-      void audio.sayText(`I want ${target} ${targetLabel}! Drag or tap them into my basket, then tap Done!`, 'waving');
+      void audio.sayText(`Give me ${target}!`, 'waving', {
+        id: `give-ask-${target}`,
+        bubbleText: `Give me ${target} ${targetLabel}, then tap Done!`,
+      });
     }
   };
 
@@ -492,12 +459,10 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
     cover.classList.add('is-hidden');
     peekAgainBtn.hidden = true;
 
-    const activeDots: HTMLElement[] = [];
     for (let i = 0; i < 9; i++) {
       const d = document.createElement('span');
       const on = DICE_LAYOUTS[n].includes(i);
       d.className = `peek-dot${on ? '' : ' is-off'}`;
-      if (on) activeDots.push(d);
       dotsGrid.appendChild(d);
     }
 
@@ -518,7 +483,7 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
       if (rSig.aborted) return;
       cover.classList.remove('is-hidden');
       peekAgainBtn.hidden = false;
-      void audio.sayId('counting.peekAsk');
+      void audio.sayId('counting.peekAsk', { silentBubbleOnly: true });
       makeNumChoices(
         choices,
         n,
@@ -535,7 +500,10 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
             audio.celebrateChime();
             burstElement(btn, 18);
             window.clearTimeout(timer);
-            void audio.sayText(`Awesome space eyes! It was ${n}!`, 'happy').then((completed) => {
+            void audio.sayText(`Yes, ${n}!`, 'happy', {
+              id: `cnt-win-${n}`,
+              bubbleText: `Awesome space eyes! It was ${n}!`,
+            }).then((completed) => {
               if (!completed || rSig.aborted) return;
               timer = window.setTimeout(() => { if (!rSig.aborted) startRound(); }, prefersReducedMotion() ? 350 : 600);
             });
@@ -545,23 +513,18 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
             cover.classList.add('is-hidden');
             peekAgainBtn.hidden = true;
             audio.tryChime();
-            void audio.sayId('counting.peekTogether').then((completed) => {
-              if (!completed || rSig.aborted) return;
-              countAloudSequence(activeDots, 1, rSig, () => {
-                void audio.sayText(`It was ${n}. Tap ${n}!`, 'thinking');
-                highlightNumChoice(choices, n);
-              });
-            });
+            highlightNumChoice(choices, n);
+            void audio.sayText(`That is ${n}. Tap ${n}!`, 'thinking', { id: `mk-tap-${n}` });
           }
         },
         rSig,
       );
     };
 
-    void audio.sayId('counting.peekLook').then((completed) => {
-      if (!completed || rSig.aborted) return;
-      timer = window.setTimeout(showCoverAndChoices, prefersReducedMotion() ? 3500 : 3000);
+    void audio.sayId('counting.peekLook', {
+      silentBubbleOnly: !audio.shouldSpeakIntro('counting.peekLook'),
     });
+    timer = window.setTimeout(showCoverAndChoices, prefersReducedMotion() ? 3200 : 2500);
   };
 
   startRound();
@@ -612,7 +575,6 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
     count: number,
     type: CountableType,
     sSig: AbortSignal,
-    startNum = 1,
   ) => {
     host.classList.toggle('bond-items--many', count >= 4);
     host.classList.toggle('bond-items--super', count >= 7);
@@ -627,7 +589,6 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
           audio.ensureAudio();
           popElement(el);
           audio.playNote(440 + idx * 38, 0.14, 0, 'triangle', 0.11);
-          void audio.sayText(`${startNum + idx}!`, 'listening', { ephemeral: true });
         },
         { signal: sSig },
       );
@@ -679,7 +640,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
         pod.className = `space-panel bond-pod bond-pod--${tone}`;
         const items = document.createElement('div');
         items.className = 'bond-items';
-        const sprites = makeTappableSprites(items, count, type, sSig, 1);
+        const sprites = makeTappableSprites(items, count, type, sSig);
         const badge = document.createElement('div');
         badge.className = `bond-badge bond-badge--${tone}`;
         badge.textContent = '?';
@@ -740,7 +701,6 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
       const ask = (which: 'a' | 'b') => {
         setSpotlight(which);
         const ans = which === 'a' ? a : b;
-        const activeSprites = which === 'a' ? podA.sprites : podB.sprites;
         makeNumChoices(
           choices,
           ans,
@@ -756,7 +716,9 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
                 podA.badge.textContent = String(a);
                 podA.badge.classList.add('is-filled');
                 popElement(podA.badge);
-                void audio.sayText(`${a} in the red box! Now how many are in the glowing blue box?`, 'thinking');
+                void audio.sayText(`${a} in the red box! Now how many are in the glowing blue box?`, 'thinking', {
+                  id: `mk-blue-${a}`,
+                });
                 window.setTimeout(() => { if (!sSig.aborted) ask('b'); }, 650);
               } else {
                 done = true;
@@ -771,26 +733,30 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
                 audio.celebrateChime();
                 burstElement(totalBadge, 22);
                 popElement(totalBadge);
-                void audio.sayText(`Hooray! ${a} and ${b} make ${total}!`, 'happy');
+                void audio.sayText(`Hooray! ${a} and ${b} make ${total}!`, 'happy', {
+                  id: `mk-win-${total}-${a}-${b}`,
+                });
               }
             } else {
               wobbleElement(btn);
               if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
               audio.tryChime();
-              void audio.sayId('counting.countTogether').then((completed) => {
-                if (!completed || sSig.aborted) return;
-                countAloudSequence(activeSprites, 1, sSig, () => {
-                  void audio.sayText(`That is ${ans}. Tap ${ans}!`, 'thinking');
-                  highlightNumChoice(choices, ans);
-                });
-              });
+              highlightNumChoice(choices, ans);
+              void audio.sayText(`That is ${ans}. Tap ${ans}!`, 'thinking', { id: `mk-tap-${ans}` });
             }
           },
           sSig,
         );
       };
 
-      void audio.sayText(`Let’s make ${total}! How many ${labelPlural} are in the glowing red box?`, 'thinking');
+      void audio.sayText(
+        `Let’s make ${total}! How many ${labelPlural} are in the glowing red box?`,
+        'thinking',
+        {
+          id: `mk-start-${total}-${labelPlural}`,
+          silentBubbleOnly: !audio.shouldSpeakIntro('counting.bondsTwo'),
+        },
+      );
       ask('a');
     } else {
       // MYSTERY ? BOX — [Visible Box (visible)] + [Glowing ? Box] = [Total]
@@ -808,7 +774,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
       visPod.className = 'space-panel bond-pod bond-pod--sky';
       const visItems = document.createElement('div');
       visItems.className = 'bond-items';
-      const visEls = makeTappableSprites(visItems, visible, type, sSig, 1);
+      makeTappableSprites(visItems, visible, type, sSig);
       const visBadge = document.createElement('div');
       visBadge.className = 'bond-badge bond-badge--sky is-filled';
       visBadge.textContent = String(visible);
@@ -838,7 +804,11 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
           if (done) return;
           wobbleElement(lid);
           audio.playNote(520, 0.14, 0, 'sine', 0.11);
-          void audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
+          void audio.sayText(
+            `There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`,
+            'thinking',
+            { id: `mk-hide-${total}-${visible}` },
+          );
         },
         { signal: sSig },
       );
@@ -874,7 +844,14 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
 
       body.append(eq, choices, nextRow);
 
-      void audio.sayText(`There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`, 'thinking');
+      void audio.sayText(
+        `There are ${total} altogether! We see ${visible}. How many are hiding behind the question mark?`,
+        'thinking',
+        {
+          id: `mk-hide-${total}-${visible}`,
+          silentBubbleOnly: !audio.shouldSpeakIntro('counting.bondsCave'),
+        },
+      );
       makeNumChoices(
         choices,
         hiddenN,
@@ -886,7 +863,7 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
             done = true;
             btn.classList.add('is-correct');
             if (!recorded) { storage.recordSkill(skill, true); recorded = true; }
-            const hidEls = makeTappableSprites(hidItems, hiddenN, type, sSig, visible + 1);
+            makeTappableSprites(hidItems, hiddenN, type, sSig);
             lid.classList.add('is-open');
             mysteryPod.classList.remove('is-active-box');
             mysteryPod.classList.add('is-solved');
@@ -899,8 +876,8 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
             audio.celebrateChime();
             burstElement(mysteryPod, 20);
             popElement(totalBadge);
-            countAloudSequence(hidEls, visible + 1, sSig, () => {
-              void audio.sayText(`Hooray! ${visible} and ${hiddenN} make ${total}!`, 'happy');
+            void audio.sayText(`Hooray! ${visible} and ${hiddenN} make ${total}!`, 'happy', {
+              id: `mk-win-${total}-${visible}-${hiddenN}`,
             });
           } else {
             wrongTries++;
@@ -908,13 +885,12 @@ function renderBondsMode(stage: HTMLElement, startCave: boolean, signal: AbortSi
             wobbleElement(lid);
             if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
             audio.tryChime();
-            void audio.sayId('counting.caveTogether').then((completed) => {
-              if (!completed || sSig.aborted) return;
-              countAloudSequence(visEls, 1, sSig, () => {
-                void audio.sayText(`We see ${visible}, and altogether there are ${total}. How many are hiding?`, 'thinking');
-                if (wrongTries >= 2) highlightNumChoice(choices, hiddenN);
-              });
-            });
+            if (wrongTries >= 2) highlightNumChoice(choices, hiddenN);
+            void audio.sayText(
+              `We see ${visible}, and altogether there are ${total}. How many are hiding?`,
+              'thinking',
+              { id: `mk-recap-${total}-${visible}` },
+            );
           }
         },
         sSig,
@@ -1038,17 +1014,19 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
             burstElement(btn, 18);
             nextBtn.hidden = false;
             requestAnimationFrame(() => moveBofurTo(at, true));
-            void audio.sayText(`Yay! You landed right on ${land}!`, 'happy');
+            void audio.sayText(`Yes, ${land}!`, 'happy', {
+              id: `cnt-win-${land}`,
+              bubbleText: `Yay! You landed right on ${land}!`,
+            });
           });
         } else {
           wobbleElement(btn);
           if (!recorded) { storage.recordSkill(skill, false); recorded = true; }
           audio.tryChime();
-          void audio.sayId('counting.hopTogether').then((completed) => {
-            if (!completed || sSig.aborted) return;
-            animateHop(() => {
-              stones[land - 1].style.outline = '6px solid var(--starlight)';
-              void audio.sayText(`We landed on ${land}. Tap ${land}!`, 'thinking');
+          animateHop(() => {
+            stones[land - 1].style.outline = '6px solid var(--starlight)';
+            void audio.sayText(`That is ${land}. Tap ${land}!`, 'thinking', {
+              id: `mk-tap-${land}`,
             });
           });
         }
@@ -1154,14 +1132,23 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
         sSig.addEventListener('abort', () => ro.disconnect(), { once: true });
       }
 
-      body.append(path, nextRow);
+      const cueBanner = document.createElement('div');
+      cueBanner.className = 'toy-pill toy-pill--sunny toy-pill--banner';
+      cueBanner.style.alignSelf = 'center';
+      cueBanner.textContent = `START ON ${start}  ·  HOP ${backward ? `← ${hops}` : `+${hops} →`}`;
+
+      body.append(cueBanner, path, nextRow);
       requestAnimationFrame(() => moveBofurTo(start, true));
-      const stoneWord = hops === 1 ? 'stone' : 'stones';
+      const hopId = backward ? `hop-back-${hops}` : `hop-fwd-${hops}`;
       void audio.sayText(
-        backward
-          ? `Start on ${start} and hop back ${hops} ${stoneWord}! Where do we land?`
-          : `Start on ${start} and hop forward ${hops} ${stoneWord}! Where do we land?`,
+        backward ? `Hop back ${hops} stones!` : `Hop forward ${hops} stones!`,
         'listening',
+        {
+          id: hopId,
+          bubbleText: backward
+            ? `Start on ${start} and hop back ${hops} stones!`
+            : `Start on ${start} and hop forward ${hops} stones!`,
+        },
       );
     } else {
       // MORE OR FEWER
@@ -1250,10 +1237,18 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
               audio.celebrateChime();
               burstElement(el, 18);
               nextBtn.hidden = false;
-              audio.sayText(a === b ? 'Woof! They are the exact same!' : `Yes! That side has ${q.toLowerCase()}!`, 'happy');
+              if (a === b) {
+                void audio.sayText('Yes! They are the exact same!', 'happy', {
+                  id: 'cnt-exact-same',
+                });
+              } else {
+                void audio.sayText(`Yes! That side has ${q.toLowerCase()}!`, 'happy', {
+                  id: q === 'MORE' ? 'st-side-more' : 'st-side-fewer',
+                });
+              }
             } else {
               audio.tryChime();
-              audio.sayId('counting.compareTry');
+              void audio.sayId('counting.compareTry', { silentBubbleOnly: true });
             }
           }, 300);
         };
@@ -1265,7 +1260,8 @@ function renderHopMode(stage: HTMLElement, startCompare: boolean, signal: AbortS
       sameBtn.addEventListener('click', () => answer('SAME', sameBtn), { signal: sSig });
 
       body.append(layout, nextRow);
-      audio.sayId(q === 'MORE' ? 'counting.compareMore' : q === 'FEWER' ? 'counting.compareFewer' : 'counting.compareSame');
+      const askId = q === 'MORE' ? 'counting.compareMore' : q === 'FEWER' ? 'counting.compareFewer' : 'counting.compareSame';
+      void audio.sayId(askId, { silentBubbleOnly: !audio.shouldSpeakIntro(askId) });
     }
   };
 
@@ -1385,23 +1381,33 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
             ? randInt(24, 130)
             : pick([15, 25, 35, 45, 55, 65, 14, 23, 34, 42, 58, 64]);
       sayLine.textContent = 'Big jumps first! +100, +10, +5, or +1.';
-      audio.sayText(`Can you get to ${target}? Tap +100, +10, +5, and +1!`, 'thinking');
+      void audio.sayText('Use the plus buttons to match the target!', 'thinking', {
+        id: 'cnt-up-target-ask',
+        bubbleText: `Can you get to ${target}? Tap +100, +10, +5, and +1!`,
+        silentBubbleOnly: !audio.shouldSpeakIntro('counting.upTarget'),
+      });
     } else {
       sayLine.textContent = 'Count by 1s, 5s, 10s, or 100s! 10 ones make a ten!';
-      audio.sayId('counting.upFree');
+      void audio.sayId('counting.upFree', {
+        silentBubbleOnly: !audio.shouldSpeakIntro('counting.upFree'),
+      });
     }
     renderBoard();
   };
 
   const doAdd = (step: number, btn: HTMLButtonElement) => {
     if (done) return;
-    if (total + step > 999) { audio.sayId('counting.upMax'); return; }
+    if (total + step > 999) {
+      audio.tryChime();
+      void audio.sayId('counting.upMax', { silentBubbleOnly: true });
+      return;
+    }
     const before = digits();
     history.push(step);
     total += step;
     popElement(btn);
     burstElement(btn, 8);
-    audio.playNote(420 + step * 2, 0.14, 0, 'triangle', 0.12);
+    audio.playNote(420 + Math.min(260, step * 3), 0.14, 0, 'triangle', 0.12);
 
     const crossedTen = step < 10 && before.o + (step % 10) >= 10;
     const crossedHundred = step < 100 && Math.floor(total / 100) > before.h;
@@ -1417,6 +1423,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
       why = '10 ones make a ten!';
     }
     renderBoard(regroup);
+    if (regroup) audio.happyChime();
 
     if (mode === 'target') {
       if (total === target) {
@@ -1426,23 +1433,26 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
         audio.celebrateChime();
         burstElement(totalEl, 20);
         sayLine.textContent = `You reached ${target}!`;
-        audio.sayText(`Yay! You made ${numberToWords(target)}!`, 'happy');
+        void audio.sayText('Hooray! You matched the number!', 'happy', {
+          id: 'cnt-up-target-win',
+          bubbleText: `Hooray! You reached ${target}!`,
+        });
         return;
       }
       if (total > target) {
         overshot = true;
         sayLine.textContent = 'A little too far! Tap BACK and try a smaller jump!';
         audio.tryChime();
-        audio.sayId('counting.upTooFar');
+        void audio.sayId('counting.upTooFar', { silentBubbleOnly: true });
         return;
       }
       sayLine.textContent = why || `Now you have ${total}. Get to ${target}!`;
-      audio.sayText(why ? `${why} ${numberToWords(total)}!` : `${numberToWords(total)}!`, 'happy');
+      if (why) void audio.sayText(why, 'happy', { silentBubbleOnly: true });
       return;
     }
 
     sayLine.textContent = why || `${numberToWords(total)}!`;
-    audio.sayText(why ? `${why} Now it’s ${numberToWords(total)}!` : `${numberToWords(total)}!`, 'happy');
+    if (why) void audio.sayText(why, 'happy', { silentBubbleOnly: true });
   };
 
   add1.addEventListener('click', () => doAdd(1, add1), { signal });
@@ -1452,11 +1462,11 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
   backBtn.addEventListener('click', () => {
     if (done || !history.length) return;
     popElement(backBtn);
+    audio.playNote(360, 0.12, 0, 'sine', 0.1);
     total -= history.pop()!;
     if (mode === 'target') overshot = total > target;
     renderBoard();
     sayLine.textContent = `Back to ${total}!`;
-    audio.sayText(`${numberToWords(total)}!`, 'idle');
   }, { signal });
   resetBtn.addEventListener('click', () => { popElement(resetBtn); audio.happyChime(); resetRound(mode); }, { signal });
   nextBtn.addEventListener('click', () => { popElement(nextBtn); resetRound('target'); }, { signal });

@@ -74,14 +74,14 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       popElement(slowBtn);
       storage.setVoiceSpeed('slow');
       audio.happyChime();
-      audio.sayText('Slow and clear voice is on!', 'happy');
+      void audio.sayText('Slow and clear voice is on!', 'happy', { id: 'gu-slow-on' });
       renderContent();
     });
     normBtn.addEventListener('click', () => {
       popElement(normBtn);
       storage.setVoiceSpeed('normal');
       audio.happyChime();
-      audio.sayText('Normal voice speed is on!', 'happy');
+      void audio.sayText('Normal voice speed is on!', 'happy', { id: 'gu-normal-on' });
       renderContent();
     });
     speedBtns.append(slowBtn, normBtn);
@@ -102,7 +102,11 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       const next = !storage.getCalmMode();
       storage.setCalmMode(next);
       audio.happyChime();
-      audio.sayText(next ? 'Calm mode is on! Everything floats nice and still.' : 'Playful floating animations are back on!', 'happy');
+      void audio.sayText(
+        next ? 'Calm mode is on! Everything floats nice and still.' : 'Playful floating animations are back on!',
+        'happy',
+        { silentBubbleOnly: true },
+      );
       renderContent();
     });
     calmGroup.append(calmLbl, calmBtn);
@@ -136,6 +140,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       void audio.sayText(
         saved ? `Added ${saved} to Phonics Tracing!` : 'Cleared custom tracing name!',
         'happy',
+        { silentBubbleOnly: true },
       );
     });
 
@@ -148,7 +153,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       storage.setCustomTraceName('');
       input.value = '';
       audio.happyChime();
-      void audio.sayText('Cleared custom tracing name!', 'happy');
+      void audio.sayText('Cleared custom tracing name!', 'happy', { silentBubbleOnly: true });
     });
     form.append(input, saveBtn, clearNameBtn);
     nameSec.appendChild(form);
@@ -216,7 +221,8 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
       popElement(copyBtn);
       const text = JSON.stringify({ app: 'BofursLearniverse', exported: new Date().toISOString(), data: storage.getSnapshot() }, null, 2);
       const finish = () => {
-        audio.sayId('grownups.copied');
+        audio.happyChime();
+        void audio.sayId('grownups.copied', { silentBubbleOnly: true });
         copyBtn.textContent = 'COPIED!';
         window.setTimeout(() => { copyBtn.textContent = 'COPY PROGRESS'; }, 1600);
       };
@@ -235,7 +241,7 @@ export function mountGrownUps(container: HTMLElement, signal: AbortSignal): void
         storage.resetAllProgress();
         resetArmedAt = 0;
         audio.happyChime();
-        audio.sayId('grownups.resetDone');
+        void audio.sayId('grownups.resetDone', { silentBubbleOnly: true });
         renderContent();
       } else {
         resetArmedAt = Date.now();

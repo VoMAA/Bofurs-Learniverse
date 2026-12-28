@@ -195,13 +195,19 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
             audio.celebrateChime();
             burstElement(bin === 'a' ? binA : binB, 18);
             nextBtn.hidden = false;
-            audio.sayId('shapes.sortWin');
+            void audio.sayId('shapes.sortWin');
           }
         } else {
           wobbleElement(chip);
           if (!recorded) { storage.recordSkill('attributes_sides_corners', false); recorded = true; }
-          const d = SHAPE_DEFS[kind];
-          audio.gentleTry(d.curved ? 'A circle is curvy all the way round!' : `A ${d.name} has ${d.corners} corners and ${d.straight} straight sides!`);
+          const sortHints: Record<string, string> = {
+            circle: 'A circle is curvy all the way round!',
+            triangle: 'A triangle has 3 sides and 3 corners!',
+            square: 'A square has 4 equal sides and 4 corners!',
+            rectangle: 'A rectangle has 4 straight sides and 4 corners!',
+          };
+          const hintText = sortHints[kind] ?? 'Look closely at the sides and corners!';
+          void audio.gentleTry(hintText, hintText, { id: `sh-hint-${kind}` });
           const rightBin = chip.dataset.bin === 'a' ? binA : binB;
           rightBin.classList.add('is-hint');
           window.setTimeout(() => rightBin.classList.remove('is-hint'), 900);
@@ -241,7 +247,8 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
 
       binA.addEventListener('click', () => sortInto('a', selected), { signal: sSig });
       binB.addEventListener('click', () => sortInto('b', selected), { signal: sSig });
-      audio.sayId(byCorners ? 'shapes.sortCorners' : 'shapes.sortCurvy');
+      const sortIntroId = byCorners ? 'shapes.sortCorners' : 'shapes.sortCurvy';
+      void audio.sayId(sortIntroId, audio.shouldSpeakIntro(sortIntroId) ? undefined : { silentBubbleOnly: true });
       return;
     }
 
@@ -267,7 +274,7 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
       choices.appendChild(nextBtn);
       stageBox.innerHTML = `<svg viewBox="0 0 200 200"><circle class="det-shape-main det-curve" cx="100" cy="100" r="70" fill="${fill}" style="cursor:pointer"/></svg>`;
       banner.textContent = 'TAP THE CURVY SIDE!';
-      void audio.sayId('shapes.detCircle');
+      void audio.sayId('shapes.detCircle', audio.shouldSpeakIntro('shapes.detCircle') ? undefined : { silentBubbleOnly: true });
       stageBox.querySelector('.det-curve')!.addEventListener('click', (ev) => {
         if (done) return;
         done = true;
@@ -299,7 +306,8 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
     svgHtml += '</svg>';
     stageBox.innerHTML = svgHtml;
     banner.textContent = mode === 'sides' ? 'TAP EACH SIDE!' : 'TAP EACH CORNER!';
-    void audio.sayId(mode === 'sides' ? 'shapes.detSides' : 'shapes.detCorners');
+    const detIntroId = mode === 'sides' ? 'shapes.detSides' : 'shapes.detCorners';
+    void audio.sayId(detIntroId, audio.shouldSpeakIntro(detIntroId) ? undefined : { silentBubbleOnly: true });
 
     stageBox.querySelectorAll<SVGElement>(mode === 'sides' ? '.det-edge' : '.det-corner-hit').forEach((el) => {
       el.addEventListener('click', () => {
@@ -334,11 +342,17 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
                   audio.celebrateChime();
                   burstElement(btn, 18);
                   nextBtn.hidden = false;
-                  void audio.sayText(`${d.straight} straight sides and ${d.corners} corners — it’s a ${d.name}!`, 'happy');
+                  void audio.sayText(`Yes! That’s a ${d.name}!`, 'happy', {
+                    id: `sh-det-win-${kind}`,
+                    bubbleText: `${d.straight} straight sides and ${d.corners} corners — it’s a ${d.name}!`,
+                  });
                 } else {
                   wobbleElement(btn);
                   if (!recorded) { storage.recordSkill('attributes_sides_corners', false); storage.recordSkill('shapes_2d_varied', false); recorded = true; }
-                  void audio.gentleTry(`That’s a ${SHAPE_DEFS[picked].name}. Look closely — this shape has ${said}!`);
+                  audio.tryChime();
+                  void audio.sayText(`That’s a ${SHAPE_DEFS[picked].name}. Look closely — this shape has ${said}!`, 'try-again', {
+                    silentBubbleOnly: true,
+                  });
                 }
               },
               sSig,
@@ -347,12 +361,16 @@ function renderDetective(stage: HTMLElement, initialMode: 'sides' | 'corners' | 
             choices.appendChild(cBtn);
           });
           choices.appendChild(nextBtn);
-          void audio.sayText(`${counted}!`, 'listening', { ephemeral: true }).then((completed) => {
+          void audio.sayText(`${counted}!`, 'listening', { id: `num-${counted}`, ephemeral: true }).then((completed) => {
             if (!completed || sSig.aborted || done) return;
-            void audio.sayText(`You counted ${said}! What shape is it?`, 'thinking');
+            void audio.sayText('What shape is it?', 'thinking', {
+              id: 'sh-what-shape',
+              bubbleText: `You counted ${said}! What shape is it?`,
+              silentBubbleOnly: !audio.shouldSpeakIntro('shapes.whatShape'),
+            });
           });
         } else {
-          void audio.sayText(`${counted}!`, 'listening', { ephemeral: true });
+          void audio.sayText(`${counted}!`, 'listening', { id: `num-${counted}`, ephemeral: true });
         }
       }, { signal: sSig });
     });
@@ -453,8 +471,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
             done = true;
             if (!recorded) { storage.recordSkill('compose_shapes', true); recorded = true; }
             banner.textContent = `YOU BUILT A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
-            const yayPromise = audio.sayText(`Yay! You built a ${SHAPE_DEFS[kind].name}!`, 'happy');
-            runConfirm(yayPromise);
+            runConfirm();
           } else {
             draw();
             popElement(stageBox);
@@ -468,7 +485,7 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
         : `${'<span class="tray-stick"></span>'.repeat(left)}<span class="build-tray-label">${left} ${left === 1 ? 'STICK' : 'STICKS'} TO GO!</span>`;
     };
 
-    const runConfirm = (yayPromise: Promise<boolean>) => {
+    const runConfirm = () => {
       confirm = { type: 'side', upto: 0 };
       draw();
       const stepSide = () => {
@@ -499,10 +516,11 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
         nextBtn.hidden = false;
         audio.celebrateChime();
         burstElement(stageBox, 20);
-        void yayPromise.then((completed) => {
-          if (!completed || rSig.aborted) return;
-          void audio.sayText(`A ${SHAPE_DEFS[kind].name} has ${total} sides and ${SHAPE_DEFS[kind].corners} corners!`, 'happy');
-        });
+        void audio.sayText(
+          `Yay! A ${SHAPE_DEFS[kind].name} has ${total} sides and ${SHAPE_DEFS[kind].corners} corners!`,
+          'happy',
+          { id: `sh-sticks-win-${kind}` },
+        );
       };
       window.setTimeout(stepSide, prefersReducedMotion() ? 180 : 600);
     };
@@ -519,12 +537,19 @@ function renderSticks(stage: HTMLElement, signal: AbortSignal): void {
       nextBtn.hidden = true;
       banner.textContent = prebuilt ? `FINISH THE ${SHAPE_DEFS[kind].name.toUpperCase()}!` : `BUILD A ${SHAPE_DEFS[kind].name.toUpperCase()}!`;
       draw();
-      void audio.sayText(`Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`, 'listening');
+      void audio.sayText(`Build a ${SHAPE_DEFS[kind].name}!`, 'listening', {
+        id: `sh-sticks-ask-${kind}`,
+        bubbleText: `Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`,
+        silentBubbleOnly: true,
+      });
     };
     nextBtn.onclick = () => { popElement(nextBtn); startRound(); };
 
     draw();
-    void audio.sayText(`Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`, 'listening');
+    void audio.sayText(`Build a ${SHAPE_DEFS[kind].name}!`, 'listening', {
+      id: `sh-sticks-ask-${kind}`,
+      bubbleText: `Build a ${SHAPE_DEFS[kind].name}! Tap the glowing lines to put sticks in!`,
+    });
   };
 
   startRound();
@@ -581,7 +606,9 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       nextBtn.hidden = false;
       audio.celebrateChime();
       burstElement(box, 22);
-      void audio.sayText(`Yay! You built the ${puzzle.name}!`, 'happy');
+      void audio.sayText(`Yay! You built the ${puzzle.name}!`, 'happy', {
+        id: `sh-puz-win-${puzzle.name}`,
+      });
     };
 
     const trySnap = (p: (typeof pieces)[number]) => {
@@ -591,8 +618,6 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
         audio.happyChime();
         if (pieces.every((x) => x.placed)) {
           checkDone();
-        } else {
-          void audio.sayId('shapes.puzzleFits');
         }
         return;
       }
@@ -600,7 +625,7 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
       if (nearOther) {
         if (!recorded) { storage.recordSkill('compose_shapes', false); recorded = true; }
         audio.tryChime();
-        void audio.sayId('shapes.puzzleWrongHole');
+        void audio.sayId('shapes.puzzleWrongHole', { silentBubbleOnly: true });
       }
     };
 
@@ -674,7 +699,11 @@ function renderPuzzle(stage: HTMLElement, signal: AbortSignal): void {
     nextBtn.onclick = () => { popElement(nextBtn); startRound(); };
 
     draw();
-    audio.sayText(`Drag each piece into the ${puzzle.name}!`, 'listening');
+    void audio.sayText('Drag each shape into its matching spot!', 'listening', {
+      id: 'sh-puzzle-intro',
+      bubbleText: `Drag each piece into the ${puzzle.name}!`,
+      silentBubbleOnly: !audio.shouldSpeakIntro('shapes.puzzle'),
+    });
   };
 
   startRound();
@@ -865,7 +894,11 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
             choiceBtns.forEach((x) => { x.hidden = true; });
             nextBtn.hidden = false;
             if (right) { audio.celebrateChime(); burstElement(labBox, 18); }
-            audio.sayText(`${right ? 'You guessed it! ' : 'Watch! '}${spec.why}`, right ? 'happy' : 'thinking');
+            else { audio.tryChime(); }
+            void audio.sayText(spec.why, right ? 'happy' : 'thinking', {
+              id: `sh-why-${kind}`,
+              bubbleText: `${right ? 'You guessed it! ' : 'Watch! '}${spec.why}`,
+            });
           });
         }, { signal: sSig });
         row.appendChild(b);
@@ -873,7 +906,11 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
       });
       row.appendChild(nextBtn);
       body.append(labBox, row);
-      audio.sayText(`Here’s a ${spec.name}! Will it roll, stack, or slide?`, 'thinking');
+      void audio.sayText('Will it roll, stack, or slide?', 'thinking', {
+        id: 'sh-roll-stack-slide',
+        bubbleText: `Here’s a ${spec.name}! Will it roll, stack, or slide?`,
+        silentBubbleOnly: !audio.shouldSpeakIntro('shapes.rollAsk'),
+      });
     } else {
       // STAMP IT — clear 3-stage Dip on Ink Pad → Move & Press Straight Down → Lift to Reveal Footprint!
       const st = pick(STAMP_SOLIDS);
@@ -924,7 +961,7 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
 
       const showChoices = () => {
         audio.happyChime();
-        audio.sayId('shapes.stampAsk');
+        void audio.sayId('shapes.stampAsk', { silentBubbleOnly: !audio.shouldSpeakIntro('shapes.stampAsk') });
         choices.innerHTML = '';
         shuffle(['circle', 'square', 'rectangle'] as const).forEach((k) => {
           choices.appendChild(
@@ -940,12 +977,14 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
                   audio.celebrateChime();
                   burstElement(btn, 18);
                   nextBtn.hidden = false;
-                  audio.sayText(`Yes! Stamping it makes a ${st.face}!`, 'happy');
+                  void audio.sayText(`Yes! Stamping it makes a ${st.face}!`, 'happy', {
+                    id: `sh-stamp-win-${st.face}`,
+                  });
                 } else {
                   wobbleElement(btn);
                   if (!recorded) { storage.recordSkill('shapes_3d_solid', false); recorded = true; }
                   audio.tryChime();
-                  audio.sayId('shapes.stampTry');
+                  void audio.sayId('shapes.stampTry', { silentBubbleOnly: true });
                 }
               },
               sSig,
@@ -1035,7 +1074,7 @@ function renderLab(stage: HTMLElement, startStamp: boolean, signal: AbortSignal)
       });
 
       stampBtn.addEventListener('click', () => { popElement(stampBtn); doStamp(); }, { signal: sSig });
-      audio.sayId('shapes.stampPrompt');
+      void audio.sayId('shapes.stampPrompt', { silentBubbleOnly: !audio.shouldSpeakIntro('shapes.stampPrompt') });
     }
   };
 
@@ -1092,7 +1131,12 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
       if (stockOf(kind) <= 0) {
         const pieceName = CITY_PIECES.find((c) => c.id === kind)?.name ?? kind;
         picked = null;
-        audio.gentleTry(`No more ${pieceName} pieces left! Tap one on the city to put it back!`);
+        audio.tryChime();
+        void audio.sayText(
+          `No more ${pieceName} pieces left! Tap one on the city to put it back!`,
+          'thinking',
+          { silentBubbleOnly: true },
+        );
         drawAll();
         return;
       }
@@ -1104,7 +1148,6 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
       picked = null;
       audio.happyChime();
       burstElement(canvas, 10);
-      audio.sayId('shapes.cityPlaced');
       drawAll();
     };
 
@@ -1164,7 +1207,6 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
           placed.splice(idx, 1);
           storage.setShapeCity(placed);
           audio.happyChime();
-          audio.sayId('shapes.cityReturned');
           drawAll();
         } else {
           storage.setShapeCity(placed);
@@ -1184,7 +1226,11 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
       b.innerHTML = `${def.svg}<span class="left">${stock}</span>`;
       b.addEventListener('click', () => {
         if (isClickSuppressed()) return;
-        if (stock <= 0) { audio.gentleTry(`No more ${def.name} pieces left!`); return; }
+        if (stock <= 0) {
+          audio.tryChime();
+          void audio.sayText(`No more ${def.name} pieces left!`, 'thinking', { silentBubbleOnly: true });
+          return;
+        }
         picked = picked === def.id ? null : def.id;
         popElement(b);
         audio.happyChime();
@@ -1222,5 +1268,5 @@ function renderCity(stage: HTMLElement, signal: AbortSignal): void {
   }, { signal });
 
   drawAll();
-  audio.sayId('shapes.cityHub');
+  void audio.sayId('shapes.cityHub', { silentBubbleOnly: !audio.shouldSpeakIntro('shapes.cityHub') });
 }

@@ -177,7 +177,10 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       } else {
         slot.textContent = String(s + 1);
         slot.setAttribute('aria-label', `Empty slot ${s + 1}`);
-        slot.addEventListener('click', () => audio.sayId('colours.mixPickFirst'), { signal });
+        slot.addEventListener('click', () => {
+          audio.tryChime();
+          void audio.sayId('colours.mixPickFirst', { silentBubbleOnly: true });
+        }, { signal });
       }
       slotsEl.appendChild(slot);
     }
@@ -187,7 +190,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       resultPill.textContent = 'PICK TWO PAINTS!';
       resultPill.style.background = 'var(--sunny)';
       resultPill.style.color = 'var(--space)';
-      if (announce) audio.sayId('colours.mix', { silentBubbleOnly: true });
+      if (announce) void audio.sayId('colours.mix', { silentBubbleOnly: true });
       return;
     }
 
@@ -199,10 +202,13 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
 
     if (announce) {
       if (chosen.length === 1) {
-        audio.sayText(`${chosen[0].name}! Pick one more paint to mix!`, 'listening');
+        void audio.sayText(`${chosen[0].name}! Pick one more paint to mix!`, 'listening', {
+          silentBubbleOnly: true,
+        });
       } else {
         const names = chosen.map((p) => p.name).join(' and ');
-        audio.sayText(`Yay! ${names} make ${res.name}!`, 'happy');
+        const mixId = `col-mix-${res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+        void audio.sayText(`${names} make ${res.name}!`, 'happy', { id: mixId });
         popElement(bowl);
         burstElement(bowl, 18);
         audio.celebrateChime();
@@ -224,10 +230,19 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       popElement(btn);
       audio.colourNote(idx * 2);
       const at = chosen.indexOf(p);
-      if (at >= 0) chosen.splice(at, 1);
-      else if (chosen.length < 2) { chosen.push(p); burstElement(btn, 8); }
-      else { audio.sayId('colours.mixFull'); return; }
-      updateView(true);
+      if (at >= 0) {
+        chosen.splice(at, 1);
+        updateView(false);
+        return;
+      }
+      if (chosen.length < 2) {
+        chosen.push(p);
+        burstElement(btn, 8);
+        updateView(true);
+      } else {
+        audio.tryChime();
+        void audio.sayId('colours.mixFull', { silentBubbleOnly: true });
+      }
     }, { signal });
 
     attachGhostDrag({
@@ -243,8 +258,16 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
         if (!hit) return;
         audio.ensureAudio();
         audio.colourNote(idx * 2);
-        if (chosen.includes(p)) { audio.sayText(`${p.name} is already in the bowl!`, 'idle'); return; }
-        if (chosen.length >= 2) { audio.sayId('colours.mixFull'); return; }
+        if (chosen.includes(p)) {
+          audio.tryChime();
+          void audio.sayText(`${p.name} is already in the bowl!`, 'idle', { silentBubbleOnly: true });
+          return;
+        }
+        if (chosen.length >= 2) {
+          audio.tryChime();
+          void audio.sayId('colours.mixFull', { silentBubbleOnly: true });
+          return;
+        }
         chosen.push(p);
         burstElement(bowl, 10);
         updateView(true);
@@ -256,7 +279,13 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     paintBtns.push(btn);
   });
 
-  clearBtn.addEventListener('click', () => { chosen = []; popElement(clearBtn); updateView(false); audio.sayId('colours.mixClear'); }, { signal });
+  clearBtn.addEventListener('click', () => {
+    chosen = [];
+    popElement(clearBtn);
+    audio.happyChime();
+    updateView(false);
+    void audio.sayId('colours.mixClear', { silentBubbleOnly: true });
+  }, { signal });
   surpriseBtn.addEventListener('click', () => {
     popElement(surpriseBtn);
     const picks: PaintPigment[] = [];
@@ -269,15 +298,20 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   }, { signal });
   bowl.addEventListener('click', () => {
     popElement(bowl);
-    if (!chosen.length) { audio.sayId('colours.mixPickFirst'); return; }
+    if (!chosen.length) {
+      audio.tryChime();
+      void audio.sayId('colours.mixPickFirst', { silentBubbleOnly: true });
+      return;
+    }
     const res = mixPaintsNamed(chosen)!;
-    audio.sayText(`${res.name}!`, 'happy');
+    const colId = `col-${res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+    void audio.sayText(`${res.name}!`, 'happy', { id: colId });
     audio.colourNote(res.name.length);
     burstElement(bowl, 12);
   }, { signal });
 
   updateView(false);
-  audio.sayId('colours.mix');
+  void audio.sayId('colours.mix', audio.shouldSpeakIntro('colours.mix') ? undefined : { silentBubbleOnly: true });
 }
 
 /* ================= 2. RAINBOW ================= */
@@ -325,6 +359,8 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
 
   const bands: SVGPathElement[] = [];
   const dots: HTMLButtonElement[] = [];
+  let noteSayTimer = 0;
+  signal.addEventListener('abort', () => window.clearTimeout(noteSayTimer), { once: true });
 
   const light = (idx: number, announce: boolean) => {
     bands.forEach((b, j) => b.classList.toggle('is-lit', j === idx));
@@ -337,7 +373,15 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     popElement(dots[idx]);
     audio.colourNote(idx);
     burstElement(big, 10);
-    if (announce) audio.sayText(`${c.name}!`, 'happy');
+    if (announce) {
+      window.clearTimeout(noteSayTimer);
+      const colId = `col-${c.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
+      noteSayTimer = window.setTimeout(() => {
+        if (!signal.aborted && !singing) {
+          void audio.sayText(`${c.name}!`, 'happy', { id: colId });
+        }
+      }, 240);
+    }
   };
 
   RAINBOW_BANDS.forEach((c, i) => {
@@ -367,6 +411,7 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
   let singing = false;
   singBtn.addEventListener('click', () => {
     if (singing) return;
+    window.clearTimeout(noteSayTimer);
     singing = true;
     popElement(singBtn);
     const singPromise = audio.sayId('colours.rainbowSing');
@@ -388,7 +433,7 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     step();
   }, { signal });
 
-  void audio.sayId('colours.rainbow');
+  void audio.sayId('colours.rainbow', audio.shouldSpeakIntro('colours.rainbow') ? undefined : { silentBubbleOnly: true });
 }
 
 /* ================= 3. DRAW & COLOUR STUDIO (12 MIT COLOURING PAGES) ================= */
@@ -502,7 +547,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       lineartImg.style.display = 'none';
       lineartImg.removeAttribute('src');
       barrierMask = new Uint8Array(PAPER_W * PAPER_H);
-      if (announce) void audio.sayId('colours.drawBlank');
+      if (announce) void audio.sayId('colours.drawBlank', { silentBubbleOnly: true });
       return;
     }
     const page = COLOURING_PAGES[idx];
@@ -512,7 +557,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     };
     lineartImg.src = page.path;
     if (lineartImg.complete && lineartImg.naturalWidth) rebuildBarrierMask();
-    if (announce) void audio.sayText(`Colour the ${page.name.toLowerCase()}!`, 'waving');
+    if (announce) void audio.sayText(`Colour the ${page.name.toLowerCase()}!`, 'waving', { silentBubbleOnly: true });
   };
 
   /** Fast scanline stack flood-fill respecting outline barriers + 1px bleed under strokes */
@@ -674,7 +719,6 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       popElement(b);
       selectTool(t.id);
       audio.colourNote(1);
-      audio.sayText(`${t.label}!`, 'idle');
     }, { signal });
     toolGroup.appendChild(b);
     toolBtns.push(b);
@@ -713,7 +757,6 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       selectSwatch();
       popElement(b);
       audio.colourNote(i % 7);
-      audio.sayText(`${c.name}!`, 'happy');
     }, { signal });
 
     attachGhostDrag({
@@ -735,7 +778,6 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
         if (floodFillAt(pt.x, pt.y, c.hex)) {
           popElement(paperWrap);
           audio.colourNote(i % 7);
-          audio.sayText(`${c.name}!`, 'happy');
         } else {
           history.pop();
         }
@@ -783,7 +825,6 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
       if (floodFillAt(p.x, p.y, drawColour)) {
         const idx = DRAW_PALETTE.findIndex((c) => c.hex === drawColour);
         audio.colourNote(idx >= 0 ? idx % 7 : 0);
-        audio.sayText(`${DRAW_PALETTE[idx >= 0 ? idx : 0].name}!`, 'happy');
         burstElement(paperWrap, 8);
       } else {
         history.pop();
@@ -821,14 +862,14 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
   undoBtn.addEventListener('click', () => {
     popElement(undoBtn);
     const snap = history.pop();
-    if (!snap) { audio.sayId('colours.drawUndoEmpty'); return; }
+    if (!snap) { audio.tryChime(); return; }
     const img = new Image();
     img.onload = () => {
       resetPaperToCream();
       ctx.drawImage(img, 0, 0, PAPER_W, PAPER_H);
     };
     img.src = snap;
-    audio.sayId('colours.drawUndo');
+    audio.colourNote(2);
   }, { signal });
 
   clearBtn.addEventListener('click', () => {
@@ -836,7 +877,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
     popElement(clearBtn);
     resetPaperToCream();
     audio.happyChime();
-    audio.sayId('colours.drawClear');
+    void audio.sayId('colours.drawClear', { silentBubbleOnly: true });
   }, { signal });
 
   const renderDrawingDataUrl = (
@@ -1013,9 +1054,12 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
         syncShelfLabel();
         audio.celebrateChime();
         burstElement(paperWrap, 16);
-        audio.sayId('colours.drawSaved');
+        void audio.sayId('colours.drawSaved');
       },
-      () => audio.sayId('colours.drawSaveFail'),
+      () => {
+        audio.tryChime();
+        void audio.sayId('colours.drawSaveFail', { silentBubbleOnly: true });
+      },
     );
   }, { signal });
 
@@ -1027,7 +1071,7 @@ function renderDraw(stage: HTMLElement, signal: AbortSignal): void {
 
   selectPage(0, false);
   selectTool('fill');
-  audio.sayId('colours.draw');
+  void audio.sayId('colours.draw', { silentBubbleOnly: !audio.shouldSpeakIntro('colours.draw') });
 }
 
 /* ================= 4. RGB LIGHT LAB ================= */
@@ -1092,8 +1136,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
 
   let targetRgb: RgbTuple = pick(RGB_TARGETS);
   let celebrated = false;
-  let sayTimer = 0;
-  signal.addEventListener('abort', () => window.clearTimeout(sayTimer), { once: true });
+  const colId = (name: string) => `col-${name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
 
   const currentRgb = (): RgbTuple => [Number(rRow.input.value), Number(gRow.input.value), Number(bRow.input.value)];
 
@@ -1114,29 +1157,25 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
       Math.abs(rgb[2] - targetRgb[2]) < 42;
     const justMatched = close && !celebrated;
     if (justMatched) {
-      window.clearTimeout(sayTimer);
       celebrated = true;
       popElement(bigBlob);
       burstElement(bigBlob, 22);
       audio.celebrateChime();
-      audio.sayText(`Yay! You matched ${nearestColourName(targetRgb)}! Tap New Colour for another!`, 'happy');
+      void audio.sayText('Yay! You matched the colour!', 'happy', {
+        id: 'col-rgb-win',
+        bubbleText: `Yay! You matched ${nearestColourName(targetRgb)}! Tap New Colour for another!`,
+      });
     } else if (!close) {
       celebrated = false;
     }
-    if (announce && !justMatched) audio.sayText(`${name}!`, 'happy');
+    if (announce && !justMatched) {
+      void audio.sayText(`${name}!`, 'happy', { id: colId(name) });
+    }
   };
 
   [rRow, gRow, bRow].forEach((row) => {
     row.input.addEventListener('input', () => {
-      window.clearTimeout(sayTimer);
       update(false);
-      if (!celebrated) {
-        sayTimer = window.setTimeout(() => {
-          if (!signal.aborted && !celebrated) {
-            audio.sayText(`${nearestColourName(currentRgb())}!`, 'happy');
-          }
-        }, 600);
-      }
     }, { signal });
   });
 
@@ -1145,20 +1184,18 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     btn.type = 'button'; btn.className = 'rgb-preset'; btn.style.background = rgbCss(rgb);
     btn.setAttribute('aria-label', nearestColourName(rgb));
     btn.addEventListener('click', () => {
-      window.clearTimeout(sayTimer);
       rRow.input.value = String(rgb[0]);
       gRow.input.value = String(rgb[1]);
       bRow.input.value = String(rgb[2]);
       popElement(btn);
       audio.colourNote(i);
       burstElement(btn, 8);
-      update(true);
+      update(false);
     }, { signal });
     presetsRow.appendChild(btn);
   });
 
   const pickNewTarget = (announce: boolean) => {
-    window.clearTimeout(sayTimer);
     const cur = currentRgb();
     const candidates = RGB_TARGETS.filter(
       (t) =>
@@ -1169,13 +1206,32 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     celebrated = false;
     targetBtn.style.background = rgbCss(targetRgb);
     update(false);
-    if (announce) audio.sayText(`Copy this colour! It’s ${nearestColourName(targetRgb)}!`, 'thinking');
+    if (announce) {
+      const tn = nearestColourName(targetRgb);
+      void audio.sayText(`${tn}!`, 'thinking', {
+        id: colId(tn),
+        bubbleText: `Copy this colour! It’s ${tn}!`,
+      });
+    }
   };
 
   newTargetBtn.addEventListener('click', () => { popElement(newTargetBtn); audio.happyChime(); pickNewTarget(true); }, { signal });
-  targetBtn.addEventListener('click', () => { popElement(targetBtn); audio.colourNote(5); audio.sayText(`Copy me! I am ${nearestColourName(targetRgb)}!`, 'thinking'); }, { signal });
-  bigBlob.addEventListener('click', () => { popElement(bigBlob); burstElement(bigBlob, 10); audio.sayText(`${nearestColourName(currentRgb())}!`, 'happy'); }, { signal });
+  targetBtn.addEventListener('click', () => {
+    popElement(targetBtn);
+    audio.colourNote(5);
+    const tn = nearestColourName(targetRgb);
+    void audio.sayText(`${tn}!`, 'thinking', {
+      id: colId(tn),
+      bubbleText: `Copy me! I am ${tn}!`,
+    });
+  }, { signal });
+  bigBlob.addEventListener('click', () => {
+    popElement(bigBlob);
+    burstElement(bigBlob, 10);
+    const cn = nearestColourName(currentRgb());
+    void audio.sayText(`${cn}!`, 'happy', { id: colId(cn) });
+  }, { signal });
 
   pickNewTarget(false);
-  audio.sayId('colours.rgb');
+  void audio.sayId('colours.rgb', { silentBubbleOnly: !audio.shouldSpeakIntro('colours.rgb') });
 }

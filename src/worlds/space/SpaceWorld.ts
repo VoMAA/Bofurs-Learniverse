@@ -22,10 +22,6 @@ import { createWorldHub } from '../../ui/HubLayout';
 import { createTopBar } from '../../ui/TopBar';
 import './space.css';
 
-function winWithTreasure(base: string): string {
-  return base;
-}
-
 function makeSpaceHubVisual(html: string): () => HTMLElement {
   return () => {
     const el = document.createElement('span');
@@ -339,7 +335,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       storage.recordSkill('planet_order_8', mistakes === 0);
       audio.celebrateChime();
       burstElement(orrery, 22);
-      void audio.sayText(winWithTreasure('Yay! You built the whole solar system!'), 'happy');
+      void audio.sayText('Yay! You built the whole solar system!', 'happy', { id: 'sp-built-solar' });
       tray.hidden = true;
       nextBtn.hidden = false;
     };
@@ -353,7 +349,10 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       el.className = 'placed-planet';
       el.setAttribute('aria-label', p.name);
       el.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="">`;
-      el.addEventListener('click', () => { popElement(el); void audio.sayText(p.fact, 'happy'); }, { signal: rSig });
+      el.addEventListener('click', () => {
+        popElement(el);
+        void audio.sayText(p.fact, 'happy', { id: `sp-fact-${p.id}` });
+      }, { signal: rSig });
       placedLayer.appendChild(el);
       placedMap[p.id] = el;
       const pos = vistaPos(p, p.vistaAngle);
@@ -362,14 +361,9 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       burstElement(el, 12);
       const isLast = Object.keys(placedMap).length >= buildSet.length;
       if (isLast) {
-        tray.hidden = true;
-        nextBtn.hidden = false;
-        void audio.sayText(p.fact, 'happy').then((completed) => {
-          if (!completed || rSig.aborted) return;
-          checkDone();
-        });
+        checkDone();
       } else {
-        void audio.sayText(p.fact, 'happy');
+        void audio.sayText(`${p.name}!`, 'happy', { id: `sp-name-${p.id}`, bubbleText: p.fact });
       }
     };
 
@@ -394,7 +388,12 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
         return;
       }
       mistakes++;
-      audio.gentleTry(`${p.name} is ${p.orderWord} from the Sun! ${dist < p.vistaR ? 'Try a ring farther out!' : 'Try a ring closer to the Sun!'}`);
+      const farther = dist < p.vistaR;
+      const hintSpoken = farther ? 'Try a ring farther out!' : 'Try a ring closer to the Sun!';
+      void audio.gentleTry(hintSpoken, hintSpoken, {
+        id: farther ? 'sp-ring-farther' : 'sp-ring-closer',
+        bubbleText: `${p.name} is ${p.orderWord} from the Sun! ${hintSpoken}`,
+      });
     };
 
     shuffle(buildSet).forEach((id) => {
@@ -412,7 +411,9 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
         tray.querySelectorAll('.tray-planet').forEach((x) => x.classList.toggle('is-selected', x === b && selected === id));
         popElement(b);
         audio.happyChime();
-        audio.sayText(p.fact, 'listening');
+        if (selected === id) {
+          void audio.sayText(`${p.name}!`, 'listening', { id: `sp-name-${p.id}` });
+        }
       }, { signal: rSig });
 
       attachGhostDrag({
@@ -437,7 +438,7 @@ function renderBuild(stage: HTMLElement, signal: AbortSignal): void {
       attemptPlace(selected, ev.clientX, ev.clientY);
     }, { signal: rSig });
 
-    audio.sayId('space.build');
+    void audio.sayId('space.build', audio.shouldSpeakIntro('space.build') ? undefined : { silentBubbleOnly: true });
   };
 
   nextBtn.addEventListener('click', () => { popElement(nextBtn); audio.happyChime(); startRound(); }, { signal });
@@ -481,7 +482,12 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   holdBtn.className = 'toy-pill toy-pill--coral toy-pill--sm spin-hold-btn';
   holdBtn.textContent = 'HOLD TO SPIN ↻';
   holdBtn.style.touchAction = 'none';
-  skyWin.append(skyImg, skyLabel, holdBtn);
+  const nextBtn = document.createElement('button');
+  nextBtn.type = 'button';
+  nextBtn.className = 'toy-pill toy-pill--mint toy-pill--sm';
+  nextBtn.textContent = 'NEXT ➜';
+  nextBtn.hidden = true;
+  skyWin.append(skyImg, skyLabel, holdBtn, nextBtn);
 
   layout.append(sun, earthWrap, skyWin);
   stage.append(targetPill, layout);
@@ -489,13 +495,13 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   let angle = 0;
   let target: 'day' | 'night' = 'night';
   let done = false;
-  let wrongRelease = false;
   let holding = false;
   let dragPid: number | null = null;
   let moved = 0;
   let dwell = 0;
   let isDay = true;
   let lastTs = 0;
+  let roundCount = 0;
 
   const houseIsDay = () => {
     const a = (((180 + angle) % 360) + 360) % 360;
@@ -522,41 +528,55 @@ function renderSpin(stage: HTMLElement, signal: AbortSignal): void {
   };
 
   const startRound = () => {
-    done = false; wrongRelease = false; dwell = 0; moved = 0;
-    target = Math.random() < 0.5 ? 'night' : 'day';
+    done = false; dwell = 0; moved = 0;
+    holdBtn.hidden = false;
+    nextBtn.hidden = true;
+    target = roundCount === 0 ? (Math.random() < 0.5 ? 'night' : 'day') : target === 'night' ? 'day' : 'night';
     angle = target === 'night' ? 0 : 180;
     targetPill.textContent = target === 'night' ? 'MAKE IT NIGHT! 🌙' : 'MAKE IT DAY! ☀️';
     updateVisual(true);
-    audio.sayId(target === 'night' ? 'space.spinNight' : 'space.spinDay');
+    const first = roundCount === 0 && audio.shouldSpeakIntro('space.spin');
+    roundCount += 1;
+    if (first) {
+      void audio.sayId(target === 'night' ? 'space.spinNight' : 'space.spinDay');
+    } else {
+      void audio.sayText(
+        target === 'night' ? 'Make it nighttime!' : 'Make it daytime!',
+        'listening',
+        { id: target === 'night' ? 'sp-make-night' : 'sp-make-day' },
+      );
+    }
   };
 
   const complete = () => {
     if (done) return;
     done = true;
     holding = false;
-    storage.recordSkill('day_night_rotation', !wrongRelease);
-    storage.recordSkill('sun_earth_moon', !wrongRelease);
+    holdBtn.hidden = true;
+    nextBtn.hidden = false;
+    storage.recordSkill('day_night_rotation', true);
+    storage.recordSkill('sun_earth_moon', true);
     audio.celebrateChime();
     burstElement(earthWrap, 22);
-    const msg = winWithTreasure(
+    void audio.sayText(
       target === 'night'
         ? 'Nighttime! The Sun is shining on the other side of Earth!'
         : 'Daytime! The warm Sun is shining on our house!',
+      'happy',
+      { id: target === 'night' ? 'sp-night-win' : 'sp-day-win' },
     );
-    void audio.sayText(msg, 'happy').then(() => {
-      window.setTimeout(() => { if (!signal.aborted) startRound(); }, prefersReducedMotion() ? 500 : 1200);
-    });
   };
 
   const releaseCheck = () => {
     if (done || moved <= 30) return;
     if ((target === 'day') === isDay) complete();
-    else {
-      wrongRelease = true;
-      audio.tryChime();
-      audio.sayId(target === 'night' ? 'space.spinMoreNight' : 'space.spinMoreDay');
-    }
   };
+
+  nextBtn.addEventListener('click', () => {
+    popElement(nextBtn);
+    audio.happyChime();
+    startRound();
+  }, { signal });
 
   let lastAngle: number | null = null;
   const pointerAngle = (ev: PointerEvent): number | null => {
@@ -699,17 +719,24 @@ function renderDetective(stage: HTMLElement, signal: AbortSignal): void {
           storage.recordSkill('planet_traits', mistakes === 0);
           audio.celebrateChime();
           burstElement(b, 20);
-          audio.sayText(winWithTreasure(`Yes! ${target.fact}`), 'happy');
+          void audio.sayText(target.fact, 'happy', { id: `sp-fact-${target.id}` });
           nextBtn.hidden = false;
         } else {
           mistakes++;
           wobbleElement(b);
-          audio.gentleTry(`That’s ${p.name}! Look for ${target.trait}!`);
+          const hintSpoken = `Look for ${target.trait}!`;
+          void audio.gentleTry(hintSpoken, hintSpoken, {
+            id: `sp-det-hint-${target.id}`,
+            bubbleText: `That’s ${p.name}! ${hintSpoken}`,
+          });
         }
       }, { signal });
       choicesRow.appendChild(b);
     });
-    audio.sayText(`Who am I? ${target.clue}`, 'thinking');
+    void audio.sayText(target.clue, 'thinking', {
+      id: `sp-clue-${target.id}`,
+      bubbleText: `Who am I? ${target.clue}`,
+    });
   };
 
   nextBtn.addEventListener('click', () => { popElement(nextBtn); audio.happyChime(); startRound(); }, { signal });
@@ -791,17 +818,19 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
           current = null;
           curHost.innerHTML = '';
           prog.textContent = `${sortedN} of ${total} sorted`;
-          void audio.sayText(
-            kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a giant ball of gas and ice!`,
-            'happy',
-          ).then(() => {
-            if (sSig.aborted) return;
-            window.setTimeout(() => { if (!sSig.aborted) nextItem(); }, prefersReducedMotion() ? 180 : 320);
-          });
+          window.setTimeout(() => { if (!sSig.aborted) nextItem(); }, prefersReducedMotion() ? 160 : 280);
         } else {
           mistakes++;
+          audio.tryChime();
           wobbleElement(curHost.firstElementChild);
-          audio.gentleTry(p.kind === 'rocky' ? `${p.name} is small and rocky like Earth!` : `${p.name} is a giant gas and ice planet!`);
+          const rightBin = p.kind === 'rocky' ? binRocky : binGiant;
+          rightBin.classList.add('is-hint');
+          window.setTimeout(() => rightBin.classList.remove('is-hint'), 900);
+          void audio.sayText(
+            p.kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a giant gas and ice planet!`,
+            'try-again',
+            { silentBubbleOnly: true },
+          );
         }
       };
 
@@ -813,7 +842,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
           storage.recordSkill('rocky_vs_giant', mistakes === 0);
           audio.celebrateChime();
           burstElement(bins, 20);
-          audio.sayText(winWithTreasure('All sorted! Small rocky planets close in, giant planets far out!'), 'happy');
+          void audio.sayText('All sorted! Small rocky planets close in, giant planets far out!', 'happy', { id: 'sp-all-sorted' });
           nextBtn.hidden = false;
           return;
         }
@@ -825,7 +854,7 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
         b.addEventListener('click', () => {
           if (!isClickSuppressed()) {
             popElement(b);
-            void audio.sayText(`${p.name}! Rocky or giant? Drag it or tap its home!`, 'thinking');
+            void audio.sayText(`${p.name}!`, 'thinking', { id: `sp-name-${p.id}` });
           }
         }, { signal: sSig });
         attachGhostDrag({
@@ -847,7 +876,17 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
           signal: sSig,
         });
         curHost.appendChild(b);
-        audio.sayText(`${p.name}! Rocky or giant? Drag it or tap its home!`, 'thinking');
+        if (sortedN === 0 && audio.shouldSpeakIntro('space.sort')) {
+          void audio.sayText('Rocky or giant? Drag it or tap its home!', 'thinking', {
+            id: 'sp-rocky-or-giant',
+            bubbleText: `${p.name}! Rocky or giant?`,
+          });
+        } else {
+          void audio.sayText(`${p.name}!`, 'thinking', {
+            id: `sp-name-${p.id}`,
+            bubbleText: `${p.name}! Rocky or giant?`,
+          });
+        }
       };
 
       binRocky.addEventListener('click', () => { popElement(binRocky); answer('rocky'); }, { signal: sSig });
@@ -919,36 +958,43 @@ function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal)
               storage.recordSkill('planet_traits', mistakes === 0);
               audio.celebrateChime();
               burstElement(orderMode ? sizeLine : sizeStage, 20);
-              void audio.sayText(
-                winWithTreasure(
-                  orderMode
-                    ? `You lined them up: ${sorted[0].name}, ${sorted[1].name}, and big ${sorted[2].name}!`
-                    : `Yes! ${p.fact}`,
-                ),
-                'happy',
-              );
+              if (orderMode) {
+                void audio.sayText('Awesome! Smallest to biggest!', 'happy', {
+                  id: 'sp-line-up-win',
+                  bubbleText: `You lined them up: ${sorted[0].name}, ${sorted[1].name}, and ${sorted[2].name}!`,
+                });
+              } else {
+                void audio.sayText(p.fact, 'happy', { id: `sp-fact-${p.id}` });
+              }
               nextBtn.hidden = false;
             } else {
-              void audio.sayText(`${p.name}! Now pick the next bigger planet!`, 'happy');
+              void audio.sayText(`${p.name}!`, 'happy', {
+                id: `sp-name-${p.id}`,
+                bubbleText: `${p.name}! Now pick the next bigger planet!`,
+              });
             }
           } else {
             mistakes++;
             wobbleElement(b);
-            void audio.gentleTry(
-              orderMode
-                ? want.sizeD < p.sizeD ? `Smallest first! ${p.name} is too big to go next!` : `${p.name} comes later in the line!`
-                : tapTarget.sizeD > p.sizeD ? `${p.name} is smaller! Find the biggest planet!` : `${p.name} is bigger! Find the tiniest planet!`,
-            );
+            audio.tryChime();
+            if (orderMode && mistakes === 1) {
+              void audio.sayText('Smallest first!', 'try-again', { id: 'sp-smallest-first' });
+            } else {
+              void audio.sayText(
+                orderMode ? 'Pick the smallest one left!' : biggest ? 'Tap the biggest planet!' : 'Tap the smallest planet!',
+                'try-again',
+                { silentBubbleOnly: true },
+              );
+            }
           }
         }, { signal: sSig });
         sizeStage.appendChild(b);
       });
 
       body.append(banner, sizeStage, sizeLine, nextRow);
-      void audio.sayText(
-        orderMode ? 'Line them up from smallest to biggest!' : biggest ? 'Tap the BIGGEST planet!' : 'Tap the SMALLEST planet!',
-        'thinking',
-      );
+      const promptId = orderMode ? 'sp-line-up-prompt' : biggest ? 'sp-tap-biggest' : 'sp-tap-smallest';
+      const promptText = orderMode ? 'Line them up from smallest to biggest!' : biggest ? 'Tap the BIGGEST planet!' : 'Tap the SMALLEST planet!';
+      void audio.sayText(promptText, 'thinking', { id: promptId });
     }
   };
 
@@ -1014,7 +1060,6 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         selected = selected === item.id ? null : item.id;
         drawAll();
         audio.happyChime();
-        void audio.sayText(`${item.name}! Tap the sky to place it!`, 'happy');
       }, { signal: rSig });
 
       attachGhostDrag({
@@ -1086,7 +1131,6 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
           st.placed.splice(idx, 1);
           storage.save();
           audio.happyChime();
-          audio.sayId('space.stationReturn');
           drawAll();
         } else {
           storage.save();
@@ -1111,9 +1155,8 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
     storage.getStation().placed = [];
     storage.save();
     drawAll();
-    audio.sayId('space.stationCleared');
   }, { signal });
 
   drawAll();
-  audio.sayId('space.stationHub');
+  void audio.sayId('space.stationHub', audio.shouldSpeakIntro('space.station') ? undefined : { silentBubbleOnly: true });
 }

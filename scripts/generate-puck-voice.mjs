@@ -631,7 +631,7 @@ function batchHash(batch) {
   return sha1(batch.map((c) => `${c.id}:${c.ttsText}`).join('\n')).slice(0, 10);
 }
 
-function packBatches(pending, maxOtherClips = 16, maxOtherSec = 95, maxLetterOrPhoneme = 10) {
+function packBatches(pending, maxOtherClips = 18, maxOtherSec = 95, maxLetterOrPhoneme = 13) {
   const letters = pending.filter((t) => t.id.startsWith('ltr-'));
   const phonemes = pending.filter((t) => t.id.startsWith('ph-snd-'));
   const others = pending.filter((t) => !t.id.startsWith('ltr-') && !t.id.startsWith('ph-snd-'));

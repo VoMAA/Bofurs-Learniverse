@@ -182,7 +182,7 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
       if (!nowMuted) {
         audio.ensureAudio();
         audio.happyChime();
-        void audio.sayId('audio.on', { ephemeral: true });
+        void audio.sayId('audio.on', { silentBubbleOnly: true, ephemeral: true });
       } else {
         void audio.sayId('audio.off', { silentBubbleOnly: true, ephemeral: true });
       }

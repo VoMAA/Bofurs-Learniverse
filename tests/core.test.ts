@@ -1,4 +1,4 @@
-import { existsSync, statSync } from 'node:fs';
+import { existsSync, readdirSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ASSETS, getPendingFlowAssets } from '../src/data/assets';
@@ -26,7 +26,7 @@ import {
 import { evaluateStrokeStats, guideCells } from '../src/worlds/phonics/Tracer';
 import { parseHash, formatRoute } from '../src/core/router';
 import { hitTestTargets, type DropTarget } from '../src/core/drag';
-import { normalizeSpokenText } from '../src/core/audio';
+import { audio, normalizeSpokenText } from '../src/core/audio';
 import { sanitizeTraceName, storage } from '../src/core/storage';
 import { numberToWords } from '../src/core/utils';
 import { makeMultiplicationGate } from '../src/ui/TopBar';
@@ -248,10 +248,11 @@ describe('Router, Parental Gate, Storage & Utilities', () => {
   });
 
   it('stores voice speed, calm mode, and caps offline My Art Shelf at 6 items', () => {
-    storage.setVoiceSpeed('normal');
     expect(storage.getVoiceSpeed()).toBe('normal');
     storage.setVoiceSpeed('slow');
     expect(storage.getVoiceSpeed()).toBe('slow');
+    storage.setVoiceSpeed('normal');
+    expect(storage.getVoiceSpeed()).toBe('normal');
 
     storage.setCalmMode(true);
     expect(storage.getCalmMode()).toBe(true);
@@ -267,6 +268,13 @@ describe('Router, Parental Gate, Storage & Utilities', () => {
     storage.deleteArtwork(shelf[0].id);
     expect(storage.getArtShelf()).toHaveLength(5);
     storage.resetAllProgress();
+    expect(storage.getVoiceSpeed()).toBe('normal');
+
+    audio.resetSessionIntros();
+    expect(audio.shouldSpeakIntro('phonics.sounds')).toBe(true);
+    expect(audio.shouldSpeakIntro('phonics.sounds')).toBe(false);
+    audio.resetSessionIntros();
+    expect(audio.shouldSpeakIntro('phonics.sounds')).toBe(true);
   });
 
   it('sanitizes optional custom trace names safely up to 14 letters', () => {
@@ -326,9 +334,16 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
     }
   });
 
-  it('resolves static and dynamic Bofur utterances across all 6 worlds to offline Voice E MP3 clips on disk', () => {
+  it('resolves all Bofur utterances across all 6 worlds to single-take offline Voice E MP3 clips on disk (zero multi-clip stitching, zero orphans)', () => {
     const ids = new Set(PUCK_CLIPS.map((c) => c.id));
     expect(ids.size).toBe(PUCK_CLIPS.length);
+
+    const audioDir = join(process.cwd(), 'public', 'assets', 'audio', 'bofur');
+    const diskMp3s = readdirSync(audioDir).filter((f) => f.endsWith('.mp3'));
+    expect(diskMp3s.length).toBe(PUCK_CLIPS.length);
+    for (const f of diskMp3s) {
+      expect(ids.has(f.slice(0, -4)), `orphan MP3 on disk: ${f}`).toBe(true);
+    }
 
     for (const clip of PUCK_CLIPS) {
       const diskPath = join(process.cwd(), 'public', puckClipUrl(clip.id));
@@ -336,104 +351,107 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       expect(statSync(diskPath).size, `Voice E clip too small: ${diskPath}`).toBeGreaterThanOrEqual(600);
     }
 
-    const dynamicChecks: Array<[string, string?]> = [
-      ['Woof! Hi friend! Pick a planet and let’s explore!', 'home.hello'],
-      ['Slow and clear voice is on!'],
-      ['Normal voice speed is on!'],
-      ['Calm mode is on! Everything floats nice and still.'],
-      ['Playful floating animations are back on!'],
-      ['Cleared custom tracing name!'],
-      ['Awesome big S! Now trace little s beside it!'],
-      ['Great little a! Now big A!'],
-      ['Way to go! Beautiful big Z and little z!'],
-      ['That’s A. Listen for sss!'],
-      ['Yay! You read it: cat! The cat says meow.'],
-      ['Spell cat! The cat says meow.'],
-      ['Awesome! You spelled cat!'],
-      ['Yay! You wrote cat!'],
-      ['Yay! You popped A — ah!'],
-      ['Yay! 5! The last number tells how many!'],
-      ['Awesome space eyes! It was 4!'],
-      ['Hooray! 3 and 2 make 5!'],
-      ['Yay! 2 and 3 make 5!'],
-      ['There are 5 stars altogether! We see 2. How many are hiding behind the question mark?'],
-      ['That’s 3! I need 2 more to make 5!'],
-      ['That’s 7! Take 2 back out to make 5!'],
-      ['Yay! You landed right on 5!'],
-      ['Start on 3 and hop forward 2 stones! Where do we land?'],
-      ['Start on 5 and hop back 1 stone! Where do we land?'],
-      ['Can you get to 25? Tap +100, +10, +5, and +1!'],
-      ['10 ones make a ten! Now it’s thirty!'],
-      ['10 tens make a hundred! Now it’s one hundred!'],
-      ['10 ones make a ten, and 10 tens make a hundred! one hundred!'],
-      ['Yay! You made three hundred forty seven!'],
-      ['Yay! You built the whole solar system!'],
-      ['Saturn! With giant sparkling rings made of ice and rock! You won a rocket for your Space Station!'],
-      ['Mercury is small and rocky!'],
-      ['Jupiter is a giant ball of gas and ice!'],
-      ['You lined them up: Mercury, Venus, and big Jupiter!'],
-      ['Yay! Red and Yellow make Orange!'],
-      ['Blue! Pick one more paint to mix!'],
-      ['Yay! You matched Lime Green! Tap New Colour for another!'],
-      ['Colour the rocket!'],
-      ['DRAW!'],
-      ['Yay! You built a triangle!'],
-      ['Yay! You built the sailboat!'],
-      ['Drag each piece into the sailboat!'],
-      ['Yes! Stamping it makes a circle!'],
-      ['Big A, ah! Find its match!'],
-      ['Yay! You matched 3 dots!'],
-      ['2 in the red box! Now how many are in the glowing blue box?'],
+    // Every static BOFUR_LINES entry must resolve to 1 single clip
+    for (const [lineId, entry] of Object.entries(BOFUR_LINES)) {
+      const seq = resolvePuckClipSequence(entry.spoken ?? entry.text, lineId);
+      expect(seq, `failed static line ${lineId}`).toHaveLength(1);
+      expect(ids.has(seq![0])).toBe(true);
+    }
+
+    // Every runtime utterance across Home, Grown-Ups, and all 6 Worlds must resolve to 1 single clip (zero stitching!)
+    const singleTakeChecks: Array<[string, string?]> = [
+      ['Hi friend! Pick a planet and let’s explore!', 'home.hello'],
+      ['Slow and clear voice is on!', 'gu-slow-on'],
+      ['Normal voice speed is on!', 'gu-normal-on'],
+      // Phonics
+      ['This is the letter A! Tap the planet to hear it!', 'ph-intro-a'],
+      ['Way to go! Beautiful big Z and little z!', 'ph-done-lesson-z'],
+      ['Beautiful! Big M and little m!', 'ph-done-trace-m'],
+      ['ah, as in apple!', 'ph-say-a'],
+      ['lll, as in lion!', 'ph-say-l'],
+      ['rrr, as in rabbit!', 'ph-say-r'],
+      ['aw, as in orange!', 'ph-say-o'],
+      ['Cat!', 'ph-w-cat'],
+      ['Pet!', 'ph-w-pet'],
+      ['Spell cat! The cat says meow.', 'ph-spell-ask-cat'],
+      ['Awesome! You spelled cat!', 'ph-spell-win-cat'],
+      ['Let’s write Bofur! Start with B!', 'ph-tw-start-bofur'],
+      ['Yay! You wrote Bofur!', 'ph-tw-win-bofur'],
+      ['Let’s trace your special name!', 'ph-tw-custom-start'],
+      ['Hooray! You wrote your whole name!', 'ph-tw-custom-win'],
+      ['Pop the sound: ah!', 'ph-pop-ask-a'],
+      ['Pop the sound: aw!', 'ph-pop-ask-o'],
+      ['What starts cat?', 'ph-first-ask-cat'],
+      // Counting
+      ['Yes, 5!', 'cnt-win-5'],
+      ['Yes, 14!', 'cnt-win-14'],
       ['That is 3. Tap 3!'],
-      ['Pop the sound: aw, as in orange!'],
-      ['Letter O, aw! Find its match!'],
-      ['Letter Z, zzz! Find its match!'],
-      ['Yay! You matched letter Z!'],
-      ['Added Sam to Phonics Tracing!'],
-      ['Added Christopher to Phonics Tracing!'],
-      ['Let’s write Christopher! Start with C!'],
-      ['Yay! You wrote Christopher!'],
-      ['Yay! You wrote Alexandria!'],
+      ['That is 12. Tap 12!', 'mk-tap-12'],
+      ['Let’s make 5! How many spaceships are in the glowing red box?'],
+      ['2 in the red box! Now how many are in the glowing blue box?'],
+      ['Hooray! 3 and 2 make 5!'],
+      ['Hooray! 7 and 3 make 10!'],
+      ['There are 5 altogether! We see 2. How many are hiding behind the question mark?'],
+      ['There are 10 altogether! We see 6. How many are hiding behind the question mark?'],
+      ['We see 2, and altogether there are 5. How many are hiding?'],
+      ['We see 6, and altogether there are 10. How many are hiding?'],
+      ['Give me 5!', 'give-ask-5'],
+      ['Thank you! That’s 5!', 'give-win-5'],
+      ['I need a few more! Check my number!', 'give-need-more'],
+      ['That’s a few too many! Take some out!', 'give-too-many'],
+      ['Hop forward 3 stones!', 'hop-fwd-3'],
+      ['Hop back 2 stones!', 'hop-back-2'],
+      ['Yes! They are the exact same!', 'cnt-exact-same'],
+      ['Yes! That side has more!', 'st-side-more'],
+      ['Yes! That side has fewer!', 'st-side-fewer'],
+      ['Use the plus buttons to match the target!', 'cnt-up-target-ask'],
+      ['Hooray! You matched the number!', 'cnt-up-target-win'],
+      // Space
+      ['Mercury!', 'sp-name-mercury'],
+      ['Yay! You built the whole solar system!', 'sp-built-solar'],
+      ['Try a ring farther out!', 'sp-ring-farther'],
+      ['Try a ring closer to the Sun!', 'sp-ring-closer'],
+      ['Make it nighttime!', 'sp-make-night'],
+      ['Make it daytime!', 'sp-make-day'],
+      ['Look for giant sparkling icy rings!', 'sp-det-hint-saturn'],
+      ['All sorted! Small rocky planets close in, giant planets far out!', 'sp-all-sorted'],
+      ['Awesome! Smallest to biggest!', 'sp-line-up-win'],
+      // Colours
+      ['Lime Green!', 'col-lime-green'],
+      ['Red and Yellow make Orange!', 'col-mix-orange'],
+      ['Red and Blue make Purple!', 'col-mix-purple'],
+      ['Yellow and Blue make Green!', 'col-mix-green'],
+      ['Red and Green make Brown!', 'col-mix-brown'],
+      ['Yellow and Green make Lime Green!', 'col-mix-lime-green'],
+      ['Blue and Green make Teal!', 'col-mix-teal'],
+      ['Yay! You matched the colour!', 'col-rgb-win'],
+      // Shapes
+      ['Triangle!', 'sh-name-triangle'],
+      ['A triangle has 3 sides and 3 corners!', 'sh-hint-triangle'],
+      ['Yes! That’s a triangle!', 'sh-det-win-triangle'],
+      ['Build a triangle!', 'sh-sticks-ask-triangle'],
+      ['Yay! A triangle has 3 sides and 3 corners!', 'sh-sticks-win-triangle'],
+      ['Drag each shape into its matching spot!', 'sh-puzzle-intro'],
+      ['Yay! You built the sailboat!', 'sh-puz-win-sailboat'],
+      ['Will it roll, stack, or slide?', 'sh-roll-stack-slide'],
+      ['Yes! Stamping it makes a circle!', 'sh-stamp-win-circle'],
+      // Memory
+      ['Zee!', 'ltr-z'],
+      ['6!', 'num-6'],
+      ['Heart!', 'sh-name-heart'],
     ];
 
     for (const ch of ALPHABET_ORDER) {
-      const upper = ch.toUpperCase();
-      dynamicChecks.push([`Letter ${upper}, ${PHONICS_LETTERS[ch].sound}! Find its match!`]);
-      dynamicChecks.push([`Yay! You matched letter ${upper}!`]);
+      singleTakeChecks.push([`${ch.toUpperCase()}!`, `ltr-${ch}`]);
+      singleTakeChecks.push([`${PHONICS_LETTERS[ch].sound}!`, `ph-snd-${ch}`]);
+      singleTakeChecks.push([`${PHONICS_LETTERS[ch].say}!`, `ph-say-${ch}`]);
+      singleTakeChecks.push([PHONICS_LETTERS[ch].action, `ph-act-${ch}`]);
     }
 
-    for (const [phrase, lineId] of dynamicChecks) {
+    for (const [phrase, lineId] of singleTakeChecks) {
       const seq = resolvePuckClipSequence(phrase, lineId);
-      expect(seq, `failed to resolve Voice E clip sequence for "${phrase}"`).not.toBeNull();
-      expect(seq!.length).toBeGreaterThan(0);
-      for (const cid of seq!) {
-        expect(ids.has(cid), `unknown clip id ${cid} for "${phrase}"`).toBe(true);
-      }
-    }
-
-    // Whole-sentence Phonics & Make 5/10 lines must resolve to 1 single clip (zero stitched seams)
-    const singleClipChecks = [
-      'Awesome big S! Now trace little s beside it!',
-      'Great little a! Now big A!',
-      'Way to go! Beautiful big Z and little z!',
-      'Yay! You read it: cat! The cat says meow.',
-      'Spell cat! The cat says meow.',
-      'Awesome! You spelled cat!',
-      'Let’s write Bofur! Start with B!',
-      'Yay! You wrote Bofur!',
-      'Let’s make 5! How many spaceships are in the glowing red box?',
-      'Hooray! 3 and 2 make 5!',
-      'There are 5 altogether! We see 2. How many are hiding behind the question mark?',
-      'We see 2, and altogether there are 5. How many are hiding?',
-      '2 in the red box! Now how many are in the glowing blue box?',
-      'That is 3. Tap 3!',
-      'Hooray! 7 and 3 make 10!',
-      'There are 10 altogether! We see 6. How many are hiding behind the question mark?',
-      'We see 6, and altogether there are 10. How many are hiding?',
-    ];
-    for (const phrase of singleClipChecks) {
-      const seq = resolvePuckClipSequence(phrase);
-      expect(seq, `expected single whole-sentence clip for "${phrase}"`).toHaveLength(1);
+      expect(seq, `expected single Voice E clip for "${phrase}" (${lineId ?? 'exact'})`).toHaveLength(1);
+      expect(ids.has(seq![0]), `unknown clip id ${seq![0]} for "${phrase}"`).toBe(true);
     }
   });
 });

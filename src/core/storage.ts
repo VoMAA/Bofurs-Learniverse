@@ -124,7 +124,7 @@ function createFreshData(): LearniverseData {
     v: 3,
     introSeen: false,
     muted: false,
-    voiceSpeed: 'slow',
+    voiceSpeed: 'normal',
     calmMode: false,
     customTraceName: '',
     phonics: { taught: [], skills: {}, lastLetter: null },
@@ -176,7 +176,7 @@ class StorageStore {
         if (d && typeof d === 'object') {
           fresh.introSeen = Boolean(d.introSeen);
           fresh.muted = Boolean(d.muted);
-          fresh.voiceSpeed = d.voiceSpeed === 'normal' ? 'normal' : 'slow';
+          fresh.voiceSpeed = d.voiceSpeed === 'slow' ? 'slow' : 'normal';
           fresh.calmMode = Boolean(d.calmMode);
           fresh.customTraceName = typeof d.customTraceName === 'string' ? sanitizeTraceName(d.customTraceName) : '';
           if (Array.isArray(d.artShelf)) {

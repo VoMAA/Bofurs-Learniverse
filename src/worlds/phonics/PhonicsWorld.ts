@@ -158,7 +158,7 @@ function renderSounds(stage: HTMLElement, signal: AbortSignal): void {
   });
 
   stage.appendChild(grid);
-  void audio.sayId('phonics.sounds');
+  void audio.sayId('phonics.sounds', audio.shouldSpeakIntro('phonics.sounds') ? undefined : { silentBubbleOnly: true });
 }
 
 /* ================= 2. LETTER LESSON ================= */
@@ -293,13 +293,16 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
           ? `Awesome big ${ch.toUpperCase()}! Now trace little ${ch} beside it!`
           : `Awesome little ${ch}! Now trace big ${ch.toUpperCase()} beside it!`,
         'happy',
+        { silentBubbleOnly: true },
       );
     },
     onPass() {
       if (advancing) return;
       storage.markLetterSkill(ch, 'traced');
       syncPaws();
-      void audio.sayText(`Way to go! Beautiful big ${ch.toUpperCase()} and little ${ch}!`, 'happy');
+      void audio.sayText(`Way to go! Beautiful big ${ch.toUpperCase()} and little ${ch}!`, 'happy', {
+        id: `ph-done-lesson-${ch}`,
+      });
     },
   });
   tracer.setPair(ch);
@@ -314,7 +317,7 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
       burstElement(planet, 10);
       storage.markLetterSkill(ch, 'heard');
       syncPaws();
-      void audio.sayText(`${L.say}!`, 'happy');
+      void audio.sayText(`${L.say}!`, 'happy', { id: `ph-say-${ch}` });
     },
     { signal },
   );
@@ -328,7 +331,7 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
       burstElement(wordCard, 10);
       storage.markLetterSkill(ch, 'word');
       syncPaws();
-      void audio.sayText(`${L.say}! ${L.action}`, 'happy');
+      void audio.sayText(L.action, 'happy', { id: `ph-act-${ch}` });
     },
     { signal },
   );
@@ -352,15 +355,10 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
         spawnBurst(window.innerWidth / 2, window.innerHeight / 2, 26);
       } else {
         advancing = true;
-        void audio.sayText(`You learned ${ch.toUpperCase()}! Next up is ${next.toUpperCase()}!`, 'happy').then((completed) => {
-          if (!completed || signal.aborted) {
-            advancing = false;
-            return;
-          }
-          window.setTimeout(() => {
-            if (!signal.aborted) router.go('phonics', 'letter', next);
-          }, prefersReducedMotion() ? 250 : 450);
-        });
+        audio.stopSpeech();
+        window.setTimeout(() => {
+          if (!signal.aborted) router.go('phonics', 'letter', next);
+        }, prefersReducedMotion() ? 220 : 380);
       }
     },
     { signal },
@@ -370,15 +368,17 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   stage.appendChild(layout);
 
   if (storage.getPhonics().taught.includes(ch)) {
-    audio.sayText(`You know this one! ${L.say}!`, 'happy');
+    void audio.sayText(`${L.say}!`, 'happy', { id: `ph-say-${ch}` });
   } else {
-    audio.sayText(`This is the letter ${ch.toUpperCase()}! Tap the planet to hear it!`, 'waving');
+    void audio.sayText(`This is the letter ${ch.toUpperCase()}! Tap the planet to hear it!`, 'waving', {
+      id: `ph-intro-${ch}`,
+    });
   }
 }
 
-/* ================= 3. BLEND IT ================= */
+/*/* ================= 3. BLEND IT ================= */
 function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
-  stage.appendChild(makeViewHead('BLEND IT!', 'mint', 'Tap each sound, then slide the star across!', signal));
+  stage.appendChild(makeViewHead('BLEND IT!', 'mint', 'Tap each sound, or slide the star across!', signal));
 
   const main = document.createElement('div');
   main.className = 'blend-main';
@@ -386,7 +386,6 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
 
   let currentWord = pick(getWordPool());
   let roundNum = 0;
-  let said = [false, false, false];
   let crossed = [false, false, false];
   let sweepPos = 0;
   let activePointerId: number | null = null;
@@ -397,14 +396,13 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
   const drawRound = () => {
     window.clearTimeout(blendNextTimer);
     main.innerHTML = '';
-    said = [false, false, false];
     crossed = [false, false, false];
     sweepPos = 0;
     done = false;
     activePointerId = null;
 
     const w = currentWord;
-    audio.preloadClips(w.sounds.map((s) => `ph-snd-${s}`));
+    audio.preloadClips([...w.sounds.map((s) => `ph-snd-${s}`), `ph-w-${w.word}`]);
 
     const hero = document.createElement('div');
     hero.className = 'word-hero';
@@ -432,8 +430,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
     star.textContent = '★';
     track.append(fill, chevrons, star);
 
-    const allSaid = () => said.every(Boolean);
-    const thresholds = [0.14, 0.46, 0.76];
+    const thresholds = [0.12, 0.44, 0.74];
 
     const applySweep = (p: number, speakPhonemes = false) => {
       sweepPos = Math.max(0, Math.min(1, p));
@@ -445,13 +442,12 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
         if (hit && !crossed[i]) {
           crossed[i] = true;
           popElement(b);
-          audio.playNote(523.25 + i * 131, 0.14, 0, 'triangle', 0.06);
           if (speakPhonemes) {
             const s = w.sounds[i];
             audio.playBlendPhoneme(`ph-snd-${s}`, `${s}!`);
           }
         }
-        if (!hit) crossed[i] = false;
+        if (sweepPos < thresholds[i] - 0.14) crossed[i] = false;
         b.classList.toggle('is-right', hit);
       });
     };
@@ -460,7 +456,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       activePointerId = null;
       crossed = [false, false, false];
       track.classList.remove('is-sweeping');
-      track.classList.toggle('is-ready', allSaid() && !done);
+      track.classList.toggle('is-ready', !done);
       applySweep(0, false);
     };
 
@@ -470,13 +466,16 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       activePointerId = null;
       applySweep(1, true);
       track.classList.remove('is-sweeping', 'is-ready');
-      audio.celebrateChime();
       burstElement(boxesRow, 20);
       window.clearTimeout(blendNextTimer);
       const waitMs = audio.getBlendRemainingMs();
       blendNextTimer = window.setTimeout(() => {
         if (signal.aborted) return;
-        void audio.sayText(`Yay! You read it: ${w.word}! ${w.hint}`, 'happy').then((completed) => {
+        audio.celebrateChime();
+        void audio.sayText(`${w.word}!`, 'happy', {
+          id: `ph-w-${w.word}`,
+          bubbleText: `${w.word.toUpperCase()}! ${w.hint}`,
+        }).then((completed) => {
           if (!completed || signal.aborted) return;
           blendNextTimer = window.setTimeout(() => {
             if (!signal.aborted) {
@@ -488,7 +487,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       }, waitMs);
     };
 
-    w.sounds.forEach((s, i) => {
+    w.sounds.forEach((s) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'sound-box';
@@ -500,18 +499,11 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
           if (done) return;
           audio.ensureAudio();
           popElement(b);
-          said[i] = true;
           b.classList.add('is-said');
-          if (allSaid()) {
-            resetSweep();
-            void audio.sayText(`${PHONICS_LETTERS[s].sound}! Now slide the sunny star all the way across!`, 'happy', {
-              bubbleText: `${s}! Now slide the sunny star across!`,
-            });
-          } else {
-            void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', {
-              bubbleText: `${s}!`,
-            });
-          }
+          void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', {
+            id: `ph-snd-${s}`,
+            bubbleText: `${s}!`,
+          });
         },
         { signal },
       );
@@ -528,11 +520,6 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       'pointerdown',
       (ev: PointerEvent) => {
         if (done || activePointerId !== null) return;
-        if (!allSaid()) {
-          audio.tryChime();
-          void audio.sayId('phonics.blendTapFirst');
-          return;
-        }
         audio.ensureAudio();
         ev.preventDefault();
         activePointerId = ev.pointerId;
@@ -566,7 +553,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       else if (!done) {
         resetSweep();
         audio.tryChime();
-        void audio.sayId('phonics.blendFinishDrag');
+        void audio.sayId('phonics.blendFinishDrag', { silentBubbleOnly: true });
       }
     };
     track.addEventListener('pointerup', (ev) => endSweep(ev, false), { signal });
@@ -583,7 +570,6 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
         else if (ev.key === 'End') next = 1;
         if (next === null) return;
         ev.preventDefault();
-        if (!allSaid()) { void audio.sayId('phonics.blendTapFirst'); return; }
         applySweep(next, true);
         if (sweepPos >= 0.99) complete();
       },
@@ -596,7 +582,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
     newBtn.type = 'button';
     newBtn.className = 'toy-pill toy-pill--sunny toy-pill--action';
     newBtn.textContent = 'NEW WORD';
-    newBtn.addEventListener('click', () => { popElement(newBtn); currentWord = pick(getWordPool()); drawRound(); }, { signal });
+    newBtn.addEventListener('click', () => { popElement(newBtn); audio.happyChime(); currentWord = pick(getWordPool()); drawRound(); }, { signal });
 
     const toSpell = document.createElement('button');
     toSpell.type = 'button';
@@ -609,7 +595,9 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
     resetSweep();
     const isFirst = roundNum === 0;
     roundNum += 1;
-    void audio.sayId('phonics.blend', isFirst ? undefined : { silentBubbleOnly: true });
+    void audio.sayId('phonics.blend', {
+      silentBubbleOnly: !(isFirst && audio.shouldSpeakIntro('phonics.blend')),
+    });
   };
 
   drawRound();
@@ -623,6 +611,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(main);
 
   let currentWord = pick(getWordPool());
+  let roundNum = 0;
   let roundController: AbortController | null = null;
 
   const drawRound = () => {
@@ -649,7 +638,9 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
     hearBtn.addEventListener('click', () => {
       if (spellLocked) return;
       popElement(hearBtn);
-      void audio.sayText(`${w.word}! ${w.hint}`, 'listening');
+      void audio.sayText(`Spell ${w.word}! ${w.hint}`, 'listening', {
+        id: `ph-spell-ask-${w.word}`,
+      });
     }, { signal: roundSignal });
     hero.append(glyph, hearBtn);
 
@@ -673,7 +664,9 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
         slotEls.forEach((b) => b.classList.add('is-right'));
         audio.celebrateChime();
         burstElement(boxesRow, 20);
-        void audio.sayText(`Awesome! You spelled ${w.word}!`, 'happy').then((completed) => {
+        void audio.sayText(`Awesome! You spelled ${w.word}!`, 'happy', {
+          id: `ph-spell-win-${w.word}`,
+        }).then((completed) => {
           if (!completed || roundSignal.aborted) return;
           spellTimer = window.setTimeout(() => {
             if (!roundSignal.aborted) {
@@ -684,11 +677,15 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
         });
       } else {
         slotEls.forEach((b) => wobbleElement(b));
+        audio.tryChime();
         const minHold = new Promise<void>((r) => {
-          spellTimer = window.setTimeout(r, prefersReducedMotion() ? 450 : 1200);
+          spellTimer = window.setTimeout(r, prefersReducedMotion() ? 450 : 900);
         });
         void Promise.all([
-          audio.gentleTry(`Nice try! Listen to the sounds in ${w.word}. ${w.hint}`),
+          audio.sayText(`${w.word}!`, 'try-again', {
+            id: `ph-w-${w.word}`,
+            bubbleText: `Listen closely to the sounds in ${w.word}!`,
+          }),
           minHold,
         ]).then(() => {
           if (roundSignal.aborted) return;
@@ -714,7 +711,10 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
       if (placed.length === 3) {
         spellLocked = true;
         window.clearTimeout(spellTimer);
-        void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', { bubbleText: `${s}!` }).then((completed) => {
+        void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', {
+          id: `ph-snd-${s}`,
+          bubbleText: `${s}!`,
+        }).then((completed) => {
           if (roundSignal.aborted) return;
           if (!completed) {
             spellTimer = window.setTimeout(checkSpell, 120);
@@ -723,7 +723,10 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
           spellTimer = window.setTimeout(checkSpell, 90);
         });
       } else {
-        void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', { bubbleText: `${s}!` });
+        void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', {
+          id: `ph-snd-${s}`,
+          bubbleText: `${s}!`,
+        });
       }
     };
 
@@ -787,6 +790,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
       popElement(undoBtn);
       const last = placed.pop();
       if (!last) return;
+      audio.playNote(380, 0.12, 0, 'sine', 0.1);
       last.tile.classList.remove('is-used');
       const slot = slotEls[placed.length];
       slot.textContent = '?';
@@ -797,7 +801,7 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
     newBtn.type = 'button';
     newBtn.className = 'toy-pill toy-pill--sunny toy-pill--action';
     newBtn.textContent = 'NEW WORD';
-    newBtn.addEventListener('click', () => { popElement(newBtn); currentWord = pick(getWordPool()); drawRound(); }, { signal: roundSignal });
+    newBtn.addEventListener('click', () => { popElement(newBtn); audio.happyChime(); currentWord = pick(getWordPool()); drawRound(); }, { signal: roundSignal });
 
     const toBlend = document.createElement('button');
     toBlend.type = 'button';
@@ -807,7 +811,18 @@ function renderSpell(stage: HTMLElement, signal: AbortSignal): void {
 
     actions.append(undoBtn, newBtn, toBlend);
     main.append(hero, boxesRow, pool, actions);
-    audio.sayText(`Spell ${w.word}! ${w.hint}`, 'listening');
+    const isFirst = roundNum === 0;
+    roundNum += 1;
+    if (isFirst && audio.shouldSpeakIntro('phonics.spell')) {
+      void audio.sayText(`Spell ${w.word}! ${w.hint}`, 'listening', {
+        id: `ph-spell-ask-${w.word}`,
+      });
+    } else {
+      void audio.sayText(`${w.word}!`, 'listening', {
+        id: `ph-w-${w.word}`,
+        bubbleText: `Spell ${w.word}! ${w.hint}`,
+      });
+    }
   };
 
   drawRound();
@@ -888,33 +903,42 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
       const bigDone = Boolean(tracedMap[curLetter.toUpperCase()]);
       const littleDone = Boolean(tracedMap[curLetter]);
       if (bigDone && littleDone) return;
-      audio.sayText(
-        bigDone
-          ? `Great big ${curLetter.toUpperCase()}! Now little ${curLetter}!`
-          : `Great little ${curLetter}! Now big ${curLetter.toUpperCase()}!`,
-        'happy',
-      );
+      audio.happyChime();
     },
     onPass() {
       if (mode === 'word') {
         wordIdx++;
         if (wordIdx < curWord.length) {
           const nextCh = curWord[wordIdx];
-          const nextLesson = PHONICS_LETTERS[nextCh.toLowerCase()];
           wordLine.textContent = `${curWord}  ·  letter ${wordIdx + 1} of ${curWord.length}`;
           tracer.setLetter(nextCh);
-          void audio.sayText(
-            nextLesson ? `Next is ${nextCh.toUpperCase()}! ${nextLesson.say}!` : `Next is ${nextCh}!`,
-            'happy',
-          );
+          audio.happyChime();
+          void audio.sayText(`Next is ${nextCh.toUpperCase()}!`, 'happy', {
+            silentBubbleOnly: true,
+          });
           return;
         }
         wordLine.textContent = `You wrote ${curWord}!`;
-        void audio.sayText(`Yay! You wrote ${curWord}!`, 'happy');
+        audio.celebrateChime();
+        const lower = curWord.toLowerCase();
+        const isBuiltin = DEFAULT_TRACE_WORDS.some((dw) => dw.toLowerCase() === lower);
+        if (isBuiltin) {
+          void audio.sayText(`Yay! You wrote ${curWord}!`, 'happy', {
+            id: `ph-tw-win-${lower}`,
+          });
+        } else {
+          void audio.sayText('Hooray! You wrote your whole name!', 'happy', {
+            id: 'ph-tw-custom-win',
+            bubbleText: `Yay! You wrote ${curWord}!`,
+          });
+        }
         return;
       }
       storage.markLetterSkill(curLetter, 'traced');
-      void audio.sayText(`Beautiful! Big ${curLetter.toUpperCase()} and little ${curLetter}!`, 'happy');
+      audio.celebrateChime();
+      void audio.sayText(`Beautiful! Big ${curLetter.toUpperCase()} and little ${curLetter}!`, 'happy', {
+        id: `ph-done-trace-${curLetter}`,
+      });
     },
   });
 
@@ -932,10 +956,14 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
         curLetter = ch;
         Object.keys(tracedMap).forEach((k) => delete tracedMap[k]);
         popElement(b);
+        audio.happyChime();
         letterBtns.forEach((x) => x.classList.toggle('is-active', x === b));
         wordLine.textContent = '';
         tracer.setPair(ch);
-        void audio.sayText(`${PHONICS_LETTERS[ch].say}!`, 'listening');
+        void audio.sayText(`${ch.toUpperCase()}!`, 'listening', {
+          id: `ltr-${ch}`,
+          bubbleText: `${ch.toUpperCase()}${ch} — ${PHONICS_LETTERS[ch].say}!`,
+        });
       },
       { signal },
     );
@@ -964,7 +992,18 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
         letterBtns.forEach((x) => x.classList.remove('is-active'));
         wordLine.textContent = `${word}  ·  letter 1 of ${word.length}`;
         tracer.setLetter(word[0]);
-        void audio.sayText(`Let’s write ${word}! Start with ${word[0].toUpperCase()}!`, 'waving');
+        const lower = word.toLowerCase();
+        const isBuiltin = DEFAULT_TRACE_WORDS.some((dw) => dw.toLowerCase() === lower);
+        if (isBuiltin) {
+          void audio.sayText(`Let’s write ${word}! Start with ${word[0].toUpperCase()}!`, 'waving', {
+            id: `ph-tw-start-${lower}`,
+          });
+        } else {
+          void audio.sayText('Let’s trace your special name!', 'waving', {
+            id: 'ph-tw-custom-start',
+            bubbleText: `Let’s write ${word}! Start with ${word[0].toUpperCase()}!`,
+          });
+        }
       },
       { signal },
     );
@@ -993,19 +1032,19 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
   watchBtn.addEventListener('click', () => { audio.stopSpeech(); popElement(watchBtn); tracer.demo(); }, { signal });
   againBtn.addEventListener('click', () => {
     popElement(againBtn);
+    audio.happyChime();
     Object.keys(tracedMap).forEach((k) => delete tracedMap[k]);
     if (mode === 'word' && curWord) {
       wordIdx = 0;
       wordLine.textContent = `${curWord}  ·  letter 1 of ${curWord.length}`;
       tracer.setLetter(curWord[0]);
-      void audio.sayText(`Let’s write ${curWord}! Start with ${curWord[0].toUpperCase()}!`, 'waving');
       return;
     }
     tracer.reset();
   }, { signal });
 
   tracer.setPair(curLetter);
-  void audio.sayId('phonics.trace');
+  void audio.sayId('phonics.trace', { silentBubbleOnly: !audio.shouldSpeakIntro('phonics.trace') });
 }
 
 /* ================= 6. PHONICS GAMES ================= */
@@ -1039,12 +1078,18 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
     }
   };
 
-  const winRound = (msg: string, next: () => void, sig: AbortSignal) => {
+  const winRound = (
+    msg: string,
+    clipId: string,
+    bubbleText: string,
+    next: () => void,
+    sig: AbortSignal,
+  ) => {
     audio.celebrateChime();
     wins = Math.min(10, wins + 1);
     drawDots();
     burstElement(gameStage, 18);
-    void audio.sayText(msg, 'happy').then((completed) => {
+    void audio.sayText(msg, 'happy', { id: clipId, bubbleText }).then((completed) => {
       if (!completed || sig.aborted) return;
       window.setTimeout(() => { if (!sig.aborted) next(); }, prefersReducedMotion() ? 250 : 500);
     });
@@ -1084,10 +1129,20 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
           if (ch === target) {
             locked = true;
             b.classList.add('is-right');
-            winRound(`Yay! You popped ${target.toUpperCase()} — ${PHONICS_LETTERS[target].say}!`, renderCurrentGame, rSig);
+            winRound(
+              `${PHONICS_LETTERS[target].say}!`,
+              `ph-say-${target}`,
+              `Yay! ${target.toUpperCase()} — ${PHONICS_LETTERS[target].say}!`,
+              renderCurrentGame,
+              rSig,
+            );
           } else {
             wobbleElement(b);
-            void audio.gentleTry(`That’s ${ch.toUpperCase()}. Listen for ${PHONICS_LETTERS[target].sound}!`);
+            audio.tryChime();
+            void audio.sayText(`${PHONICS_LETTERS[target].sound}!`, 'try-again', {
+              id: `ph-snd-${target}`,
+              bubbleText: `Listen for ${PHONICS_LETTERS[target].sound}!`,
+            });
           }
         }, { signal: rSig });
         row.appendChild(b);
@@ -1100,14 +1155,14 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
       hear.addEventListener('click', () => {
         if (locked) return;
         popElement(hear);
-        void audio.sayText(`${PHONICS_LETTERS[target].say}!`, 'listening', {
-          bubbleText: `Pop the sound: ${PHONICS_LETTERS[target].sound}!`,
+        void audio.sayText(`Pop the sound: ${PHONICS_LETTERS[target].sound}!`, 'listening', {
+          id: `ph-pop-ask-${target}`,
         });
       }, { signal: rSig });
 
       gameStage.append(prompt, row, hear);
-      void audio.sayText(`Pop the sound: ${PHONICS_LETTERS[target].say}!`, 'listening', {
-        bubbleText: `Pop the sound: ${PHONICS_LETTERS[target].sound}!`,
+      void audio.sayText(`Pop the sound: ${PHONICS_LETTERS[target].sound}!`, 'listening', {
+        id: `ph-pop-ask-${target}`,
       });
     } else if (gameName === 'first') {
       const pool = getWordPool();
@@ -1131,16 +1186,29 @@ function renderGames(stage: HTMLElement, initialGame: string, signal: AbortSigna
           if (ch === target) {
             locked = true;
             b.classList.add('is-right');
-            winRound(`Yes! ${w.word} starts with ${PHONICS_LETTERS[target].sound}!`, renderCurrentGame, rSig);
+            winRound(
+              `${PHONICS_LETTERS[target].say}!`,
+              `ph-say-${target}`,
+              `Yes! ${w.word} starts with ${PHONICS_LETTERS[target].sound}!`,
+              renderCurrentGame,
+              rSig,
+            );
           } else {
             wobbleElement(b);
-            void audio.gentleTry(`Listen closely: ${w.word}. What is the very first sound?`);
+            audio.tryChime();
+            void audio.sayText(`${w.word}!`, 'try-again', {
+              id: `ph-w-${w.word}`,
+              bubbleText: `Listen closely: ${w.word}!`,
+            });
           }
         }, { signal: rSig });
         row.appendChild(b);
       });
       gameStage.appendChild(row);
-      void audio.sayText(`What sound does ${w.word} start with?`, 'thinking');
+      void audio.sayText(`What starts ${w.word}?`, 'thinking', {
+        id: `ph-first-ask-${w.word}`,
+        bubbleText: `What sound starts ${w.word}?`,
+      });
     }
   };
 

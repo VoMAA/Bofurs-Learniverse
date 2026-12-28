@@ -234,7 +234,6 @@ export function mountMemory(
 
         if (!first) {
           first = { el: btn, card };
-          audio.sayText(`${card.spoken} Find its match!`, 'thinking');
           return;
         }
 
@@ -253,15 +252,33 @@ export function mountMemory(
             storage.recordSkill('memory_matching', mismatches <= Math.max(1, Math.floor(pairCount / 2)));
             audio.celebrateChime();
             burstElement(boardWrap, 26);
-            audio.sayId('memory.win');
+            void audio.sayId('memory.win');
           } else {
-            audio.sayText(`Yay! You matched ${card.caption}!`, 'happy');
+            const matchClipId =
+              deck === 'space'
+                ? `sp-name-${card.pairId}`
+                : deck === 'letters'
+                  ? `ltr-${card.pairId}`
+                  : deck === 'numbers'
+                    ? `num-${card.pairId}`
+                    : `sh-name-${card.pairId}`;
+            const matchSpoken =
+              deck === 'letters'
+                ? card.pairId === 'z'
+                  ? 'Zee!'
+                  : `${card.pairId.toUpperCase()}!`
+                : deck === 'numbers'
+                  ? `${card.pairId}!`
+                  : `${card.caption}!`;
+            void audio.sayText(matchSpoken, 'happy', {
+              id: matchClipId,
+              bubbleText: `Yay! You matched ${card.caption}!`,
+            });
           }
         } else {
           mismatches++;
           busy = true;
           audio.tryChime();
-          audio.sayId('memory.mismatch');
           window.setTimeout(() => {
             if (rSig.aborted) return;
             wobbleElement(prev.el);
@@ -276,7 +293,7 @@ export function mountMemory(
       grid.appendChild(btn);
     });
 
-    audio.sayId('memory.start');
+    void audio.sayId('memory.start', audio.shouldSpeakIntro('memory.start') ? undefined : { silentBubbleOnly: true });
   };
 
   sizeDefs.forEach((s) => {

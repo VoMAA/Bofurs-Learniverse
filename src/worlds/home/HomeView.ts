@@ -58,7 +58,6 @@ export function mountHome(container: HTMLElement, signal: AbortSignal): void {
       popElement(rocketBtn);
       burstElement(rocketBtn, 14);
       audio.rocketLaunch();
-      audio.sayId('home.rocketTap');
     },
     { signal },
   );

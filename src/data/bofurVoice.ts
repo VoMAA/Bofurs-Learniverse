@@ -42,30 +42,30 @@ function line(id: string, text: string, pose: BofurPose = 'idle', spoken?: strin
 
 export const BOFUR_LINES = {
   // ---- Home & Global ----
-  'home.hello': line('home.hello', 'Woof! Hi friend! Pick a planet and let’s explore!', 'waving'),
+  'home.hello': line('home.hello', 'Hi friend! Pick a planet and let’s explore!', 'waving'),
   'home.bofurTap': line('home.bofurTap', 'Hi! I’m Bofur the space corgi! Tap any planet to play!', 'happy'),
   'home.rocketTap': line('home.rocketTap', 'Blast off!', 'happy'),
-  'audio.on': line('audio.on', 'Sound is on! Now you can hear me!', 'happy'),
+  'audio.on': line('audio.on', 'Sound is on!', 'happy'),
   'audio.off': line('audio.off', 'Quiet mode! Tap the speaker button whenever you want my voice back.', 'idle'),
   'grownups.enter': line('grownups.enter', 'Grown-ups corner! Adjust comfort settings or check progress.', 'idle'),
   'grownups.copied': line('grownups.copied', 'Progress copied! Ready to share with a teacher or parent.', 'happy'),
   'grownups.resetDone': line('grownups.resetDone', 'All fresh! Ready for a brand-new space adventure!', 'waving'),
 
   // ---- Phonics ----
-  'phonics.hub': line('phonics.hub', 'Woof! Let’s play with letter sounds!', 'waving'),
+  'phonics.hub': line('phonics.hub', 'Let’s play with letter sounds!', 'waving'),
   'phonics.bofurTap': line('phonics.bofurTap', 'I’m Bofur! Tap a game to learn sounds, words, and tracing!', 'happy'),
   'phonics.sounds': line('phonics.sounds', 'Tap a letter planet to hear its sound!', 'listening'),
   'phonics.blend': line('phonics.blend', 'Tap each sound, then slide the star across!', 'listening'),
   'phonics.spell': line('phonics.spell', 'Listen to the word, then tap or drag the letters!', 'listening'),
   'phonics.trace': line('phonics.trace', 'Pick a letter and trace it with your finger!', 'waving'),
-  'phonics.games': line('phonics.games', 'Game time! Pick a phonics game to play!', 'happy'),
+  'phonics.games': line('phonics.games', 'Pick a phonics game to play!', 'happy'),
   'phonics.allLearned': line('phonics.allLearned', 'Hooray! You learned every letter! You’re a space reader!', 'happy'),
   'phonics.blendTapFirst': line('phonics.blendTapFirst', 'Tap every sound box first, then slide the star!', 'try-again'),
   'phonics.blendFinishDrag': line('phonics.blendFinishDrag', 'Slide the star all the way to the end!', 'try-again'),
   'phonics.gentleTry': line('phonics.gentleTry', 'Nice try! Listen closely and try again!', 'try-again'),
 
   // ---- Counting ----
-  'counting.hub': line('counting.hub', 'Woof! Let’s count stars and rockets in space!', 'waving'),
+  'counting.hub': line('counting.hub', 'Let’s count stars and rockets in space!', 'waving'),
   'counting.bofurTap': line('counting.bofurTap', 'I’m Bofur! Pick a counting adventure!', 'happy'),
   'counting.count': line('counting.count', 'Tap each one and count with me!', 'listening'),
   'counting.howMany': line('counting.howMany', 'How many altogether? Tap the number!', 'thinking'),
@@ -85,7 +85,7 @@ export const BOFUR_LINES = {
   'counting.upTooFar': line('counting.upTooFar', 'A little too far! Tap Back and try a smaller jump!', 'try-again'),
 
   // ---- Space ----
-  'space.hub': line('space.hub', 'Woof! Ready to explore the solar system?', 'waving'),
+  'space.hub': line('space.hub', 'Ready to explore the solar system?', 'waving'),
   'space.bofurTap': line('space.bofurTap', 'I’m astronaut Bofur! Tap a space mission!', 'happy'),
   'space.build': line('space.build', 'Drag each planet onto its ring around the Sun!', 'listening'),
   'space.buildAgain': line('space.buildAgain', 'Let’s build the solar system again!', 'waving'),
@@ -102,7 +102,7 @@ export const BOFUR_LINES = {
   'space.stationEmpty': line('space.stationEmpty', 'You placed them all! Win more treasures in Space games!', 'try-again'),
 
   // ---- Colours ----
-  'colours.hub': line('colours.hub', 'Woof! Let’s splash and mix bright colours!', 'waving'),
+  'colours.hub': line('colours.hub', 'Let’s splash and mix bright colours!', 'waving'),
   'colours.bofurTap': line('colours.bofurTap', 'I’m Bofur! Let’s mix paints, tap rainbows, and draw!', 'happy'),
   'colours.mix': line('colours.mix', 'Pick two paints to mix in the bowl!', 'listening'),
   'colours.mixFull': line('colours.mixFull', 'That’s two paints! Tap one to take it out.', 'try-again'),
@@ -120,7 +120,7 @@ export const BOFUR_LINES = {
   'colours.rgb': line('colours.rgb', 'Slide Red, Green, and Blue to mix glowing light!', 'listening'),
 
   // ---- Shapes ----
-  'shapes.hub': line('shapes.hub', 'Woof! Let’s discover space shapes together!', 'waving'),
+  'shapes.hub': line('shapes.hub', 'Let’s discover space shapes together!', 'waving'),
   'shapes.bofurTap': line('shapes.bofurTap', 'I’m Bofur! Let’s count sides, build shapes, and solve puzzles!', 'happy'),
   'shapes.detSides': line('shapes.detSides', 'Tap every straight side and count with me!', 'listening'),
   'shapes.detCorners': line('shapes.detCorners', 'Tap every pointy corner to pop a sunny dot!', 'listening'),
@@ -139,7 +139,7 @@ export const BOFUR_LINES = {
   'shapes.cityReturned': line('shapes.cityReturned', 'Piece tucked back into your tray!', 'idle'),
 
   // ---- Memory (New Playable World) ----
-  'memory.hub': line('memory.hub', 'Woof! Flip the star cards and find matching pairs!', 'waving'),
+  'memory.hub': line('memory.hub', 'Flip the star cards and find matching pairs!', 'waving'),
   'memory.bofurTap': line('memory.bofurTap', 'I’m Bofur! Pick a card deck and test your space memory!', 'happy'),
   'memory.start': line('memory.start', 'Tap two star cards to find a match!', 'listening'),
   'memory.firstFlip': line('memory.firstFlip', 'Ooh! Now flip another card to find its twin!', 'thinking'),

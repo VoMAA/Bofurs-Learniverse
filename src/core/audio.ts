@@ -94,12 +94,27 @@ class AudioEngine {
   private bufferCache = new Map<string, AudioBuffer>();
   private inflightBuffers = new Map<string, Promise<AudioBuffer | null>>();
   private missingClips = new Set<string>();
+  private spokenIntros = new Set<string>();
   private speakSeq = 0;
   private resolveCurrentSpeech: ((completed: boolean) => void) | null = null;
   private ttsFallbackTimer = 0;
 
   constructor() {
     this.muted = storage.getMuted();
+  }
+
+  /**
+   * Returns true only the first time `key` is triggered in this app session,
+   * so Bofur explains each activity once without repeating tutorials every round/visit.
+   */
+  public shouldSpeakIntro(key: string): boolean {
+    if (this.spokenIntros.has(key)) return false;
+    this.spokenIntros.add(key);
+    return true;
+  }
+
+  public resetSessionIntros(): void {
+    this.spokenIntros.clear();
   }
 
   public getSpeakSeq(): number {
@@ -266,12 +281,12 @@ class AudioEngine {
       let startAt = now + 0.005;
       const prev = this.activeBlendNode;
       if (prev && prev.endTime > now) {
-        startAt = Math.max(startAt, Math.min(prev.endTime, prev.startTime + 0.17));
+        startAt = Math.max(startAt, Math.min(prev.endTime, prev.startTime + 0.22));
         try {
           prev.gain.gain.cancelScheduledValues(startAt);
           prev.gain.gain.setValueAtTime(1.0, startAt);
-          prev.gain.gain.linearRampToValueAtTime(0.0001, startAt + 0.032);
-          prev.src.stop(startAt + 0.036);
+          prev.gain.gain.linearRampToValueAtTime(0.0001, startAt + 0.04);
+          prev.src.stop(startAt + 0.045);
         } catch {
           // ignore already-stopped node
         }
@@ -378,7 +393,7 @@ class AudioEngine {
 
   public gentleTry(text: string, spoken?: string, opts?: SayOptions): Promise<boolean> {
     this.tryChime();
-    return this.sayText(text, 'try-again', { ...opts, id: 'gentle-try', spoken });
+    return this.sayText(text, 'try-again', { id: 'gentle-try', ...opts, spoken });
   }
 
   public repeatLast(): Promise<boolean> {

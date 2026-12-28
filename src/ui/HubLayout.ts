@@ -147,6 +147,6 @@ export function createWorldHub(opts: WorldHubOptions): HTMLElement {
   });
 
   wrap.append(head, grid);
-  audio.sayId(opts.greetingId);
+  void audio.sayId(opts.greetingId, { silentBubbleOnly: true });
   return wrap;
 }
