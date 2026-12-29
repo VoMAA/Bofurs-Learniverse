@@ -7,9 +7,7 @@
 import { audio } from '../core/audio';
 import { burstElement, popElement } from '../core/feedback';
 import { router, type WorldId } from '../core/router';
-import { storage } from '../core/storage';
 import { randInt, shuffle } from '../core/utils';
-import { getAsset } from '../data/assets';
 
 export interface TopBarOptions {
   world: WorldId;
@@ -29,19 +27,21 @@ export interface GateChallenge {
 }
 
 export function makeMultiplicationGate(): GateChallenge {
-  const a = randInt(4, 9);
-  const b = randInt(4, 9);
+  const a = randInt(2, 5);
+  const b = randInt(2, 5);
   const answer = a * b;
   const candidates = shuffle([
     answer + a,
     answer - a,
     answer + b,
     answer - b,
+    answer + 1,
+    answer - 1,
     answer + 2,
-    answer - 2,
-    answer + 6,
-    answer - 6,
-  ]).filter((n) => n > 4 && n !== answer);
+    answer + 3,
+    answer + 4,
+    answer + 5,
+  ]).filter((n) => n >= 2 && n !== answer);
   const wrong: number[] = [];
   for (const c of candidates) {
     if (!wrong.includes(c) && wrong.length < 3) wrong.push(c);
@@ -53,8 +53,7 @@ export function openParentalGate(onPass: () => void): void {
   const existing = document.getElementById('parental-gate');
   if (existing) existing.remove();
 
-  const TOTAL_STEPS = 2;
-  let step = 1;
+  const { a, b, answer, choices } = makeMultiplicationGate();
 
   const backdrop = document.createElement('div');
   backdrop.id = 'parental-gate';
@@ -68,12 +67,33 @@ export function openParentalGate(onPass: () => void): void {
 
   const title = document.createElement('h2');
   title.className = 'gate-title';
+  title.textContent = '🔒 GROWN-UPS CHECK';
 
   const prompt = document.createElement('p');
   prompt.className = 'gate-prompt';
+  prompt.textContent = `What is ${a} × ${b}?`;
 
   const row = document.createElement('div');
   row.className = 'gate-choices';
+
+  choices.forEach((n) => {
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'toy-pill toy-pill--sunny';
+    btn.textContent = String(n);
+    btn.addEventListener('click', () => {
+      popElement(btn);
+      if (n === answer) {
+        audio.happyChime();
+        backdrop.remove();
+        onPass();
+      } else {
+        audio.tryChime();
+        backdrop.remove();
+      }
+    });
+    row.appendChild(btn);
+  });
 
   const cancel = document.createElement('button');
   cancel.type = 'button';
@@ -84,37 +104,6 @@ export function openParentalGate(onPass: () => void): void {
     backdrop.remove();
   });
 
-  const renderStep = () => {
-    const { a, b, answer, choices } = makeMultiplicationGate();
-    title.textContent = `🔒 GROWN-UPS CHECK (${step}/${TOTAL_STEPS})`;
-    prompt.textContent = `What is ${a} × ${b}?`;
-    row.innerHTML = '';
-    choices.forEach((n) => {
-      const btn = document.createElement('button');
-      btn.type = 'button';
-      btn.className = 'toy-pill toy-pill--sunny';
-      btn.textContent = String(n);
-      btn.addEventListener('click', () => {
-        popElement(btn);
-        if (n === answer) {
-          audio.happyChime();
-          if (step < TOTAL_STEPS) {
-            step += 1;
-            renderStep();
-          } else {
-            backdrop.remove();
-            onPass();
-          }
-        } else {
-          audio.tryChime();
-          backdrop.remove();
-        }
-      });
-      row.appendChild(btn);
-    });
-  };
-
-  renderStep();
   box.append(title, prompt, row, cancel);
   backdrop.appendChild(box);
   backdrop.addEventListener('click', (ev) => {
@@ -124,8 +113,9 @@ export function openParentalGate(onPass: () => void): void {
 }
 
 export function createTopBar(opts: TopBarOptions): HTMLElement {
+  const isSubActivity = !opts.hideBack && (opts.backLabel ?? 'HOME') !== 'HOME';
   const bar = document.createElement('header');
-  bar.className = `top-bar${opts.world === 'home' ? ' top-bar--home' : ''}`;
+  bar.className = `top-bar${opts.world === 'home' ? ' top-bar--home' : ''}${isSubActivity ? ' top-bar--sub' : ''}`;
 
   const left = document.createElement('div');
   left.className = 'top-bar-left';
@@ -209,25 +199,15 @@ export function createTopBar(opts: TopBarOptions): HTMLElement {
   opts.signal.addEventListener('abort', unsubMute);
   right.appendChild(soundBtn);
 
-  // Parental-gated GROWN-UPS button showing active daycare Space Cubby emblem so teachers & kids see whose turn it is
+  // Parental-gated GROWN-UPS button (quiet navy lock utility so pre-readers don't mistake it for a game)
   if (!opts.hideGrownups) {
     const guBtn = document.createElement('button');
     guBtn.type = 'button';
-    guBtn.className = 'toy-pill toy-pill--navy top-utility-btn top-cubby-btn';
-    const syncCubbyPill = () => {
-      const cubby = storage.getActiveCubby();
-      const custom = storage.getCustomTraceName();
-      const badgeAsset = getAsset(cubby.icon);
-      const label = custom ? custom.toUpperCase() : cubby.isFreePlay ? 'CLASS' : cubby.label.toUpperCase();
-      guBtn.innerHTML =
-        `<img class="top-cubby-icon" src="${badgeAsset.path}" alt="" draggable="false">` +
-        `<span class="top-cubby-lock" aria-hidden="true">🔒</span>` +
-        `<span class="top-cubby-name">${label}</span>`;
-      guBtn.setAttribute('aria-label', `Grown-ups settings and cubbies (active cubby: ${cubby.label})`);
-    };
-    syncCubbyPill();
-    const unsubCubby = storage.onCubbyChange(syncCubbyPill);
-    opts.signal.addEventListener('abort', unsubCubby);
+    guBtn.className = 'toy-pill toy-pill--navy top-utility-btn top-grownups-btn';
+    guBtn.innerHTML =
+      '<span class="top-grownups-lock" aria-hidden="true">🔒</span>' +
+      '<span class="top-grownups-label">GROWN-UPS</span>';
+    guBtn.setAttribute('aria-label', 'Grown-ups progress and settings');
     guBtn.addEventListener(
       'click',
       () => {

@@ -368,11 +368,13 @@ describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
     expect('sun_earth_moon' in ALL_SKILLS).toBe(false);
   });
 
-  it('generates adult-level multiplication parental gate with 4 unique choices', () => {
-    for (let i = 0; i < 20; i++) {
+  it('generates simple single-question multiplication parental gate (2..5 × 2..5) with 4 unique choices', () => {
+    for (let i = 0; i < 40; i++) {
       const g = makeMultiplicationGate();
-      expect(g.a).toBeGreaterThanOrEqual(4);
-      expect(g.b).toBeGreaterThanOrEqual(4);
+      expect(g.a).toBeGreaterThanOrEqual(2);
+      expect(g.a).toBeLessThanOrEqual(5);
+      expect(g.b).toBeGreaterThanOrEqual(2);
+      expect(g.b).toBeLessThanOrEqual(5);
       expect(g.answer).toBe(g.a * g.b);
       expect(g.choices).toHaveLength(4);
       expect(new Set(g.choices).size).toBe(4);

@@ -243,3 +243,11 @@ Executed 5 full passes with parallel `4–5 Year Old Child UX Judge` + `Canadian
 - **Serialized Connected-Phonation WebAudio Scheduler (`src/core/audio.ts`, `PhonicsWorld.ts`):** Replaced the asynchronous `220ms` hard-chop `playBlendPhoneme` path with `playWordBlendToken` + `playWordBlendComplete` on a monotonic WebAudio hardware timeline — eliminating microtask chord overlaps on fast swipes, keeping word-final codas intact (`-t, -p, -k, -d, -g, -b`), crossfading smooth connected-phonation glides, and syncing Bofur's happy word reveal directly to token `3`.
 - **Verification:** `npm run typecheck` (`0` errors) · `npm test` (**`31 / 31`** tests passing) · `ffprobe` (**`897 / 897`** Voice E MP3s, `0` missing, `0` orphans, `0.264s–8.640s`, `13 MB` audio / `20 MB` `dist`) · `npm run android:sync` synced.
 
+---
+
+## `GROWN-UPS` TopBar Label & Single Simple Multiplication Gate (Dec 29, 2026 — `PASS`)
+
+- Restored the top-right `TopBar` utility button back from active cubby name (`"ROVER"`, `"ROCKET"`, etc.) to `🔒 GROWN-UPS` while keeping Daycare Space Cubbies intact inside `#grownups`. On narrow portrait phones (`<= 600px`), `🔒 GROWN-UPS` stays visible in full on `#home` and all 6 World Hubs, collapsing to `🔒` only on 4-button sub-activity headers (`.top-bar--sub`).
+- Simplified `openParentalGate()` from a 2-step `4..9 × 4..9` check to **1 single `2..5 × 2..5` multiplication question** with `88px` bold answer pills (`>= 28px` prompt and numerals), preserving the one-time `router.grantGrownupsAccess()` route token.
+- **Verification:** `npm run typecheck` (`0` errors) · `npm test` (**`31 / 31`** passing) · Browser QA at `1280×800` (modal title `🔒 GROWN-UPS CHECK`, `What is 4 × 5?`, 4 × `88px` pills, 1-click unlock to `#grownups`, `#home` stayed `🔒 GROWN-UPS` with `"Rover"` active) and `390×844` (`right = 384px <= 390px` across `#home`, all 6 World Hubs, and compact `🔒` on `#counting/bonds`).
+
