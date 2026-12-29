@@ -3,7 +3,14 @@ import { join } from 'node:path';
 import { describe, expect, it } from 'vitest';
 import { ASSETS, getPendingFlowAssets } from '../src/data/assets';
 import { BOFUR_LINES, POSE_ASSET_MAP, type BofurPose } from '../src/data/bofurVoice';
-import { PUCK_CLIPS, puckClipUrl, resolvePuckClipSequence } from '../src/data/puckCatalog';
+import {
+  PUCK_CLIPS,
+  puckClipUrl,
+  resolvePuckClipSequence,
+  STYLE_BOFUR_BLEND,
+  STYLE_BOFUR_ROUND_O,
+} from '../src/data/puckCatalog';
+import { PHONICS_BLEND_TIMINGS } from '../src/data/phonicsBlendTimings';
 import {
   ALPHABET_ORDER,
   DEFAULT_TRACE_WORDS,
@@ -697,6 +704,41 @@ describe('Asset Registry & Bofur Voice Catalog', () => {
       const seq = resolvePuckClipSequence(phrase, lineId);
       expect(seq, `expected single Voice E clip for "${phrase}" (${lineId ?? 'exact'})`).toHaveLength(1);
       expect(ids.has(seq![0]), `unknown clip id ${seq![0]} for "${phrase}"`).toBe(true);
+    }
+  });
+
+  it('provides 4 strictly ordered coarticulated cue timings and rounded Canadian short-o styles for all 52 Blend It CVC words', () => {
+    const clipById = new Map(PUCK_CLIPS.map((c) => [c.id, c]));
+    expect(Object.keys(PHONICS_BLEND_TIMINGS)).toHaveLength(PHONICS_WORDS.length);
+
+    for (const w of PHONICS_WORDS) {
+      const blendClip = clipById.get(`ph-blend-${w.word}`);
+      expect(blendClip, `missing ph-blend-${w.word} in PUCK_CLIPS`).toBeDefined();
+      expect(blendClip!.style).toBe(STYLE_BOFUR_BLEND);
+
+      const timings = PHONICS_BLEND_TIMINGS[w.word];
+      expect(timings, `missing PHONICS_BLEND_TIMINGS for ${w.word}`).toBeDefined();
+      expect(timings).toHaveLength(4);
+
+      let prevEnd = 0;
+      timings.forEach(([start, end], idx) => {
+        expect(start, `${w.word}[${idx}] start < prevEnd`).toBeGreaterThanOrEqual(prevEnd);
+        expect(end, `${w.word}[${idx}] end <= start`).toBeGreaterThan(start);
+        const dur = end - start;
+        if (idx < 3) {
+          expect(dur, `${w.word} phoneme[${idx}] dur=${dur}`).toBeGreaterThanOrEqual(0.04);
+          expect(dur, `${w.word} phoneme[${idx}] dur=${dur}`).toBeLessThanOrEqual(1.1);
+        } else {
+          expect(dur, `${w.word} word[3] dur=${dur}`).toBeGreaterThanOrEqual(0.24);
+          expect(dur, `${w.word} word[3] dur=${dur}`).toBeLessThanOrEqual(1.3);
+        }
+        prevEnd = end;
+      });
+
+      if (w.sounds[1] === 'o') {
+        expect(clipById.get(`ph-w-${w.word}`)?.style).toBe(STYLE_BOFUR_ROUND_O);
+        expect(clipById.get(`ph-first-ask-${w.word}`)?.style).toBe(STYLE_BOFUR_ROUND_O);
+      }
     }
   });
 });

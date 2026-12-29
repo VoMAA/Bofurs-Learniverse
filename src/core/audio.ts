@@ -17,10 +17,18 @@ import {
   type BofurPose,
 } from '../data/bofurVoice';
 import { PUCK_CLIPS, puckClipUrl, resolvePuckClipSequence } from '../data/puckCatalog';
+import { PHONICS_BLEND_TIMINGS } from '../data/phonicsBlendTimings';
 import { storage } from './storage';
 
 type SpeechListener = (line: BofurLine) => void;
 type MuteListener = (muted: boolean) => void;
+
+interface ScheduledBlendNode {
+  src: AudioBufferSourceNode;
+  gain: GainNode;
+  startTime: number;
+  endTime: number;
+}
 
 const CHIME_SCALE = [523.25, 587.33, 659.25, 783.99, 880.0, 1046.5];
 const COLOUR_SCALE = [523.25, 587.33, 659.25, 698.46, 783.99, 880.0, 1046.5];
@@ -90,7 +98,12 @@ class AudioEngine {
   private muteListeners = new Set<MuteListener>();
   private activeAudio: HTMLAudioElement | null = null;
   private activeSources: AudioBufferSourceNode[] = [];
-  private activeBlendNode: { src: AudioBufferSourceNode; gain: GainNode; startTime: number; endTime: number } | null = null;
+  private activeBlendNodes: ScheduledBlendNode[] = [];
+  private blendChain: Promise<void> = Promise.resolve();
+  private blendSessionId = 0;
+  private resolveBlendComplete: ((completed: boolean) => void) | null = null;
+  private blendBubbleTimer = 0;
+  private blendCompleteTimer = 0;
   private bufferCache = new Map<string, AudioBuffer>();
   private inflightBuffers = new Map<string, Promise<AudioBuffer | null>>();
   private missingClips = new Set<string>();
@@ -251,19 +264,123 @@ class AudioEngine {
     }
   }
 
+  private pruneEndedBlendNodes(now: number): void {
+    this.activeBlendNodes = this.activeBlendNodes.filter((n) => n.endTime > now + 0.005);
+  }
+
+  private scheduleBlendSlice(
+    ctx: AudioContext,
+    buf: AudioBuffer,
+    segStart: number,
+    segEnd: number,
+    isFinalWord = false,
+  ): ScheduledBlendNode | null {
+    const now = ctx.currentTime;
+    this.pruneEndedBlendNodes(now);
+    const segDur = Math.max(0.045, Math.min(buf.duration - segStart, segEnd - segStart));
+    const prev = this.activeBlendNodes[this.activeBlendNodes.length - 1] ?? null;
+
+    let startAt = now + 0.005;
+    if (prev && prev.endTime > now + 0.01) {
+      if (isFinalWord) {
+        // Never chop the 3rd phoneme (coda); leave a natural studio breath before the blended word
+        const wordGap = storage.getVoiceSpeed() === 'slow' ? 0.17 : 0.115;
+        startAt = Math.max(startAt, prev.endTime + wordGap);
+      } else {
+        // Connected-phonation glide cap so fast swipes flow smoothly across all 3 sounds without lag
+        const maxHold = storage.getVoiceSpeed() === 'slow' ? 0.36 : 0.27;
+        const prevCapEnd = Math.min(prev.endTime, prev.startTime + maxHold);
+        startAt = Math.max(startAt, prevCapEnd - 0.020);
+        const fadeStart = Math.max(prev.startTime + 0.012, startAt);
+        if (fadeStart < prev.endTime) {
+          try {
+            prev.gain.gain.cancelScheduledValues(fadeStart);
+            prev.gain.gain.setValueAtTime(1.0, fadeStart);
+            prev.gain.gain.linearRampToValueAtTime(0.0001, fadeStart + 0.028);
+            prev.src.stop(fadeStart + 0.032);
+            prev.endTime = fadeStart + 0.024;
+          } catch {
+            // ignore already-stopped node
+          }
+        }
+      }
+    }
+
+    try {
+      const src = ctx.createBufferSource();
+      const gain = ctx.createGain();
+      src.buffer = buf;
+      src.playbackRate.value = 1.0;
+      const attackEnd = startAt + 0.007;
+      const releaseStart = Math.max(attackEnd + 0.005, startAt + segDur - 0.016);
+      const endAt = startAt + segDur;
+      gain.gain.setValueAtTime(0.0001, startAt);
+      gain.gain.linearRampToValueAtTime(1.0, attackEnd);
+      gain.gain.setValueAtTime(1.0, releaseStart);
+      gain.gain.linearRampToValueAtTime(0.0001, endAt);
+      src.connect(gain);
+      gain.connect(ctx.destination);
+      src.start(startAt, segStart, segDur);
+      const scheduled: ScheduledBlendNode = { src, gain, startTime: startAt, endTime: endAt };
+      this.activeBlendNodes.push(scheduled);
+      return scheduled;
+    } catch {
+      return null;
+    }
+  }
+
+  public resetBlendSession(softFade = true): void {
+    this.blendSessionId += 1;
+    window.clearTimeout(this.blendBubbleTimer);
+    window.clearTimeout(this.blendCompleteTimer);
+    this.blendBubbleTimer = 0;
+    this.blendCompleteTimer = 0;
+    const pendingResolve = this.resolveBlendComplete;
+    this.resolveBlendComplete = null;
+    if (pendingResolve) pendingResolve(false);
+
+    const ctx = this.ctx;
+    const now = ctx ? ctx.currentTime : 0;
+    for (const node of this.activeBlendNodes) {
+      try {
+        if (softFade && ctx && node.endTime > now) {
+          const t = Math.max(now, node.startTime + 0.008);
+          node.gain.gain.cancelScheduledValues(t);
+          node.gain.gain.setValueAtTime(1.0, t);
+          node.gain.gain.linearRampToValueAtTime(0.0001, t + 0.024);
+          node.src.stop(t + 0.028);
+        } else {
+          node.src.stop();
+          node.src.disconnect();
+        }
+      } catch {
+        // ignore
+      }
+    }
+    this.activeBlendNodes = [];
+  }
+
   /**
-   * Smooth, non-preemptive phoneme playback for Phonics Blend It slider:
-   * - Cancels any background intro tutorial speech on first scrub without altering lastLine
-   * - Lets the previous phoneme ring at least 170ms with a smooth 30ms cross-fade so fast scrubbing
-   *   plays all 3 distinct phonemes cleanly without clicks or clipped consonants
+   * Coarticulated, serialized phoneme playback for Phonics Blend It:
+   * - Slices token 0/1/2 directly from the word's single-take Voice E `ph-blend-<word>.mp3`
+   *   so onset, short vowel (including rounded Canadian short-o), and word-final coda
+   *   coarticulate naturally with zero schwa shout or simultaneous microtask overlap.
    */
-  public playBlendPhoneme(clipId: string, bubbleText?: string): void {
+  public playWordBlendToken(
+    word: string,
+    tokenIdx: 0 | 1 | 2,
+    bubbleText?: string,
+    opts?: { interruptQueue?: boolean; fallbackLetter?: string },
+  ): void {
+    if (opts?.interruptQueue) {
+      this.resetBlendSession(true);
+    }
     if (bubbleText) {
       this.speechListeners.forEach((fn) => fn(makeDynamicLine('blend-phoneme', bubbleText, 'listening', bubbleText)));
     }
     if (this.muted) return;
 
-    // Quietly stop any long intro line without touching lastLine
+    // Quietly stop any background tutorial line without altering lastLine
     if (this.activeAudio || this.activeSources.length) {
       this.speakSeq += 1;
       this.settleCurrentSpeech(false);
@@ -272,44 +389,146 @@ class AudioEngine {
 
     const ctx = this.ensureAudio();
     if (!ctx) return;
-    void this.loadAudioBuffer(clipId, ctx).then((buf) => {
-      if (!buf || this.muted) return;
-      if (ctx.state === 'suspended') {
-        void ctx.resume().catch(() => {});
-      }
-      const now = ctx.currentTime;
-      let startAt = now + 0.005;
-      const prev = this.activeBlendNode;
-      if (prev && prev.endTime > now) {
-        startAt = Math.max(startAt, Math.min(prev.endTime, prev.startTime + 0.22));
-        try {
-          prev.gain.gain.cancelScheduledValues(startAt);
-          prev.gain.gain.setValueAtTime(1.0, startAt);
-          prev.gain.gain.linearRampToValueAtTime(0.0001, startAt + 0.04);
-          prev.src.stop(startAt + 0.045);
-        } catch {
-          // ignore already-stopped node
+    const sessionId = this.blendSessionId;
+    const timing = PHONICS_BLEND_TIMINGS[word]?.[tokenIdx];
+
+    this.blendChain = this.blendChain
+      .then(async () => {
+        if (this.muted || sessionId !== this.blendSessionId) return;
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
         }
-      }
-      try {
-        const src = ctx.createBufferSource();
-        const gain = ctx.createGain();
-        src.buffer = buf;
-        src.playbackRate.value = 1.0;
-        gain.gain.setValueAtTime(1.0, startAt);
-        src.connect(gain);
-        gain.connect(ctx.destination);
-        src.start(startAt);
-        this.activeBlendNode = { src, gain, startTime: startAt, endTime: startAt + buf.duration };
-      } catch {
-        // ignore WebAudio scheduling errors
-      }
+        const blendBuf = timing ? await this.loadAudioBuffer(`ph-blend-${word}`, ctx) : null;
+        if (this.muted || sessionId !== this.blendSessionId) return;
+        if (blendBuf && timing) {
+          this.scheduleBlendSlice(ctx, blendBuf, timing[0], timing[1], false);
+          return;
+        }
+        const fbId = opts?.fallbackLetter ? `ph-snd-${opts.fallbackLetter}` : null;
+        const fbBuf = fbId ? await this.loadAudioBuffer(fbId, ctx) : null;
+        if (fbBuf && !this.muted && sessionId === this.blendSessionId) {
+          this.scheduleBlendSlice(ctx, fbBuf, 0, fbBuf.duration, false);
+        }
+      })
+      .catch(() => {});
+  }
+
+  /**
+   * Queues the blended word (token 3 of `ph-blend-<word>.mp3`) directly on the WebAudio
+   * hardware timeline right after the 3rd phoneme finishes, syncing Bofur's happy pose
+   * and resolving `true` when the blended word finishes speaking.
+   */
+  public playWordBlendComplete(word: string, bubbleText: string): Promise<boolean> {
+    const happyLine = makeDynamicLine(`ph-w-${word}`, bubbleText, 'happy', `${word}!`);
+    this.lastLine = happyLine;
+    if (this.muted) {
+      this.speechListeners.forEach((fn) => fn(happyLine));
+      return Promise.resolve(true);
+    }
+
+    if (this.activeAudio || this.activeSources.length) {
+      this.speakSeq += 1;
+      this.settleCurrentSpeech(false);
+      this.stopActiveClipPlayback();
+    }
+
+    const ctx = this.ensureAudio();
+    const timing = PHONICS_BLEND_TIMINGS[word]?.[3];
+    if (!ctx || !timing) {
+      return this.sayText(`${word}!`, 'happy', { id: `ph-w-${word}`, bubbleText });
+    }
+
+    const sessionId = this.blendSessionId;
+    return new Promise<boolean>((resolve) => {
+      let settled = false;
+      const finish = (ok: boolean) => {
+        if (settled) return;
+        settled = true;
+        if (this.resolveBlendComplete === finish) {
+          this.resolveBlendComplete = null;
+        }
+        window.clearTimeout(this.blendBubbleTimer);
+        window.clearTimeout(this.blendCompleteTimer);
+        resolve(ok && sessionId === this.blendSessionId);
+      };
+      this.resolveBlendComplete = finish;
+
+      this.blendChain = this.blendChain
+        .then(async () => {
+          if (this.muted || sessionId !== this.blendSessionId) {
+            finish(false);
+            return;
+          }
+          if (ctx.state === 'suspended') {
+            await ctx.resume().catch(() => {});
+          }
+          const blendBuf = await this.loadAudioBuffer(`ph-blend-${word}`, ctx);
+          if (this.muted || sessionId !== this.blendSessionId) {
+            finish(false);
+            return;
+          }
+          if (!blendBuf || ctx.state !== 'running') {
+            this.resolveBlendComplete = null;
+            const ok = await this.sayText(`${word}!`, 'happy', { id: `ph-w-${word}`, bubbleText });
+            finish(ok);
+            return;
+          }
+
+          const node = this.scheduleBlendSlice(ctx, blendBuf, timing[0], timing[1], true);
+          if (!node) {
+            finish(true);
+            return;
+          }
+          const now = ctx.currentTime;
+          const bubbleDelayMs = Math.max(0, Math.round((node.startTime - now) * 1000));
+          const endDelayMs = Math.max(60, Math.ceil((node.endTime - now) * 1000) + 80);
+
+          this.blendBubbleTimer = window.setTimeout(() => {
+            if (sessionId === this.blendSessionId) {
+              this.speechListeners.forEach((fn) => fn(happyLine));
+            }
+          }, bubbleDelayMs);
+
+          this.blendCompleteTimer = window.setTimeout(() => finish(true), endDelayMs + 350);
+          node.src.onended = () => finish(true);
+        })
+        .catch(() => finish(false));
     });
   }
 
+  public playBlendPhoneme(clipId: string, bubbleText?: string): void {
+    if (bubbleText) {
+      this.speechListeners.forEach((fn) => fn(makeDynamicLine('blend-phoneme', bubbleText, 'listening', bubbleText)));
+    }
+    if (this.muted) return;
+
+    if (this.activeAudio || this.activeSources.length) {
+      this.speakSeq += 1;
+      this.settleCurrentSpeech(false);
+      this.stopActiveClipPlayback();
+    }
+
+    const ctx = this.ensureAudio();
+    if (!ctx) return;
+    const sessionId = this.blendSessionId;
+    this.blendChain = this.blendChain
+      .then(async () => {
+        if (this.muted || sessionId !== this.blendSessionId) return;
+        if (ctx.state === 'suspended') {
+          await ctx.resume().catch(() => {});
+        }
+        const buf = await this.loadAudioBuffer(clipId, ctx);
+        if (buf && !this.muted && sessionId === this.blendSessionId) {
+          this.scheduleBlendSlice(ctx, buf, 0, buf.duration, false);
+        }
+      })
+      .catch(() => {});
+  }
+
   public getBlendRemainingMs(): number {
-    if (!this.ctx || !this.activeBlendNode) return 0;
-    const remSec = this.activeBlendNode.endTime - this.ctx.currentTime;
+    if (!this.ctx || !this.activeBlendNodes.length) return 0;
+    const last = this.activeBlendNodes[this.activeBlendNodes.length - 1];
+    const remSec = last.endTime - this.ctx.currentTime;
     return remSec > 0 ? Math.ceil(remSec * 1000) + 45 : 0;
   }
 
@@ -337,15 +556,7 @@ class AudioEngine {
   }
 
   private stopBlendPhoneme(): void {
-    if (this.activeBlendNode) {
-      try {
-        this.activeBlendNode.src.stop();
-        this.activeBlendNode.src.disconnect();
-      } catch {
-        // ignore
-      }
-      this.activeBlendNode = null;
-    }
+    this.resetBlendSession(false);
   }
 
   private settleCurrentSpeech(completed = false): void {

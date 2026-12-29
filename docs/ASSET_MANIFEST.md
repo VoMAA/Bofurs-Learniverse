@@ -449,7 +449,7 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 | `train` | Train | `public/assets/colouring/train.png` |
 
 ## Overhaul Art & Completed Voice Pack
-- **Voice Design (`gemini-3.8-flash-tts`):** **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** — **821 / 821 single-take studio clips live (`100%` complete, `0` pending, `0` multi-clip stitching, `11 MB` bundle)** with unified character-locked `STYLE_BOFUR` puppy register across all words/letters/numbers/colours/shapes/planets, 26 carrier-anchored pure phonemes (`-20.5 LUFS` unvoiced / `-16.5 LUFS` voiced), session-gated tutorial prompts (`shouldSpeakIntro`), silenced creative/sandbox/per-tap vocal chatter, and dubbed 1080p intro video (zero model mixing).
+- **Voice Design (`gemini-3.8-flash-tts`):** **Voice E (`Bofur Peppy Explorer — Lively Male Pup`, `voice_eeazq2ac1vy4`)** — **897 / 897 single-take studio clips live (`100%` complete, `0` pending, `0` multi-clip stitching, `13 MB` bundle)** with unified character-locked `STYLE_BOFUR` puppy register, rounded Canadian short-`o` (`STYLE_BOFUR_ROUND_O`) across all short-`o` words, 52 single-take 4-token coarticulated `ph-blend-<word>.mp3` `Blend It` packs (`PHONICS_BLEND_TIMINGS`), 26 zero-schwa pure phonemes, session-gated tutorial prompts (`shouldSpeakIntro`), silenced creative/sandbox/per-tap vocal chatter, and dubbed 1080p intro video (zero model mixing).
 - **Flow Replacements:** Copy-paste prompts documented in [`docs/FLOW_OVERHAUL_PROMPTS.md`](./FLOW_OVERHAUL_PROMPTS.md).
 
 ---
@@ -464,7 +464,7 @@ Every single line Bofur speaks across **Home**, **Phonics**, **Counting**, **Spa
 | Batch 3 — Activity Sprites & Card Back | 7 | `public/assets/{counting,space,memory}/` | 7 | 0 *(unbroken `card-back.webp` upgraded Dec 22)* |
 | Optional Intro Video | 1 | `public/assets/video/` | 1 | 0 *(`1920×1080`, `5.8s`, `2.8 MB`, Voice E dubbed)* |
 | Part B — Play Store & Android Launch Art | 5 | `store-assets/` + `android/.../res/` | 5 | 0 |
-| Part C — Bofur Offline Voice E Pack | 821 | `public/assets/audio/bofur/` | 821 | 0 *(`100%` single-take zero-stitch `STYLE_BOFUR` pack + 26 carrier-anchored pure phonemes, `11 MB`)* |
+| Part C — Bofur Offline Voice E Pack | 897 | `public/assets/audio/bofur/` | 897 | 0 *(`100%` single-take zero-stitch Voice E pack + 52 coarticulated `Blend It` packs + 26 pure phonemes, `13 MB`)* |
 | Part D — Bonus Polish Wave (5 Space Hub + 6 Colours Props) | 11 | `public/assets/{hubs,colours}/` | 11 | 0 *(1 space hub icon retired)* |
 | Part E — Storybook Colouring Book Pages | 8 | `public/assets/colouring/` | 8 | 0 *(replaced 12 Pastelki pages)* |
 | Part F — Play Store Screenshots (7 Phone + 7 Tablet) | 14 | `store-assets/screenshots/` | 14 | 0 *(`1080×1920` phone + `1920×1200` tablet)* |

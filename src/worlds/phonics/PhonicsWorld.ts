@@ -446,10 +446,23 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
   let activePointerId: number | null = null;
   let done = false;
   let blendNextTimer = 0;
-  signal.addEventListener('abort', () => window.clearTimeout(blendNextTimer), { once: true });
+  const pickNextWord = () => {
+    const pool = getWordPool();
+    const others = pool.filter((x) => x.word !== currentWord.word);
+    return pick(others.length ? others : pool);
+  };
+  signal.addEventListener(
+    'abort',
+    () => {
+      window.clearTimeout(blendNextTimer);
+      audio.resetBlendSession(false);
+    },
+    { once: true },
+  );
 
   const drawRound = () => {
     window.clearTimeout(blendNextTimer);
+    audio.resetBlendSession(false);
     main.innerHTML = '';
     crossed = [false, false, false];
     sweepPos = 0;
@@ -457,7 +470,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
     activePointerId = null;
 
     const w = currentWord;
-    audio.preloadClips([...w.sounds.map((s) => `ph-snd-${s}`), `ph-w-${w.word}`]);
+    audio.preloadClips([`ph-blend-${w.word}`, `ph-w-${w.word}`, ...w.sounds.map((s) => `ph-snd-${s}`)]);
 
     const hero = document.createElement('button');
     hero.type = 'button';
@@ -487,7 +500,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
     star.textContent = '★';
     track.append(fill, chevrons, star);
 
-    const thresholds = [0.12, 0.44, 0.74];
+    const thresholds = [0.10, 0.42, 0.74];
 
     const applySweep = (p: number, speakPhonemes = false) => {
       sweepPos = Math.max(0, Math.min(1, p));
@@ -501,7 +514,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
           popElement(b);
           if (speakPhonemes) {
             const s = w.sounds[i];
-            audio.playBlendPhoneme(`ph-snd-${s}`, `${s}!`);
+            audio.playWordBlendToken(w.word, i as 0 | 1 | 2, `${s}!`, { fallbackLetter: s });
           }
         }
         if (sweepPos < thresholds[i] - 0.14) crossed[i] = false;
@@ -521,16 +534,17 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       window.clearTimeout(blendNextTimer);
       blendNextTimer = window.setTimeout(() => {
         if (!signal.aborted) {
-          currentWord = pick(getWordPool());
+          currentWord = pickNextWord();
           drawRound();
         }
       }, prefersReducedMotion() ? 1600 : 2200);
     };
 
+    const wordBubble = `${w.word.toUpperCase()}! ${w.hint}`;
     const sayWord = () =>
       audio.sayText(`${w.word}!`, 'happy', {
         id: `ph-w-${w.word}`,
-        bubbleText: `${w.word.toUpperCase()}! ${w.hint}`,
+        bubbleText: wordBubble,
       });
 
     hero.addEventListener(
@@ -557,18 +571,14 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       hero.classList.add('is-ready-replay');
       burstElement(boxesRow, 20);
       window.clearTimeout(blendNextTimer);
-      const waitMs = audio.getBlendRemainingMs();
-      blendNextTimer = window.setTimeout(() => {
-        if (signal.aborted) return;
-        void sayWord().then((completed) => {
-          if (!completed || signal.aborted) return;
-          audio.celebrateChime();
-          scheduleNextWord();
-        });
-      }, waitMs);
+      void audio.playWordBlendComplete(w.word, wordBubble).then((completed) => {
+        if (!completed || signal.aborted) return;
+        audio.celebrateChime();
+        scheduleNextWord();
+      });
     };
 
-    w.sounds.forEach((s) => {
+    w.sounds.forEach((s, idx) => {
       const b = document.createElement('button');
       b.type = 'button';
       b.className = 'sound-box';
@@ -580,9 +590,9 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
           audio.ensureAudio();
           popElement(b);
           b.classList.add('is-said');
-          void audio.sayText(`${PHONICS_LETTERS[s].sound}!`, 'listening', {
-            id: `ph-snd-${s}`,
-            bubbleText: `${s}!`,
+          audio.playWordBlendToken(w.word, idx as 0 | 1 | 2, `${s}!`, {
+            interruptQueue: true,
+            fallbackLetter: s,
           });
         },
         { signal },
@@ -601,11 +611,13 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       (ev: PointerEvent) => {
         if (done || activePointerId !== null) return;
         audio.ensureAudio();
+        audio.resetBlendSession(true);
         ev.preventDefault();
         activePointerId = ev.pointerId;
         track.classList.add('is-sweeping');
         try { track.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
         applySweep(posFromClient(ev.clientX), true);
+        if (sweepPos >= 0.92) complete();
       },
       { signal },
     );
@@ -617,7 +629,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
         ev.preventDefault();
         applySweep(posFromClient(ev.clientX), true);
         // Holding the star at the far end finishes the blend without needing to lift.
-        if (sweepPos >= 0.9) complete();
+        if (sweepPos >= 0.92) complete();
       },
       { signal },
     );
@@ -628,12 +640,16 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
       activePointerId = null;
       track.classList.remove('is-sweeping');
       if (cancelled) {
-        if (!done) resetSweep();
+        if (!done) {
+          audio.resetBlendSession(true);
+          resetSweep();
+        }
         return;
       }
       // All 3 sounds heard (3rd box crossed) counts as a finished blend.
       if (crossed[2] || sweepPos >= thresholds[2]) complete();
       else if (!done) {
+        audio.resetBlendSession(true);
         resetSweep();
         audio.tryChime();
         void audio.sayId('phonics.blendFinishDrag', { silentBubbleOnly: true });
@@ -665,7 +681,7 @@ function renderBlend(stage: HTMLElement, signal: AbortSignal): void {
     newBtn.type = 'button';
     newBtn.className = 'toy-pill toy-pill--sunny toy-pill--action';
     newBtn.textContent = 'NEW WORD';
-    newBtn.addEventListener('click', () => { popElement(newBtn); audio.happyChime(); currentWord = pick(getWordPool()); drawRound(); }, { signal });
+    newBtn.addEventListener('click', () => { popElement(newBtn); audio.happyChime(); currentWord = pickNextWord(); drawRound(); }, { signal });
 
     const toSpell = document.createElement('button');
     toSpell.type = 'button';

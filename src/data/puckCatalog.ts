@@ -32,6 +32,12 @@ export interface PuckClipSpec {
 export const STYLE_BOFUR =
   'warm, cheerful, bright lively young male storybook puppy companion speaking clearly and gently to a 4-year-old child, consistent upbeat youthful puppy pitch, never deep or adult, speak only the exact written text with no laughing or extra sounds';
 
+export const STYLE_BOFUR_ROUND_O =
+  'warm, cheerful, bright lively young male storybook puppy companion speaking clearly to a 4-year-old child in Canadian English with a warm rounded short o vowel as in octopus and bought, never flat a as in map or tap, consistent upbeat youthful puppy pitch, speak only the exact written text with no extra words';
+
+export const STYLE_BOFUR_BLEND =
+  'warm, cheerful, clear young male storybook puppy phonics teacher sounding out three pure phonemes cleanly and then saying the blended word in Canadian English with a warm rounded short o vowel as in octopus, consistent bright youthful puppy pitch, speak only the exact written text with no extra words';
+
 /** Preserved style strings for already ear-verified multi-word studio sentences */
 const STYLE_CHEERFUL = 'warm, upbeat, playful, cheerful storybook puppy companion speaking clearly to a 4-year-old child';
 const STYLE_EXCITED = 'joyful, excited, celebrating warmly with a 4-year-old child, upbeat storybook puppy voice';
@@ -231,12 +237,27 @@ function buildCatalog(): PuckClipSpec[] {
     );
   }
 
+  const BLEND_ONSET_CUE: Readonly<Record<string, string>> = {
+    b: 'bə', c: 'k', d: 'də', f: 'fff', h: 'h', j: 'dʒə', k: 'k', l: 'lll',
+    m: 'mmm', n: 'nnn', p: 'p', r: 'rrr', s: 'sss', t: 't', v: 'vvv', w: 'wə', y: 'yə', z: 'zzz',
+  };
+  const BLEND_VOWEL_CUE: Readonly<Record<string, string>> = {
+    a: 'æ', e: 'ɛ', i: 'ɪ', o: 'ɒ', u: 'ʌ',
+  };
+  const BLEND_CODA_CUE: Readonly<Record<string, string>> = {
+    b: 'b', d: 'd', g: 'g', k: 'k', m: 'mmm', n: 'nnn', p: 'p', s: 'sss', t: 't',
+  };
+
   for (const w of PHONICS_WORDS) {
-    add(`ph-w-${w.word}`, `${capFirst(w.word)}!`, STYLE_BOFUR, [w.word, `${w.word}!`]);
-    add(`ph-first-ask-${w.word}`, `What starts ${w.word}?`, STYLE_BOFUR, [
+    const wordStyle = w.sounds[1] === 'o' ? STYLE_BOFUR_ROUND_O : STYLE_BOFUR;
+    add(`ph-w-${w.word}`, `${capFirst(w.word)}!`, wordStyle, [w.word, `${w.word}!`]);
+    add(`ph-first-ask-${w.word}`, `What starts ${w.word}?`, wordStyle, [
       `What sound starts ${w.word}?`,
       `What sound does ${w.word} start with?`,
     ]);
+    const [s0, s1, s2] = w.sounds;
+    const blendSpoken = `${BLEND_ONSET_CUE[s0] ?? s0}... ${BLEND_VOWEL_CUE[s1] ?? s1}... ${BLEND_CODA_CUE[s2] ?? s2}... ${capFirst(w.word)}!`;
+    add(`ph-blend-${w.word}`, blendSpoken, STYLE_BOFUR_BLEND);
     // Preserved whole-sentence Spell It clips
     add(`ph-spell-ask-${w.word}`, `Spell ${w.word}! ${w.hint}`, STYLE_CLEAR);
     add(`ph-spell-win-${w.word}`, `Awesome! You spelled ${w.word}!`, STYLE_EXCITED);
