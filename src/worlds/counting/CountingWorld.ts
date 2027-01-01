@@ -77,7 +77,7 @@ function makeNumChoices(
       html += `<span class="dots${n > 5 ? ' is-many' : ''}" aria-hidden="true">${'<i></i>'.repeat(n)}</span>`;
     }
     b.innerHTML = html;
-    b.addEventListener('click', () => { popElement(b); onPick(b, n); }, { signal });
+    b.addEventListener('click', () => { audio.ensureAudio(); popElement(b); onPick(b, n); }, { signal });
     host.appendChild(b);
   });
 }
@@ -473,6 +473,7 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
   let timer = 0;
   let lastN = 0;
   let repeatCount = 0;
+  let isFirstRound = true;
   let roundCtrl: AbortController | null = null;
   signal.addEventListener('abort', () => window.clearTimeout(timer));
 
@@ -481,6 +482,9 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
     roundCtrl?.abort();
     roundCtrl = new AbortController();
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
+
+    const speakLook = isFirstRound;
+    isFirstRound = false;
 
     let n = randInt(3, 5);
     if (n === lastN && repeatCount >= 2) {
@@ -505,22 +509,29 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
 
     peekAgainBtn.onclick = () => {
       if (done || peaking) return;
+      audio.ensureAudio();
+      audio.moonChime();
       peaking = true;
       popElement(peekAgainBtn);
       cover.classList.add('is-hidden');
       window.clearTimeout(timer);
-      timer = window.setTimeout(() => {
+      const togetherDone = audio.sayId('counting.peekTogether');
+      const minPeekDone = new Promise<void>((resolve) => {
+        timer = window.setTimeout(resolve, 2500);
+      });
+      void Promise.all([togetherDone, minPeekDone]).then(() => {
         if (rSig.aborted || done) return;
         cover.classList.remove('is-hidden');
         peaking = false;
-      }, 2500);
+      });
     };
 
     const showCoverAndChoices = () => {
-      if (rSig.aborted) return;
+      if (rSig.aborted || done) return;
       cover.classList.remove('is-hidden');
       peekAgainBtn.hidden = false;
-      void audio.sayId('counting.peekAsk', { silentBubbleOnly: true });
+      audio.moonChime();
+      void audio.sayId('counting.peekAsk');
       makeNumChoices(
         choices,
         n,
@@ -530,6 +541,7 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
           if (done) return;
           if (picked === n) {
             done = true;
+            peaking = false;
             peekAgainBtn.hidden = true;
             btn.classList.add('is-correct');
             if (!recorded) { storage.recordSkill('subitizing_5', true); recorded = true; }
@@ -544,6 +556,8 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
               timer = window.setTimeout(() => { if (!rSig.aborted) startRound(); }, prefersReducedMotion() ? 350 : 600);
             });
           } else {
+            peaking = false;
+            window.clearTimeout(timer);
             wobbleElement(btn);
             if (!recorded) { storage.recordSkill('subitizing_5', false); recorded = true; }
             cover.classList.add('is-hidden');
@@ -558,8 +572,8 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
       );
     };
 
-    const speakIntro = audio.shouldSpeakIntro('counting.peekLook');
-    const lookDone = audio.sayId('counting.peekLook', { silentBubbleOnly: !speakIntro });
+    if (!speakLook) audio.moonChime();
+    const lookDone = audio.sayId('counting.peekLook', { silentBubbleOnly: !speakLook });
     const minDone = new Promise<void>((resolve) => {
       timer = window.setTimeout(resolve, prefersReducedMotion() ? 3200 : 2500);
     });

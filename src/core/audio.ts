@@ -710,7 +710,8 @@ class AudioEngine {
     // Single clip: prefer HTMLAudioElement with pitch-preserving playbackRate for exact voice timbre
     if (clipIds.length === 1) {
       const single = await this.tryPlayHtmlClip(clipIds[0], seq, true);
-      if (single !== 'missing') return single;
+      if (single === 'played') return 'played';
+      if (single === 'blocked' && this.ctx?.state !== 'running') return 'blocked';
     }
 
     // Multi-clip (or single-clip fallback): schedule at 1.0 pitch through WebAudio AudioContext
