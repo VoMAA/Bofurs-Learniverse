@@ -34,7 +34,7 @@ function makeSpaceHubVisual(html: string): () => HTMLElement {
 export function mountSpace(
   container: HTMLElement,
   view: string,
-  param: string | undefined,
+  _param: string | undefined,
   signal: AbortSignal,
 ): void {
   const isHub = view === 'hub';
@@ -54,7 +54,6 @@ export function mountSpace(
     const saturn = getAsset('space-saturn').path;
     const jupiter = getAsset('space-jupiter').path;
     const mars = getAsset('space-mars').path;
-    const mercury = getAsset('space-mercury').path;
     const cres = getAsset('home-moon').path;
     const sat = getAsset('space-satellite').path;
     const rocket = getAsset('home-rocket').path;
@@ -103,17 +102,6 @@ export function mountSpace(
             onSelect: () => router.go('space', 'detective'),
           },
           {
-            id: 'sort', label: 'SORT & LINE UP!', accent: 'mint',
-            ...(getAsset('hub-space-sort').ready
-              ? { assetId: 'hub-space-sort' as const }
-              : {
-                  customVisual: makeSpaceHubVisual(
-                    `<img style="left:3%;bottom:8%;width:16%" src="${mercury}" alt=""><img style="left:22%;bottom:8%;width:22%" src="${mars}" alt=""><img style="left:45%;bottom:8%;width:29%" src="${earth}" alt=""><img style="right:2%;bottom:4%;width:38%" src="${jupiter}" alt="">`,
-                  ),
-                }),
-            onSelect: () => router.go('space', 'sort'),
-          },
-          {
             id: 'station', label: 'MY STATION', accent: 'coral',
             ...(getAsset('hub-space-station').ready
               ? { assetId: 'hub-space-station' as const }
@@ -125,7 +113,7 @@ export function mountSpace(
             onSelect: () => router.go('space', 'station'),
           },
         ],
-        gridVariant: '5',
+        gridVariant: '4',
         signal,
       }),
     );
@@ -140,7 +128,6 @@ export function mountSpace(
     case 'build': renderBuild(stage, signal); break;
     case 'spin': renderSpin(stage, signal); break;
     case 'detective': renderDetective(stage, signal); break;
-    case 'sort': renderSort(stage, param === 'size', signal); break;
     case 'station': renderStation(stage, signal); break;
     default: router.go('space', 'hub');
   }
@@ -799,275 +786,108 @@ function renderDetective(stage: HTMLElement, signal: AbortSignal): void {
   startRound();
 }
 
-/* ================= 4. SORT & SIZE LINE-UP ================= */
-function renderSort(stage: HTMLElement, startSize: boolean, signal: AbortSignal): void {
-  stage.appendChild(makeHead('SORT & LINE UP!', 'mint', 'Rocky or giant? Drag or tap its home!', signal));
+/* ================= 4. MY SPACE STATION SANDBOX ================= */
+const MAX_STATION_STICKERS = 24;
 
-  let isSize = startSize;
-  let subCtrl: AbortController | null = null;
-
-  const tabs = document.createElement('div');
-  tabs.className = 'subtabs';
-  const tabSort = document.createElement('button');
-  tabSort.type = 'button'; tabSort.className = 'toy-pill toy-pill--mint subtab'; tabSort.textContent = 'SORT IT!';
-  const tabSize = document.createElement('button');
-  tabSize.type = 'button'; tabSize.className = 'toy-pill toy-pill--sunny subtab'; tabSize.textContent = 'BIGGEST LINE-UP!';
-  tabs.append(tabSort, tabSize);
-
-  const body = document.createElement('div');
-  body.style.cssText = 'flex:1;min-height:0;display:flex;flex-direction:column;gap:10px;';
-  stage.append(tabs, body);
-
-  const runSub = () => {
-    subCtrl?.abort();
-    subCtrl = new AbortController();
-    const sSig = AbortSignal.any([signal, subCtrl.signal]);
-    tabSort.classList.toggle('is-active', !isSize);
-    tabSize.classList.toggle('is-active', isSize);
-    body.innerHTML = '';
-
-    if (!isSize) {
-      const queue = shuffle(SPACE_PLANETS).slice(0, 6);
-      const total = queue.length;
-      let sortedN = 0;
-      let mistakes = 0;
-      let current: PlanetInfo | null = null;
-
-      const curHost = document.createElement('div');
-      curHost.className = 'sort-stage';
-      const bins = document.createElement('div');
-      bins.className = 'space-sort-bins';
-
-      const binRocky = document.createElement('button');
-      binRocky.type = 'button'; binRocky.className = 'space-panel space-sort-bin space-sort-bin--rocky';
-      binRocky.innerHTML = `<span class="bin-emblem"><img src="${getAsset('space-asteroid').path}" alt="" draggable="false"></span><span class="bin-head"><span class="toy-pill toy-pill--sky toy-pill--sm toy-pill--banner">SMALL &amp; ROCKY</span></span><span class="bin-items"></span>`;
-
-      const binGiant = document.createElement('button');
-      binGiant.type = 'button'; binGiant.className = 'space-panel space-sort-bin space-sort-bin--giant';
-      binGiant.innerHTML = `<span class="bin-emblem bin-emblem--giant"><img src="${getAsset('planet-space').path}" alt="" draggable="false"></span><span class="bin-head"><span class="toy-pill toy-pill--grape toy-pill--sm toy-pill--banner">GIANT GAS &amp; ICE</span></span><span class="bin-items"></span>`;
-
-      bins.append(binRocky, binGiant);
-
-      const prog = document.createElement('p');
-      prog.className = 'next-line';
-      const nextRow = document.createElement('div');
-      nextRow.className = 'action-row';
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
-      nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-      nextRow.appendChild(nextBtn);
-
-      body.append(curHost, bins, prog, nextRow);
-
-      const answer = (kind: 'rocky' | 'giant') => {
-        if (!current) return;
-        const p = current;
-        if (p.kind === kind) {
-          sortedN++;
-          const targetBin = kind === 'rocky' ? binRocky : binGiant;
-          const img = document.createElement('img');
-          img.src = getAsset(p.assetId).path;
-          img.alt = p.name;
-          targetBin.querySelector('.bin-items')!.appendChild(img);
-          audio.happyChime();
-          burstElement(targetBin, 12);
-          current = null;
-          curHost.innerHTML = '';
-          prog.textContent = `${sortedN} of ${total} sorted`;
-          window.setTimeout(() => { if (!sSig.aborted) nextItem(); }, prefersReducedMotion() ? 160 : 280);
-        } else {
-          mistakes++;
-          audio.tryChime();
-          wobbleElement(curHost.firstElementChild);
-          const rightBin = p.kind === 'rocky' ? binRocky : binGiant;
-          rightBin.classList.add('is-hint');
-          window.setTimeout(() => rightBin.classList.remove('is-hint'), 900);
-          const giantSubtype = p.id === 'uranus' || p.id === 'neptune' ? 'giant ice planet' : 'giant gas planet';
-          void audio.sayText(
-            p.kind === 'rocky' ? `${p.name} is small and rocky!` : `${p.name} is a ${giantSubtype}!`,
-            'try-again',
-            { silentBubbleOnly: true },
-          );
-        }
-      };
-
-      const nextItem = () => {
-        curHost.innerHTML = '';
-        prog.textContent = `${sortedN} of ${total} sorted`;
-        if (!queue.length) {
-          current = null;
-          storage.recordSkill('rocky_vs_giant', mistakes === 0);
-          audio.celebrateChime();
-          burstElement(bins, 20);
-          void audio.sayText('All sorted! Small rocky planets close in, giant planets far out!', 'happy', { id: 'sp-all-sorted' });
-          nextBtn.hidden = false;
-          return;
-        }
-        current = queue.shift()!;
-        const p = current;
-        const b = document.createElement('button');
-        b.type = 'button'; b.className = `big-planet big-planet--${p.kind}`; b.setAttribute('aria-label', p.name);
-        b.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="${p.name}">`;
-        b.addEventListener('click', () => {
-          if (!isClickSuppressed()) {
-            popElement(b);
-            void audio.sayText(`${p.name}!`, 'thinking', { id: `sp-name-${p.id}` });
-          }
-        }, { signal: sSig });
-        attachGhostDrag({
-          handle: b,
-          createGhost: () => {
-            const g = document.createElement('div');
-            const sz = p.kind === 'giant' ? 120 : 90;
-            g.style.width = `${sz}px`; g.style.height = `${sz}px`;
-            g.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="">`;
-            return g;
-          },
-          getDropTargets: () => [
-            { el: binRocky, pad: 16, id: 'rocky' },
-            { el: binGiant, pad: 16, id: 'giant' },
-          ],
-          onDrop: (_x, _y, hit) => {
-            if (hit?.id === 'rocky' || hit?.id === 'giant') answer(hit.id);
-          },
-          signal: sSig,
-        });
-        curHost.appendChild(b);
-        if (sortedN === 0 && audio.shouldSpeakIntro('space.sort')) {
-          void audio.sayText('Rocky or giant? Drag it or tap its home!', 'thinking', {
-            id: 'sp-rocky-or-giant',
-            bubbleText: `${p.name}! Rocky or giant?`,
-          });
-        } else {
-          void audio.sayText(`${p.name}!`, 'thinking', {
-            id: `sp-name-${p.id}`,
-            bubbleText: `${p.name}! Rocky or giant?`,
-          });
-        }
-      };
-
-      binRocky.addEventListener('click', () => { popElement(binRocky); answer('rocky'); }, { signal: sSig });
-      binGiant.addEventListener('click', () => { popElement(binGiant); answer('giant'); }, { signal: sSig });
-      nextItem();
-    } else {
-      // BIGGEST LINE-UP — samples 3 distinct size tiers across all 8 planets (including Uranus & Neptune!)
-      const tiers: PlanetInfo[][] = [
-        [planetById('mercury')!, planetById('mars')!],
-        [planetById('venus')!, planetById('earth')!],
-        [planetById('neptune')!, planetById('uranus')!],
-        [planetById('saturn')!, planetById('jupiter')!],
-      ];
-      const trio = sample(tiers, 3).map((tier) => pick(tier));
-      const sorted = trio.slice().sort((a, b) => a.sizeD - b.sizeD);
-      const orderMode = storage.levelOf('rocky_vs_giant') >= 2 && Math.random() < 0.6;
-      const biggest = Math.random() < 0.5;
-      const tapTarget = biggest ? sorted[2] : sorted[0];
-      const picks: PlanetInfo[] = [];
-      let mistakes = 0;
-      let done = false;
-
-      const banner = document.createElement('div');
-      banner.className = 'toy-pill toy-pill--sunny toy-pill--banner det-clue';
-      banner.textContent = orderMode ? '• ● ⬤  SMALLEST FIRST!' : biggest ? '⬤  TAP THE BIGGEST!' : '•  TAP THE SMALLEST!';
-
-      const sizeStage = document.createElement('div');
-      sizeStage.className = 'size-stage';
-      const sizeLine = document.createElement('div');
-      sizeLine.className = 'size-line';
-      sizeLine.hidden = true;
-      const nextRow = document.createElement('div');
-      nextRow.className = 'action-row';
-      const nextBtn = document.createElement('button');
-      nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
-      nextBtn.addEventListener('click', () => { popElement(nextBtn); runSub(); }, { signal: sSig });
-      nextRow.appendChild(nextBtn);
-
-      const planetBtnMap = new Map<string, HTMLButtonElement>();
-      shuffle(trio).forEach((p) => {
-        const sizeNorm = Math.max(0, Math.min(1, (p.sizeD - 112) / (320 - 112))).toFixed(3);
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'size-planet';
-        b.setAttribute('aria-label', p.name);
-        b.style.setProperty('--size-norm', sizeNorm);
-        b.innerHTML = `<img src="${getAsset(p.assetId).path}" alt="${p.name}">`;
-        planetBtnMap.set(p.id, b);
-        b.addEventListener('click', () => {
-          if (done) return;
-          popElement(b);
-          const want = orderMode ? sorted[picks.length] : tapTarget;
-          planetBtnMap.forEach((btn) => btn.classList.remove('is-hint'));
-          if (p.id === want.id) {
-            audio.happyChime();
-            burstElement(b, 12);
-            picks.push(p);
-            if (orderMode) {
-              b.classList.add('is-in-line');
-              sizeLine.hidden = false;
-              const img = document.createElement('img');
-              img.src = getAsset(p.assetId).path;
-              img.alt = p.name;
-              img.className = 'size-line-planet';
-              img.style.setProperty('--size-norm', sizeNorm);
-              sizeLine.appendChild(img);
-            }
-            if (!orderMode || picks.length === 3) {
-              done = true;
-              if (orderMode) {
-                sizeStage.hidden = true;
-                sizeLine.classList.add('is-complete');
-              }
-              storage.recordSkill('rocky_vs_giant', mistakes === 0);
-              audio.celebrateChime();
-              burstElement(orderMode ? sizeLine : sizeStage, 20);
-              if (orderMode) {
-                void audio.sayText('Awesome! Smallest to biggest!', 'happy', {
-                  id: 'sp-line-up-win',
-                  bubbleText: `You lined them up: ${sorted[0].name}, ${sorted[1].name}, and ${sorted[2].name}!`,
-                });
-              } else {
-                void audio.sayText(p.fact, 'happy', { id: `sp-fact-${p.id}` });
-              }
-              nextBtn.hidden = false;
-            } else {
-              void audio.sayText(`${p.name}!`, 'happy', {
-                id: `sp-name-${p.id}`,
-                bubbleText: `${p.name}! Now pick the next bigger planet!`,
-              });
-            }
-          } else {
-            mistakes++;
-            wobbleElement(b);
-            planetBtnMap.get(want.id)?.classList.add('is-hint');
-            audio.tryChime();
-            if (orderMode && mistakes === 1) {
-              void audio.sayText('Smallest first!', 'try-again', { id: 'sp-smallest-first' });
-            } else {
-              void audio.sayText(
-                orderMode ? 'Pick the smallest one left!' : biggest ? 'Tap the biggest planet!' : 'Tap the smallest planet!',
-                'try-again',
-                { silentBubbleOnly: true },
-              );
-            }
-          }
-        }, { signal: sSig });
-        sizeStage.appendChild(b);
-      });
-
-      body.append(banner, sizeStage, sizeLine, nextRow);
-      const promptId = orderMode ? 'sp-line-up-prompt' : biggest ? 'sp-tap-biggest' : 'sp-tap-smallest';
-      const promptText = orderMode ? 'Line them up from smallest to biggest!' : biggest ? 'Tap the BIGGEST planet!' : 'Tap the SMALLEST planet!';
-      void audio.sayText(promptText, 'thinking', { id: promptId });
-    }
-  };
-
-  tabSort.addEventListener('click', () => { isSize = false; audio.happyChime(); runSub(); }, { signal });
-  tabSize.addEventListener('click', () => { isSize = true; audio.happyChime(); runSub(); }, { signal });
-  runSub();
+function playStickerSfx(kind: string): void {
+  switch (kind) {
+    case 'rocket': audio.rocketLaunch(); break;
+    case 'bofur': audio.puppyChirp(); break;
+    case 'moon-buddy': audio.moonChime(); break;
+    case 'rover':
+      audio.playNote(392, 0.12, 0, 'triangle', 0.11);
+      audio.playNote(493.88, 0.14, 0.08, 'triangle', 0.11);
+      break;
+    case 'satellite':
+      audio.playNote(987.77, 0.12, 0, 'sine', 0.1);
+      audio.playNote(1318.5, 0.18, 0.09, 'sine', 0.1);
+      break;
+    case 'shooting-star':
+      audio.playNote(1046.5, 0.14, 0, 'triangle', 0.1);
+      audio.playNote(1318.5, 0.16, 0.06, 'sine', 0.1);
+      audio.playNote(1568, 0.24, 0.12, 'sine', 0.1);
+      break;
+    case 'constellation':
+      audio.playNote(783.99, 0.16, 0, 'sine', 0.1);
+      audio.playNote(1046.5, 0.22, 0.08, 'sine', 0.1);
+      audio.playNote(1568, 0.28, 0.16, 'sine', 0.09);
+      break;
+    default:
+      audio.happyChime();
+  }
 }
 
-/* ================= 5. MY SPACE STATION SANDBOX ================= */
-const MAX_STATION_STICKERS = 24;
+function triggerStickerAnim(el: HTMLElement, kind: string): void {
+  el.classList.remove('is-animating');
+  void el.offsetWidth;
+  el.classList.add('is-animating');
+  playStickerSfx(kind);
+  burstElement(el, 12);
+  window.setTimeout(() => {
+    el.classList.remove('is-animating');
+  }, 820);
+}
+
+function buildStationBackdrop(): HTMLElement {
+  const backdrop = document.createElement('div');
+  backdrop.className = 'station-backdrop';
+  backdrop.setAttribute('aria-hidden', 'true');
+
+  const aurora = document.createElement('div');
+  aurora.className = 'station-aurora';
+
+  const saturn = document.createElement('img');
+  saturn.src = getAsset('space-saturn').path;
+  saturn.alt = '';
+  saturn.className = 'station-bg-saturn';
+  saturn.draggable = false;
+
+  const earth = document.createElement('img');
+  earth.src = getAsset('space-earth').path;
+  earth.alt = '';
+  earth.className = 'station-bg-earth';
+  earth.draggable = false;
+
+  const streak = document.createElement('span');
+  streak.className = 'station-streak';
+
+  const starsLayer = document.createElement('div');
+  starsLayer.className = 'station-stars';
+  const spots: ReadonlyArray<[number, number, number, string]> = [
+    [10, 14, 18, '0s'],
+    [24, 30, 12, '-1.1s'],
+    [37, 11, 20, '-0.6s'],
+    [49, 25, 14, '-1.8s'],
+    [60, 14, 16, '-0.3s'],
+    [72, 34, 14, '-2.2s'],
+    [87, 16, 20, '-1.4s'],
+    [16, 52, 13, '-2.6s'],
+    [45, 58, 15, '-0.9s'],
+    [69, 60, 12, '-1.7s'],
+  ];
+  spots.forEach(([x, y, sz, delay]) => {
+    const s = document.createElement('span');
+    s.className = 'station-star';
+    s.textContent = '✦';
+    s.style.left = `${x}%`;
+    s.style.top = `${y}%`;
+    s.style.fontSize = `${sz}px`;
+    s.style.animationDelay = delay;
+    starsLayer.appendChild(s);
+  });
+
+  const horizon = document.createElement('div');
+  horizon.className = 'station-horizon';
+  horizon.innerHTML =
+    '<span class="station-hill station-hill--back"></span>' +
+    '<span class="station-hill station-hill--front"></span>' +
+    '<span class="station-crater station-crater--a"></span>' +
+    '<span class="station-crater station-crater--b"></span>' +
+    '<span class="station-crater station-crater--c"></span>';
+
+  backdrop.append(aurora, saturn, earth, streak, starsLayer, horizon);
+  return backdrop;
+}
 
 function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('MY STATION', 'sunny', 'Drag space treasures into the sky — drag back to put away!', signal));
@@ -1076,6 +896,11 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
   layout.className = 'station-layout';
   const scene = document.createElement('div');
   scene.className = 'space-panel station-scene';
+  scene.appendChild(buildStationBackdrop());
+  const stickersLayer = document.createElement('div');
+  stickersLayer.className = 'station-stickers-layer';
+  scene.appendChild(stickersLayer);
+
   const trayPanel = document.createElement('div');
   trayPanel.className = 'space-panel station-tray';
   const trayItems = document.createElement('div');
@@ -1098,14 +923,14 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
     clearBtn.textContent = 'CLEAR SPACE';
   };
 
-  const drawAll = () => {
+  const drawAll = (justPlacedIdx: number | null = null) => {
     renderCtrl?.abort();
     renderCtrl = new AbortController();
     const rSig = AbortSignal.any([signal, renderCtrl.signal]);
 
     const st = storage.getStation();
     trayItems.innerHTML = '';
-    scene.innerHTML = '';
+    stickersLayer.innerHTML = '';
 
     const placeTreasure = (kind: string, xPct: number, yPct: number) => {
       disarmClear();
@@ -1115,9 +940,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       st.placed.push({ kind, x: Math.min(91, Math.max(9, xPct)), y: Math.min(89, Math.max(11, yPct)) });
       storage.save();
       selected = null;
-      audio.happyChime();
-      drawAll();
-      if (scene.lastElementChild) burstElement(scene.lastElementChild, 10);
+      drawAll(st.placed.length - 1);
     };
 
     STATION_TREASURES.forEach((item) => {
@@ -1163,7 +986,9 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       if (!item) return;
       const el = document.createElement('div');
       el.className = 'station-placed';
+      el.dataset.kind = item.id;
       el.style.setProperty('--item-w', String(item.w));
+      el.style.setProperty('--bob-delay', `${-((idx * 0.65) % 4.5).toFixed(2)}s`);
       el.style.left = `${p.x}%`;
       el.style.top = `${p.y}%`;
       el.innerHTML = `<img src="${getAsset(item.assetId).path}" alt="${item.name}">`;
@@ -1179,6 +1004,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         audio.ensureAudio();
         pid = ev.pointerId;
         sx = ev.clientX; sy = ev.clientY; moved = false;
+        el.classList.add('is-dragging');
         try { el.setPointerCapture(ev.pointerId); } catch { /* ignore */ }
       }, { signal: rSig });
 
@@ -1201,6 +1027,7 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
         if (ev.pointerId !== pid) return;
         try { if (el.hasPointerCapture(ev.pointerId)) el.releasePointerCapture(ev.pointerId); } catch { /* ignore */ }
         pid = null;
+        el.classList.remove('is-dragging');
         trayPanel.classList.remove('is-over');
         if (cancelled) {
           storage.save();
@@ -1219,10 +1046,8 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
             const r = scene.getBoundingClientRect();
             placeTreasure(selected, ((ev.clientX - r.left) / r.width) * 100, ((ev.clientY - r.top) / r.height) * 100);
           } else {
-            // Non-destructive tap: joyful bounce + sparkle instead of deleting the child's art!
-            popElement(el);
-            burstElement(el, 10);
-            audio.happyChime();
+            // Non-destructive tap: replay signature sticker animation + sound + sparkle!
+            triggerStickerAnim(el, item.id);
           }
         } else {
           storage.save();
@@ -1231,7 +1056,11 @@ function renderStation(stage: HTMLElement, signal: AbortSignal): void {
       el.addEventListener('pointerup', (ev) => finish(ev, false), { signal: rSig });
       el.addEventListener('pointercancel', (ev) => finish(ev, true), { signal: rSig });
       el.addEventListener('lostpointercapture', (ev) => finish(ev, true), { signal: rSig });
-      scene.appendChild(el);
+      stickersLayer.appendChild(el);
+
+      if (justPlacedIdx === idx) {
+        triggerStickerAnim(el, item.id);
+      }
     });
 
     scene.addEventListener('click', (ev) => {

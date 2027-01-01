@@ -6,7 +6,7 @@
 import { Capacitor } from '@capacitor/core';
 import { audio } from '../../core/audio';
 import { attachGhostDrag, isClickSuppressed } from '../../core/drag';
-import { burstElement, popElement, wobbleElement } from '../../core/feedback';
+import { burstElement, popElement, prefersReducedMotion, wobbleElement } from '../../core/feedback';
 import { router } from '../../core/router';
 import { storage } from '../../core/storage';
 import { pick, shuffle } from '../../core/utils';
@@ -95,9 +95,36 @@ function makeHead(title: string, color: string, text: string, signal: AbortSigna
   return head;
 }
 
-/* ================= 1. MIX PAINTS (4 PAINTS, 2 SLOTS MAX) ================= */
+/* ================= 1. MIX PAINTS (4 PAINTS, 2 SLOTS MAX + MATCH IT! CHALLENGE) ================= */
+interface MixChallenge {
+  name: string;
+  pair: readonly [string, string];
+  rgb: RgbTuple;
+}
+
+const MIX_CHALLENGES: readonly MixChallenge[] = [
+  { name: 'Orange', pair: ['Red', 'Yellow'], rgb: [255, 138, 0] },
+  { name: 'Purple', pair: ['Red', 'Blue'], rgb: [155, 86, 228] },
+  { name: 'Green', pair: ['Yellow', 'Blue'], rgb: [46, 204, 64] },
+  { name: 'Brown', pair: ['Red', 'Green'], rgb: [140, 86, 46] },
+  { name: 'Lime Green', pair: ['Yellow', 'Green'], rgb: [120, 230, 32] },
+  { name: 'Teal', pair: ['Blue', 'Green'], rgb: [16, 136, 140] },
+];
+
 function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   stage.appendChild(makeHead('MIX COLOURS!', 'coral', 'Pick two paints to mix in the bowl!', signal));
+
+  const tabs = document.createElement('div');
+  tabs.className = 'subtabs';
+  const freeTab = document.createElement('button');
+  freeTab.type = 'button';
+  freeTab.className = 'toy-pill toy-pill--coral subtab is-active';
+  freeTab.textContent = 'FREE MIX!';
+  const matchTab = document.createElement('button');
+  matchTab.type = 'button';
+  matchTab.className = 'toy-pill toy-pill--sunny subtab';
+  matchTab.textContent = 'MATCH IT!';
+  tabs.append(freeTab, matchTab);
 
   const layout = document.createElement('div');
   layout.className = 'mix-layout';
@@ -112,7 +139,9 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   clearBtn.type = 'button'; clearBtn.className = 'toy-pill toy-pill--sunny toy-pill--action'; clearBtn.textContent = '↻ AGAIN';
   const surpriseBtn = document.createElement('button');
   surpriseBtn.type = 'button'; surpriseBtn.className = 'toy-pill toy-pill--grape toy-pill--action'; surpriseBtn.textContent = '✨ SURPRISE';
-  actions.append(clearBtn, surpriseBtn);
+  const nextChallengeBtn = document.createElement('button');
+  nextChallengeBtn.type = 'button'; nextChallengeBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextChallengeBtn.textContent = 'NEXT ➜'; nextChallengeBtn.hidden = true;
+  actions.append(clearBtn, surpriseBtn, nextChallengeBtn);
   tray.append(grid, actions);
 
   const bowlWrap = document.createElement('div');
@@ -141,16 +170,64 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
   bowlWrap.append(slotsEl, bowlStage, resultPill);
 
   layout.append(tray, bowlWrap);
-  stage.appendChild(layout);
+  stage.append(tabs, layout);
 
+  const slug = (name: string) => name.toLowerCase().replace(/[^a-z0-9]+/g, '-');
+
+  let mode: 'free' | 'challenge' = 'free';
   let chosen: PaintPigment[] = [];
+  let target: MixChallenge = pick(MIX_CHALLENGES);
+  let mistakes = 0;
+  let challengeWon = false;
+  let retryLocked = false;
+  let retryTimer = 0;
   const paintBtns: HTMLButtonElement[] = [];
+
+  signal.addEventListener('abort', () => window.clearTimeout(retryTimer), { once: true });
+
+  const syncHints = () => {
+    paintBtns.forEach((btn, i) => {
+      const p = PAINTS[i];
+      if (mode !== 'challenge' || challengeWon) {
+        btn.classList.remove('is-hint-paint');
+        return;
+      }
+      const needHint1 = mistakes === 1 && storage.guidesOn('colour_mixing');
+      const needHint2 = mistakes >= 2;
+      const show =
+        (needHint2 && target.pair.includes(p.name)) ||
+        (needHint1 && p.name === target.pair[0]);
+      btn.classList.toggle('is-hint-paint', show);
+    });
+  };
+
+  const announceChallenge = (silentBubbleOnly = false) => {
+    void audio.sayText(`${target.name}!`, 'thinking', {
+      id: `col-${slug(target.name)}`,
+      bubbleText: `Can you mix ${target.name}? Pick two paints!`,
+      silentBubbleOnly,
+    });
+  };
+
+  const pickNextChallenge = (announce = true) => {
+    window.clearTimeout(retryTimer);
+    retryLocked = false;
+    challengeWon = false;
+    mistakes = 0;
+    chosen = [];
+    const others = MIX_CHALLENGES.filter((c) => c.name !== target.name);
+    target = pick(others.length ? others : MIX_CHALLENGES);
+    nextChallengeBtn.hidden = true;
+    updateView(false);
+    if (announce) announceChallenge(false);
+  };
 
   const updateView = (announce: boolean) => {
     paintBtns.forEach((btn, i) => {
       const p = PAINTS[i];
       btn.classList.toggle('is-chosen', chosen.includes(p));
     });
+    syncHints();
 
     slotsEl.innerHTML = '';
     for (let s = 0; s < 2; s++) {
@@ -169,6 +246,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
         slot.style.background = p.hex;
         slot.setAttribute('aria-label', `Remove ${p.name}`);
         slot.addEventListener('click', () => {
+          if (retryLocked || challengeWon) return;
           chosen.splice(s, 1);
           popElement(slot);
           updateView(true);
@@ -184,12 +262,38 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       slotsEl.appendChild(slot);
     }
 
+    if (mode === 'challenge') {
+      const eq = document.createElement('span');
+      eq.className = 'mix-plus';
+      eq.textContent = '=';
+      eq.setAttribute('aria-hidden', 'true');
+      const goalBtn = document.createElement('button');
+      goalBtn.type = 'button';
+      goalBtn.className = `mix-goal-medallion${challengeWon ? ' is-matched' : ''}`;
+      goalBtn.style.background = rgbCss(target.rgb);
+      goalBtn.style.color = textOn(target.rgb);
+      goalBtn.setAttribute('aria-label', `Target colour ${target.name}`);
+      goalBtn.innerHTML = `<span class="mix-goal-star" aria-hidden="true">★</span><span class="mix-goal-name">${target.name.toUpperCase()}</span>`;
+      goalBtn.addEventListener('click', () => {
+        popElement(goalBtn);
+        audio.colourNote(2);
+        announceChallenge(false);
+      }, { signal });
+      slotsEl.append(eq, goalBtn);
+    }
+
     if (!chosen.length) {
       bowl.style.background = 'var(--space-2)';
-      resultPill.textContent = 'PICK TWO PAINTS!';
-      resultPill.style.background = 'var(--sunny)';
-      resultPill.style.color = 'var(--space)';
-      if (announce) void audio.sayId('colours.mix', { silentBubbleOnly: true });
+      if (mode === 'challenge') {
+        resultPill.textContent = `MIX ${target.name.toUpperCase()}!`;
+        resultPill.style.background = rgbCss(target.rgb);
+        resultPill.style.color = textOn(target.rgb);
+      } else {
+        resultPill.textContent = 'PICK TWO PAINTS!';
+        resultPill.style.background = 'var(--sunny)';
+        resultPill.style.color = 'var(--space)';
+        if (announce) void audio.sayId('colours.mix', { silentBubbleOnly: true });
+      }
       return;
     }
 
@@ -204,16 +308,69 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
         void audio.sayText(`${chosen[0].name}! Pick one more paint to mix!`, 'listening', {
           silentBubbleOnly: true,
         });
+      } else if (mode === 'challenge') {
+        if (res.name === target.name) {
+          challengeWon = true;
+          nextChallengeBtn.hidden = false;
+          syncHints();
+          storage.recordSkill('colour_mixing', mistakes === 0);
+          const names = chosen.map((p) => p.name).join(' and ');
+          void audio.sayText(`${names} make ${res.name}!`, 'happy', {
+            id: `col-mix-${slug(res.name)}`,
+            bubbleText: `Yay! ${names} make ${res.name}!`,
+          });
+          popElement(bowl);
+          burstElement(bowl, 22);
+          audio.celebrateChime();
+          const goalEl = slotsEl.querySelector('.mix-goal-medallion');
+          goalEl?.classList.add('is-matched');
+        } else {
+          mistakes += 1;
+          retryLocked = true;
+          syncHints();
+          wobbleElement(slotsEl);
+          audio.tryChime();
+          void audio.sayText(`${res.name}!`, 'try-again', {
+            id: `col-${slug(res.name)}`,
+            bubbleText: `That made ${res.name}! Try two paints that make ${target.name}!`,
+          });
+          window.clearTimeout(retryTimer);
+          retryTimer = window.setTimeout(() => {
+            if (signal.aborted || mode !== 'challenge' || challengeWon) return;
+            retryLocked = false;
+            chosen = [];
+            updateView(false);
+          }, 1100);
+        }
       } else {
         storage.recordPractice('colour_mixing');
         const names = chosen.map((p) => p.name).join(' and ');
-        const mixId = `col-mix-${res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-        void audio.sayText(`${names} make ${res.name}!`, 'happy', { id: mixId });
+        void audio.sayText(`${names} make ${res.name}!`, 'happy', { id: `col-mix-${slug(res.name)}` });
         popElement(bowl);
         burstElement(bowl, 18);
         audio.celebrateChime();
       }
     }
+  };
+
+  const handlePaintPick = (p: PaintPigment, idx: number, sourceBtn?: HTMLButtonElement) => {
+    if (retryLocked || (mode === 'challenge' && challengeWon)) return;
+    audio.ensureAudio();
+    if (sourceBtn) popElement(sourceBtn);
+    audio.colourNote(idx * 2);
+    const at = chosen.indexOf(p);
+    if (at >= 0) {
+      chosen.splice(at, 1);
+      updateView(false);
+      return;
+    }
+    if (chosen.length >= 2) {
+      chosen = [p];
+    } else {
+      chosen.push(p);
+    }
+    burstElement(sourceBtn ?? bowl, 8);
+    updateView(true);
   };
 
   PAINTS.forEach((p, idx) => {
@@ -226,27 +383,12 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     btn.innerHTML = `<span class="paint-btn-label">${p.name.toUpperCase()}</span>`;
     btn.addEventListener('click', () => {
       if (isClickSuppressed()) return;
-      audio.ensureAudio();
-      popElement(btn);
-      audio.colourNote(idx * 2);
-      const at = chosen.indexOf(p);
-      if (at >= 0) {
-        chosen.splice(at, 1);
-        updateView(false);
-        return;
-      }
-      if (chosen.length >= 2) {
-        // Start a fresh 2-paint mix seamlessly when tapping a new paint after finishing one
-        chosen = [p];
-      } else {
-        chosen.push(p);
-      }
-      burstElement(btn, 8);
-      updateView(true);
+      handlePaintPick(p, idx, btn);
     }, { signal });
 
     attachGhostDrag({
       handle: btn,
+      canDrag: () => !retryLocked && !(mode === 'challenge' && challengeWon),
       createGhost: () => {
         const g = document.createElement('div');
         g.className = 'drag-ghost-paint';
@@ -255,7 +397,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       },
       getDropTargets: () => [{ el: bowl, pad: 22 }, { el: slotsEl, pad: 18 }],
       onDrop: (_x, _y, hit) => {
-        if (!hit) return;
+        if (!hit || retryLocked || (mode === 'challenge' && challengeWon)) return;
         audio.ensureAudio();
         audio.colourNote(idx * 2);
         if (chosen.includes(p)) {
@@ -263,11 +405,8 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
           void audio.sayText(`${p.name} is already in the bowl!`, 'idle', { silentBubbleOnly: true });
           return;
         }
-        if (chosen.length >= 2) {
-          chosen = [p];
-        } else {
-          chosen.push(p);
-        }
+        if (chosen.length >= 2) chosen = [p];
+        else chosen.push(p);
         burstElement(bowl, 10);
         updateView(true);
       },
@@ -278,8 +417,46 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     paintBtns.push(btn);
   });
 
-  clearBtn.addEventListener('click', () => {
+  const setMode = (nextMode: 'free' | 'challenge') => {
+    window.clearTimeout(retryTimer);
+    retryLocked = false;
+    mode = nextMode;
+    freeTab.classList.toggle('is-active', mode === 'free');
+    matchTab.classList.toggle('is-active', mode === 'challenge');
+    surpriseBtn.hidden = mode === 'challenge';
+    nextChallengeBtn.hidden = true;
     chosen = [];
+    challengeWon = false;
+    mistakes = 0;
+    if (mode === 'challenge') {
+      pickNextChallenge(true);
+    } else {
+      updateView(false);
+      void audio.sayId('colours.mix', { silentBubbleOnly: true });
+    }
+  };
+
+  freeTab.addEventListener('click', () => {
+    if (mode === 'free') return;
+    popElement(freeTab);
+    audio.happyChime();
+    setMode('free');
+  }, { signal });
+  matchTab.addEventListener('click', () => {
+    if (mode === 'challenge') return;
+    popElement(matchTab);
+    audio.happyChime();
+    setMode('challenge');
+  }, { signal });
+
+  clearBtn.addEventListener('click', () => {
+    window.clearTimeout(retryTimer);
+    retryLocked = false;
+    chosen = [];
+    if (mode === 'challenge' && challengeWon) {
+      pickNextChallenge(true);
+      return;
+    }
     popElement(clearBtn);
     audio.happyChime();
     updateView(false);
@@ -295,6 +472,11 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
     chosen = picks;
     updateView(true);
   }, { signal });
+  nextChallengeBtn.addEventListener('click', () => {
+    popElement(nextChallengeBtn);
+    audio.happyChime();
+    pickNextChallenge(true);
+  }, { signal });
   bowl.addEventListener('click', () => {
     popElement(bowl);
     if (!chosen.length) {
@@ -303,8 +485,7 @@ function renderMix(stage: HTMLElement, signal: AbortSignal): void {
       return;
     }
     const res = mixPaintsNamed(chosen)!;
-    const colId = `col-${res.name.toLowerCase().replace(/[^a-z0-9]+/g, '-')}`;
-    void audio.sayText(`${res.name}!`, 'happy', { id: colId });
+    void audio.sayText(`${res.name}!`, 'happy', { id: `col-${slug(res.name)}` });
     audio.colourNote(res.name.length);
     burstElement(bowl, 12);
   }, { signal });
@@ -336,24 +517,74 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
 
   const wrap = document.createElement('div');
   wrap.className = 'space-panel rainbow-wrap';
+  const sceneBox = document.createElement('div');
+  sceneBox.className = 'rainbow-scene-box';
+  wrap.appendChild(sceneBox);
   const NS = 'http://www.w3.org/2000/svg';
   const svg = document.createElementNS(NS, 'svg');
   svg.setAttribute('class', 'rainbow-svg');
   svg.setAttribute('viewBox', '0 0 640 360');
-  wrap.appendChild(svg);
+  sceneBox.appendChild(svg);
   const cloudAsset = getAsset('colours-rainbow-cloud');
   if (cloudAsset.ready) {
-    const leftCloud = document.createElement('img');
-    leftCloud.src = cloudAsset.path;
-    leftCloud.alt = '';
-    leftCloud.className = 'rainbow-cloud rainbow-cloud--left';
-    leftCloud.draggable = false;
-    const rightCloud = document.createElement('img');
-    rightCloud.src = cloudAsset.path;
-    rightCloud.alt = '';
-    rightCloud.className = 'rainbow-cloud rainbow-cloud--right';
-    rightCloud.draggable = false;
-    wrap.append(leftCloud, rightCloud);
+    const rainLayer = document.createElement('div');
+    rainLayer.className = 'rainbow-rain-layer';
+    rainLayer.setAttribute('aria-hidden', 'true');
+    sceneBox.appendChild(rainLayer);
+
+    const makeRainCloud = (sideClass: 'left' | 'right', label: string) => {
+      const btn = document.createElement('button');
+      btn.type = 'button';
+      btn.className = `rainbow-cloud-btn rainbow-cloud-btn--${sideClass}`;
+      btn.setAttribute('aria-label', label);
+      const img = document.createElement('img');
+      img.src = cloudAsset.path;
+      img.alt = '';
+      img.draggable = false;
+      btn.appendChild(img);
+
+      btn.addEventListener('pointerdown', (ev: PointerEvent) => {
+        ev.stopPropagation();
+      }, { signal });
+
+      let rainTimer = 0;
+      signal.addEventListener('abort', () => window.clearTimeout(rainTimer), { once: true });
+
+      btn.addEventListener('click', (ev: MouseEvent) => {
+        ev.stopPropagation();
+        audio.ensureAudio();
+        btn.classList.remove('is-raining');
+        void btn.offsetWidth;
+        btn.classList.add('is-raining');
+        window.clearTimeout(rainTimer);
+        rainTimer = window.setTimeout(() => btn.classList.remove('is-raining'), 1100);
+
+        const plinkFreqs = [880, 1046.5, 1174.66, 987.77, 1318.5, 1046.5];
+        plinkFreqs.forEach((freq, idx) => {
+          audio.playNote(freq, 0.14, idx * 0.07, 'sine', 0.08);
+        });
+
+        const dropCount = prefersReducedMotion() ? 6 : 16;
+        const leftBase = sideClass === 'left' ? 10 : 72;
+        for (let i = 0; i < dropCount; i++) {
+          const drop = document.createElement('span');
+          drop.className = `cloud-raindrop${i % 3 === 0 ? ' is-mint' : ''}`;
+          const offset = (Math.random() * 18).toFixed(1);
+          drop.style.left = `${(leftBase + Number(offset)).toFixed(1)}%`;
+          drop.style.animationDelay = `${(Math.random() * 0.28).toFixed(2)}s`;
+          drop.style.animationDuration = `${(0.95 + Math.random() * 0.35).toFixed(2)}s`;
+          rainLayer.appendChild(drop);
+          window.setTimeout(() => drop.remove(), 1750);
+        }
+      }, { signal });
+
+      return btn;
+    };
+
+    sceneBox.append(
+      makeRainCloud('left', 'Tap left cloud for rain shower'),
+      makeRainCloud('right', 'Tap right cloud for rain shower'),
+    );
   }
 
   const side = document.createElement('div');
@@ -373,6 +604,7 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
   stage.append(tabs, layout, dotsRow);
 
   const bands: SVGPathElement[] = [];
+  const sheens: SVGPathElement[] = [];
   const dotsByBand: HTMLButtonElement[] = new Array(RAINBOW_BANDS.length);
   let mode: 'explore' | 'build' = 'explore';
   let singing = false;
@@ -453,20 +685,24 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
   const syncArchBuildVisuals = () => {
     bands.forEach((path, i) => {
       const c = RAINBOW_BANDS[i];
+      const sheen = sheens[i];
       if (mode === 'explore' || i < buildStep) {
         path.setAttribute('stroke', c.hex);
-        path.setAttribute('stroke-width', '38');
+        path.setAttribute('stroke-width', '32');
         path.classList.remove('is-unbuilt', 'is-target-band');
+        sheen?.setAttribute('opacity', '0.32');
       } else if (i === buildStep) {
         path.setAttribute('stroke', '#FFC93C');
-        path.setAttribute('stroke-width', '18');
+        path.setAttribute('stroke-width', '16');
         path.classList.add('is-unbuilt', 'is-target-band');
         path.classList.remove('is-lit');
+        sheen?.setAttribute('opacity', '0');
       } else {
         path.setAttribute('stroke', 'rgba(78, 168, 255, 0.36)');
-        path.setAttribute('stroke-width', '11');
+        path.setAttribute('stroke-width', '10');
         path.classList.add('is-unbuilt');
         path.classList.remove('is-target-band', 'is-lit');
+        sheen?.setAttribute('opacity', '0');
       }
     });
   };
@@ -564,19 +800,80 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
     });
   };
 
+  // Warm glowing radial sky halo + chunky storybook dark-navy backing arch
+  const defs = document.createElementNS(NS, 'defs');
+  defs.innerHTML =
+    '<radialGradient id="rb-sky-halo" cx="50%" cy="90%" r="60%">' +
+    '<stop offset="0%" stop-color="#FFE699" stop-opacity="0.34"/>' +
+    '<stop offset="55%" stop-color="#9B5DE5" stop-opacity="0.14"/>' +
+    '<stop offset="100%" stop-color="#141B3D" stop-opacity="0"/>' +
+    '</radialGradient>';
+  svg.appendChild(defs);
+
+  const halo = document.createElementNS(NS, 'circle');
+  halo.setAttribute('cx', '320');
+  halo.setAttribute('cy', '324');
+  halo.setAttribute('r', '310');
+  halo.setAttribute('fill', 'url(#rb-sky-halo)');
+  halo.setAttribute('pointer-events', 'none');
+  svg.appendChild(halo);
+
+  const rim = document.createElementNS(NS, 'path');
+  rim.setAttribute('d', `M ${320 - 189} 324 A 189 189 0 0 1 ${320 + 189} 324`);
+  rim.setAttribute('fill', 'none');
+  rim.setAttribute('stroke', '#141B3D');
+  rim.setAttribute('stroke-width', '228');
+  rim.setAttribute('stroke-linecap', 'butt');
+  rim.setAttribute('opacity', '0.34');
+  rim.setAttribute('pointer-events', 'none');
+  svg.appendChild(rim);
+
   RAINBOW_BANDS.forEach((c, i) => {
-    const r = 292 - i * 40;
+    const r = 282 - i * 31;
+    const d = `M ${320 - r} 324 A ${r} ${r} 0 0 1 ${320 + r} 324`;
     const path = document.createElementNS(NS, 'path');
-    path.setAttribute('d', `M ${320 - r} 330 A ${r} ${r} 0 0 1 ${320 + r} 330`);
+    path.setAttribute('d', d);
     path.setAttribute('fill', 'none');
     path.setAttribute('stroke', c.hex);
-    path.setAttribute('stroke-width', '38');
-    path.setAttribute('stroke-linecap', 'round');
+    path.setAttribute('stroke-width', '32');
+    path.setAttribute('stroke-linecap', 'butt');
     path.setAttribute('class', 'rainbow-band');
     path.dataset.bandIdx = String(i);
     path.style.color = c.hex;
     svg.appendChild(path);
     bands.push(path);
+
+    const sheen = document.createElementNS(NS, 'path');
+    sheen.setAttribute('d', `M ${320 - (r + 5)} 324 A ${r + 5} ${r + 5} 0 0 1 ${320 + (r + 5)} 324`);
+    sheen.setAttribute('fill', 'none');
+    sheen.setAttribute('stroke', '#FFF6E5');
+    sheen.setAttribute('stroke-width', '6');
+    sheen.setAttribute('stroke-linecap', 'butt');
+    sheen.setAttribute('opacity', '0.32');
+    sheen.setAttribute('pointer-events', 'none');
+    sheen.setAttribute('class', 'rainbow-sheen');
+    svg.appendChild(sheen);
+    sheens.push(sheen);
+  });
+
+  // Subtle storybook sparkles floating along the arch
+  [
+    [136, 134, '16'],
+    [252, 62, '18'],
+    [418, 66, '15'],
+    [512, 146, '17'],
+    [320, 210, '14'],
+  ].forEach(([cx, cy, fs]) => {
+    const t = document.createElementNS(NS, 'text');
+    t.setAttribute('x', String(cx));
+    t.setAttribute('y', String(cy));
+    t.setAttribute('font-size', String(fs));
+    t.setAttribute('fill', '#FFF6E5');
+    t.setAttribute('text-anchor', 'middle');
+    t.setAttribute('pointer-events', 'none');
+    t.setAttribute('class', 'rainbow-sparkle');
+    t.textContent = '✦';
+    svg.appendChild(t);
   });
 
   // Smooth finger-strumming across rainbow bands and colour dots in Explore mode
@@ -698,8 +995,9 @@ function renderRainbow(stage: HTMLElement, signal: AbortSignal): void {
       // Singing in Build mode previews the full rainbow song, then restores current unbuilt state
       bands.forEach((p, idx) => {
         p.setAttribute('stroke', RAINBOW_BANDS[idx].hex);
-        p.setAttribute('stroke-width', '38');
+        p.setAttribute('stroke-width', '32');
         p.classList.remove('is-unbuilt', 'is-target-band');
+        sheens[idx]?.setAttribute('opacity', '0.32');
       });
       runSingSequence(() => {
         if (!signal.aborted && mode === 'build' && buildStep < RAINBOW_BANDS.length) {
@@ -1423,9 +1721,12 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
   const makeRow = (ch: 'r' | 'g' | 'b', init: number, label: string) => {
     const row = document.createElement('div');
     row.className = 'rgb-row';
-    const letter = document.createElement('span');
+    const letter = document.createElement('button');
+    letter.type = 'button';
     letter.className = `rgb-letter rgb-letter-${ch}`;
     letter.textContent = ch.toUpperCase();
+    letter.setAttribute('aria-label', `Toggle ${label} light`);
+    letter.setAttribute('aria-pressed', String(init > 0));
     const input = document.createElement('input');
     input.type = 'range'; input.min = '0'; input.max = '255'; input.value = String(init);
     input.className = `rgb-slider rgb-slider-${ch}`;
@@ -1436,7 +1737,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
     pips.innerHTML = '<i></i><i></i><i></i><i></i><i></i>';
     row.append(letter, input, pips);
     slidersPanel.appendChild(row);
-    return { input, pips, letter };
+    return { ch, input, pips, letter };
   };
 
   const rRow = makeRow('r', 255, 'Red');
@@ -1449,9 +1750,32 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
 
   const preview = document.createElement('div');
   preview.className = 'rgb-preview-wrap';
-  const bigBlob = document.createElement('button');
-  bigBlob.type = 'button'; bigBlob.className = 'rgb-big-blob';
-  bigBlob.innerHTML = `<span class="mix-bowl-shine"></span>`;
+  const beamDome = document.createElement('button');
+  beamDome.type = 'button';
+  beamDome.className = 'rgb-beam-dome';
+  beamDome.setAttribute('aria-label', 'Overlapping Red, Green, and Blue light beams');
+  beamDome.innerHTML =
+    '<span class="rgb-ray rgb-ray--r" aria-hidden="true"></span>' +
+    '<span class="rgb-ray rgb-ray--g" aria-hidden="true"></span>' +
+    '<span class="rgb-ray rgb-ray--b" aria-hidden="true"></span>' +
+    '<span class="rgb-spot rgb-spot--r" aria-hidden="true"></span>' +
+    '<span class="rgb-spot rgb-spot--g" aria-hidden="true"></span>' +
+    '<span class="rgb-spot rgb-spot--b" aria-hidden="true"></span>' +
+    '<span class="rgb-center-ring" aria-hidden="true"></span>' +
+    '<span class="rgb-lamp rgb-lamp--r" aria-hidden="true"></span>' +
+    '<span class="rgb-lamp rgb-lamp--g" aria-hidden="true"></span>' +
+    '<span class="rgb-lamp rgb-lamp--b" aria-hidden="true"></span>';
+
+  const spotR = beamDome.querySelector<HTMLElement>('.rgb-spot--r')!;
+  const spotG = beamDome.querySelector<HTMLElement>('.rgb-spot--g')!;
+  const spotB = beamDome.querySelector<HTMLElement>('.rgb-spot--b')!;
+  const rayR = beamDome.querySelector<HTMLElement>('.rgb-ray--r')!;
+  const rayG = beamDome.querySelector<HTMLElement>('.rgb-ray--g')!;
+  const rayB = beamDome.querySelector<HTMLElement>('.rgb-ray--b')!;
+  const lampR = beamDome.querySelector<HTMLElement>('.rgb-lamp--r')!;
+  const lampG = beamDome.querySelector<HTMLElement>('.rgb-lamp--g')!;
+  const lampB = beamDome.querySelector<HTMLElement>('.rgb-lamp--b')!;
+
   const namePill = document.createElement('div');
   namePill.className = 'toy-pill toy-pill--coral toy-pill--banner';
 
@@ -1467,7 +1791,7 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
   newTargetBtn.type = 'button'; newTargetBtn.className = 'toy-pill toy-pill--grape toy-pill--action'; newTargetBtn.textContent = 'NEW COLOUR';
   gameRow.append(targetWrap, newTargetBtn);
 
-  preview.append(bigBlob, namePill, gameRow);
+  preview.append(beamDome, namePill, gameRow);
   layout.append(slidersPanel, preview);
   stage.appendChild(layout);
 
@@ -1477,20 +1801,34 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
 
   const currentRgb = (): RgbTuple => [Number(rRow.input.value), Number(gRow.input.value), Number(bRow.input.value)];
 
-  const syncPips = (row: { pips: HTMLElement; letter: HTMLElement }, val: number) => {
+  const syncPips = (row: { pips: HTMLElement; letter: HTMLButtonElement }, val: number) => {
     const lit = val === 0 ? 0 : Math.max(1, Math.round((val / 255) * 5));
     row.pips.querySelectorAll('i').forEach((pip, idx) => {
       pip.classList.toggle('is-lit', idx < lit);
     });
-    row.letter.style.opacity = val === 0 ? '0.62' : '1';
+    row.letter.classList.toggle('is-off', val === 0);
+    row.letter.setAttribute('aria-pressed', String(val > 0));
   };
 
   const update = (announce: boolean) => {
     const rgb = currentRgb();
-    syncPips(rRow, rgb[0]);
-    syncPips(gRow, rgb[1]);
-    syncPips(bRow, rgb[2]);
-    bigBlob.style.background = rgbCss(rgb);
+    const [r, g, b] = rgb;
+    const [nr, ng, nb] = [r / 255, g / 255, b / 255];
+    syncPips(rRow, r);
+    syncPips(gRow, g);
+    syncPips(bRow, b);
+
+    spotR.style.opacity = nr.toFixed(3);
+    spotG.style.opacity = ng.toFixed(3);
+    spotB.style.opacity = nb.toFixed(3);
+    rayR.style.opacity = (nr * 0.62).toFixed(3);
+    rayG.style.opacity = (ng * 0.62).toFixed(3);
+    rayB.style.opacity = (nb * 0.62).toFixed(3);
+    lampR.classList.toggle('is-lit', r > 0);
+    lampG.classList.toggle('is-lit', g > 0);
+    lampB.classList.toggle('is-lit', b > 0);
+    beamDome.style.setProperty('--rgb-glow', rgbCss(rgb));
+
     const name = nearestColourName(rgb);
     const targetName = nearestColourName(targetRgb);
     namePill.textContent = `${name.toUpperCase()}!`;
@@ -1507,8 +1845,8 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
       celebrated = true;
       storage.recordSkill('colour_mixing', true);
       newTargetBtn.classList.add('is-cta-ready');
-      popElement(bigBlob);
-      burstElement(bigBlob, 22);
+      popElement(beamDome);
+      burstElement(beamDome, 22);
       audio.celebrateChime();
       void audio.sayText('Yay! You matched the colour!', 'happy', {
         id: 'col-rgb-win',
@@ -1526,6 +1864,14 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
   [rRow, gRow, bRow].forEach((row) => {
     row.input.addEventListener('input', () => {
       update(false);
+    }, { signal });
+    row.letter.addEventListener('click', () => {
+      audio.ensureAudio();
+      const next = Number(row.input.value) > 0 ? 0 : 255;
+      row.input.value = String(next);
+      popElement(row.letter);
+      audio.colourNote(row.ch === 'r' ? 0 : row.ch === 'g' ? 2 : 4);
+      update(true);
     }, { signal });
   });
 
@@ -1576,9 +1922,9 @@ function renderRgb(stage: HTMLElement, signal: AbortSignal): void {
       bubbleText: `Copy me! I am ${tn}!`,
     });
   }, { signal });
-  bigBlob.addEventListener('click', () => {
-    popElement(bigBlob);
-    burstElement(bigBlob, 10);
+  beamDome.addEventListener('click', () => {
+    popElement(beamDome);
+    burstElement(beamDome, 10);
     const cn = nearestColourName(currentRgb());
     void audio.sayText(`${cn}!`, 'happy', { id: colId(cn) });
   }, { signal });

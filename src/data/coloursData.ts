@@ -315,11 +315,11 @@ export function mixPaints(list: readonly PaintPigment[]): RgbTuple | null {
 }
 
 export const RAINBOW_BANDS: ReadonlyArray<{ name: string; hex: string }> = [
-  { name: 'Red', hex: '#FF2D2D' },
+  { name: 'Red', hex: '#EE2428' },
   { name: 'Orange', hex: '#FF8A00' },
-  { name: 'Yellow', hex: '#FFD500' },
+  { name: 'Yellow', hex: '#FFDE00' },
   { name: 'Green', hex: '#2ECC40' },
-  { name: 'Blue', hex: '#2D7DFF' },
+  { name: 'Blue', hex: '#2A76FF' },
   { name: 'Indigo', hex: '#4B1CC9' },
   { name: 'Violet', hex: '#8F00FF' },
 ];

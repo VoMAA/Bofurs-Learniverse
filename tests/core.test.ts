@@ -22,10 +22,12 @@ import {
 import {
   COLOURING_PAGES,
   DRAW_PALETTE,
+  hexToRgb,
   mixPaints,
   mixPaintsNamed,
   nearestColourName,
   PAINTS,
+  RAINBOW_BANDS,
   RGB_PRESETS,
   RGB_TARGETS,
   type RgbTuple,
@@ -246,6 +248,27 @@ describe('RYB 2-Paint Mixing & Perceptual OKLab Colour Naming', () => {
     }
   });
 
+  it('keeps canonical hex values and exact self-naming consistent across PAINTS, DRAW_PALETTE, RAINBOW_BANDS, and RGB_PRESETS', () => {
+    const drawByName = new Map(DRAW_PALETTE.map((d) => [d.name, d.hex]));
+    const paintByName = new Map(PAINTS.map((p) => [p.name, p.hex]));
+    for (const shared of ['Red', 'Yellow', 'Green', 'Blue']) {
+      expect(paintByName.get(shared)).toBe(drawByName.get(shared));
+    }
+    expect(drawByName.get('Orange')).toBe('#FF8A00');
+    const expectedRgbNames = ['Red', 'Green', 'Blue', 'Yellow', 'Cyan', 'Magenta', 'White', 'Black'];
+    RGB_PRESETS.forEach((rgb, i) => {
+      expect(nearestColourName(rgb)).toBe(expectedRgbNames[i]);
+    });
+    for (const p of PAINTS) expect(nearestColourName(hexToRgb(p.hex))).toBe(p.name);
+    for (const d of DRAW_PALETTE) expect(nearestColourName(hexToRgb(d.hex))).toBe(d.name);
+    for (const c of RAINBOW_BANDS) {
+      if (['Red', 'Orange', 'Yellow', 'Green', 'Blue'].includes(c.name)) {
+        expect(c.hex).toBe(drawByName.get(c.name));
+      }
+      expect(nearestColourName(hexToRgb(c.hex))).toBe(c.name);
+    }
+  });
+
   it('bundles all 8 storybook colouring book PNGs on disk', () => {
     for (const page of COLOURING_PAGES) {
       const diskPath = join(process.cwd(), 'public', page.path);
@@ -366,6 +389,7 @@ describe('Router, Parental Gate, Storage, Geometry & Utilities', () => {
     expect('space_objects' in ALL_SKILLS).toBe(false);
     expect('spatial_positions' in ALL_SKILLS).toBe(false);
     expect('sun_earth_moon' in ALL_SKILLS).toBe(false);
+    expect('rocky_vs_giant' in ALL_SKILLS).toBe(false);
   });
 
   it('generates simple single-question multiplication parental gate (2..5 × 2..5) with 4 unique choices', () => {

@@ -84,7 +84,6 @@ export const ALL_SKILLS = {
   day_night_rotation: { world: 'space', label: 'Day & night (Earth spins)' },
   planet_order_8: { world: 'space', label: 'Planet order from the Sun' },
   planet_traits: { world: 'space', label: 'Planet detective traits' },
-  rocky_vs_giant: { world: 'space', label: 'Rocky vs. giant & planet sizes' },
   // Colours
   colour_mixing: { world: 'colours', label: 'Colour mixing, rainbow & light lab' },
   // Shapes

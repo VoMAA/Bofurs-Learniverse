@@ -54,14 +54,16 @@ function makeNumChoices(
   withDots: boolean,
   onPick: (btn: HTMLButtonElement, n: number) => void,
   signal: AbortSignal,
+  minN = 1,
 ): void {
   host.innerHTML = '';
   const opts: number[] = [answer];
+  const upper = Math.max(maxN, answer);
   for (const c of [answer - 1, answer + 1, answer + 2, answer - 2, answer + 3]) {
-    if (c >= 1 && c <= Math.max(maxN, answer) + 2 && !opts.includes(c) && opts.length < 3) opts.push(c);
+    if (c >= minN && c <= (minN > 1 ? upper : upper + 2) && !opts.includes(c) && opts.length < 3) opts.push(c);
   }
   while (opts.length < 3) {
-    const c = randInt(1, Math.max(5, answer + 2));
+    const c = randInt(minN, Math.max(minN + 2, upper));
     if (!opts.includes(c)) opts.push(c);
   }
   shuffle(opts).forEach((n) => {
@@ -469,6 +471,8 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
   stage.append(peekBox, choices, peekRow);
 
   let timer = 0;
+  let lastN = 0;
+  let repeatCount = 0;
   let roundCtrl: AbortController | null = null;
   signal.addEventListener('abort', () => window.clearTimeout(timer));
 
@@ -478,7 +482,12 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
     roundCtrl = new AbortController();
     const rSig = AbortSignal.any([signal, roundCtrl.signal]);
 
-    const n = randInt(1, 5);
+    let n = randInt(3, 5);
+    if (n === lastN && repeatCount >= 2) {
+      n = pick([3, 4, 5].filter((v) => v !== lastN));
+    }
+    if (n === lastN) repeatCount += 1;
+    else { lastN = n; repeatCount = 1; }
     let recorded = false;
     let done = false;
     let peaking = false;
@@ -546,13 +555,18 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
           }
         },
         rSig,
+        3,
       );
     };
 
-    void audio.sayId('counting.peekLook', {
-      silentBubbleOnly: !audio.shouldSpeakIntro('counting.peekLook'),
+    const speakIntro = audio.shouldSpeakIntro('counting.peekLook');
+    const lookDone = audio.sayId('counting.peekLook', { silentBubbleOnly: !speakIntro });
+    const minDone = new Promise<void>((resolve) => {
+      timer = window.setTimeout(resolve, prefersReducedMotion() ? 3200 : 2500);
     });
-    timer = window.setTimeout(showCoverAndChoices, prefersReducedMotion() ? 3200 : 2500);
+    void Promise.all([lookDone, minDone]).then(() => {
+      if (!rSig.aborted && !done) showCoverAndChoices();
+    });
   };
 
   startRound();
@@ -1348,22 +1362,49 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
   tabTarget.type = 'button'; tabTarget.className = 'toy-pill toy-pill--grape subtab'; tabTarget.textContent = 'GET THERE!';
   tabs.append(tabFree, tabTarget);
 
-  const topRow = document.createElement('div');
-  topRow.className = 'up-top';
+  const heroRow = document.createElement('div');
+  heroRow.className = 'up-hero';
+
+  const currentOrb = document.createElement('div');
+  currentOrb.className = 'up-current-orb';
   const totalEl = document.createElement('span');
   totalEl.className = 'up-total';
-  const breakdownEl = document.createElement('span');
-  breakdownEl.className = 'toy-pill toy-pill--mint toy-pill--sm toy-pill--banner';
-  const targetEl = document.createElement('span');
-  targetEl.className = 'toy-pill toy-pill--grape toy-pill--sm toy-pill--banner';
-  topRow.append(totalEl, breakdownEl, targetEl);
+  currentOrb.appendChild(totalEl);
+
+  const journeyWrap = document.createElement('div');
+  journeyWrap.className = 'up-journey';
+  const journeyTrack = document.createElement('div');
+  journeyTrack.className = 'up-journey-track';
+  const journeyFill = document.createElement('span');
+  journeyFill.className = 'up-journey-fill';
+  const journeyRocket = document.createElement('img');
+  journeyRocket.src = getAsset('home-rocket').path;
+  journeyRocket.alt = '';
+  journeyRocket.className = 'up-journey-rocket';
+  journeyRocket.draggable = false;
+  journeyTrack.append(journeyFill, journeyRocket);
+  journeyWrap.appendChild(journeyTrack);
+
+  const targetStarBtn = document.createElement('button');
+  targetStarBtn.type = 'button';
+  targetStarBtn.className = 'up-target-star';
+  targetStarBtn.setAttribute('aria-label', 'Target number');
+  const targetCrown = document.createElement('span');
+  targetCrown.className = 'up-target-crown';
+  targetCrown.setAttribute('aria-hidden', 'true');
+  targetCrown.textContent = '★';
+  const targetNumEl = document.createElement('span');
+  targetNumEl.className = 'up-target-num';
+  targetStarBtn.append(targetCrown, targetNumEl);
+
+  heroRow.append(currentOrb, journeyWrap, targetStarBtn);
 
   const board = document.createElement('div');
   board.className = 'space-panel up-board';
   const makeZone = (label: string, color: string) => {
     const z = document.createElement('div');
     z.className = 'up-zone';
-    z.innerHTML = `<span class="toy-pill toy-pill--${color} toy-pill--sm toy-pill--banner">${label}</span>`;
+    z.innerHTML = `<span class="up-zone-coin up-zone-coin--${color}">${label}</span>`;
     const units = document.createElement('div');
     units.className = 'up-units';
     z.appendChild(units);
@@ -1392,18 +1433,30 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
   const nextBtn = document.createElement('button'); nextBtn.type = 'button'; nextBtn.className = 'toy-pill toy-pill--mint toy-pill--action is-cta-ready'; nextBtn.textContent = 'NEXT ➜'; nextBtn.hidden = true;
   controls.append(backBtn, resetBtn, nextBtn);
 
-  stage.append(tabs, topRow, board, sayLine, btns, controls);
+  stage.append(tabs, heroRow, board, sayLine, btns, controls);
 
   const digits = () => ({ h: Math.floor(total / 100), t: Math.floor(total / 10) % 10, o: total % 10 });
 
   const renderBoard = (regroup?: 'tens' | 'hundreds') => {
     const d = digits();
     totalEl.textContent = String(total);
-    const parts: string[] = [];
-    if (d.h) parts.push(`${d.h} ${d.h === 1 ? 'HUNDRED' : 'HUNDREDS'}`);
-    if (d.t) parts.push(`${d.t} ${d.t === 1 ? 'TEN' : 'TENS'}`);
-    parts.push(`${d.o} ${d.o === 1 ? 'ONE' : 'ONES'}`);
-    breakdownEl.textContent = `${parts.join(' + ')} = ${total}`;
+    const isTarget = mode === 'target';
+    heroRow.classList.toggle('is-target-mode', isTarget);
+    journeyWrap.hidden = !isTarget;
+    targetStarBtn.hidden = !isTarget;
+    currentOrb.classList.toggle('is-overshoot', isTarget && total > target);
+    currentOrb.classList.toggle('is-matched', isTarget && total === target);
+    targetStarBtn.classList.toggle('is-matched', isTarget && total === target);
+    if (isTarget) {
+      targetNumEl.textContent = String(target);
+      targetStarBtn.setAttribute('aria-label', `Goal number ${target}`);
+      const pct = target > 0 ? Math.min(100, Math.round((total / target) * 100)) : 0;
+      journeyFill.style.width = `${pct}%`;
+      journeyTrack.classList.toggle('is-overshoot', total > target);
+      journeyTrack.classList.toggle('is-matched', total === target);
+      const rocketPos = total > target ? 100 : pct;
+      journeyRocket.style.left = `${Math.max(5, Math.min(95, rocketPos))}%`;
+    }
 
     const fill = (host: HTMLElement, count: number, make: () => HTMLElement) => {
       host.innerHTML = '';
@@ -1419,10 +1472,19 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
     [zH.z, zT.z, zO.z].forEach((z) => z.classList.remove('is-regroup'));
     if (regroup === 'tens') { void zT.z.offsetWidth; zT.z.classList.add('is-regroup'); }
     if (regroup === 'hundreds') { void zH.z.offsetWidth; zH.z.classList.add('is-regroup'); }
-
-    targetEl.hidden = mode !== 'target';
-    if (mode === 'target') targetEl.textContent = `GET TO ${target}!`;
   };
+
+  targetStarBtn.addEventListener('click', () => {
+    popElement(targetStarBtn);
+    audio.happyChime();
+    burstElement(targetStarBtn, 10);
+    if (mode === 'target') {
+      void audio.sayText('Use the plus buttons to match the target!', 'thinking', {
+        id: 'cnt-up-target-ask',
+        bubbleText: `Reach ${target}! Tap +100, +10, +5, and +1!`,
+      });
+    }
+  }, { signal });
 
   const resetRound = (nextMode: 'free' | 'target') => {
     mode = nextMode;
@@ -1438,7 +1500,7 @@ function renderUpMode(stage: HTMLElement, startTarget: boolean, signal: AbortSig
           : lvl === 2
             ? randInt(24, 130)
             : pick([15, 25, 35, 45, 55, 65, 14, 23, 34, 42, 58, 64]);
-      sayLine.textContent = 'Big jumps first! +100, +10, +5, or +1.';
+      sayLine.textContent = 'Fly the rocket to the golden star!';
       void audio.sayText('Use the plus buttons to match the target!', 'thinking', {
         id: 'cnt-up-target-ask',
         bubbleText: `Can you get to ${target}? Tap +100, +10, +5, and +1!`,

@@ -216,7 +216,7 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   const isReadyToFinish = () => {
     const ph = storage.getPhonics();
     const s = ph.skills[ch] ?? { heard: false, word: false, traced: false };
-    return ph.taught.includes(ch) || (s.heard && s.word && s.traced);
+    return ph.taught.includes(ch) || s.traced;
   };
 
   const syncPaws = () => {
@@ -246,7 +246,18 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
   nextBtn.className = 'toy-pill toy-pill--sky toy-pill--sm';
   nextBtn.textContent = 'NEXT →';
   nextBtn.disabled = idx >= LESSON_ORDER.length - 1;
-  nextBtn.addEventListener('click', () => { if (idx < LESSON_ORDER.length - 1) router.go('phonics', 'letter', LESSON_ORDER[idx + 1]); }, { signal });
+  nextBtn.addEventListener(
+    'click',
+    () => {
+      if (idx >= LESSON_ORDER.length - 1) return;
+      const ph = storage.getPhonics();
+      if (ph.skills[ch]?.traced && !ph.taught.includes(ch)) {
+        storage.markLetterTaught(ch);
+      }
+      router.go('phonics', 'letter', LESSON_ORDER[idx + 1]);
+    },
+    { signal },
+  );
 
   nav.append(prevBtn, nextBtn);
   left.append(planet, paws, nav);
@@ -375,14 +386,9 @@ function renderLesson(stage: HTMLElement, ch: string, signal: AbortSignal): void
       if (advancing) return;
       audio.ensureAudio();
       if (!isReadyToFinish()) {
-        const s = storage.getPhonics().skills[ch] ?? { heard: false, word: false, traced: false };
-        const targetEl = !s.heard ? planet : !s.word ? wordCard : mount;
-        const pawEl = !s.heard ? stepEls.heard : !s.word ? stepEls.word : stepEls.traced;
-        const hintMsg = !s.heard
-          ? `Tap the glowing ${ch.toUpperCase()}${ch} planet first!`
-          : !s.word
-            ? `Tap the ${L.word} picture card!`
-            : `Trace ${ch.toUpperCase()} and ${ch} with your finger!`;
+        const targetEl = mount;
+        const pawEl = stepEls.traced;
+        const hintMsg = `Trace ${ch.toUpperCase()} and ${ch} with your finger!`;
         wobbleElement(learnedBtn);
         popElement(targetEl);
         popElement(pawEl);
@@ -969,23 +975,20 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
   const layout = document.createElement('div');
   layout.className = 'trace-layout';
 
-  const pickerPanel = document.createElement('div');
-  pickerPanel.className = 'space-panel trace-picker';
-  const pageTabs = document.createElement('div');
-  pageTabs.className = 'trace-page-tabs';
+  const alphaBar = document.createElement('div');
+  alphaBar.className = 'space-panel trace-alphabet-bar';
   const lettersGrid = document.createElement('div');
   lettersGrid.className = 'trace-letters';
+  lettersGrid.setAttribute('aria-label', 'All letters A to Z');
+  alphaBar.appendChild(lettersGrid);
 
+  const workspace = document.createElement('div');
+  workspace.className = 'trace-workspace';
+
+  const rail = document.createElement('div');
+  rail.className = 'space-panel trace-rail';
   const namesRow = document.createElement('div');
   namesRow.className = 'trace-names';
-
-  const mainPanel = document.createElement('div');
-  mainPanel.className = 'space-panel trace-main';
-  const mount = document.createElement('div');
-  mount.className = 'tracer-mount';
-  const bar = document.createElement('div');
-  bar.className = 'tracer-bar';
-
   const crayons = document.createElement('div');
   crayons.className = 'crayons';
   const CRAYON_LIST = [
@@ -994,6 +997,14 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
     { hex: '#FF6B6B', label: 'Coral crayon' },
     { hex: '#FFC93C', label: 'Sunny crayon' },
   ];
+  rail.append(namesRow, crayons);
+
+  const mainPanel = document.createElement('div');
+  mainPanel.className = 'space-panel trace-main';
+  const mount = document.createElement('div');
+  mount.className = 'tracer-mount';
+  const bar = document.createElement('div');
+  bar.className = 'tracer-bar';
 
   const meterWrap = document.createElement('div');
   meterWrap.className = 'paw-meter';
@@ -1019,15 +1030,14 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
   mountFrame.className = 'tracer-frame';
   mountFrame.appendChild(mount);
 
-  bar.append(crayons, meterWrap, watchBtn, againBtn);
-  mainPanel.append(mountFrame, bar, wordLine);
-  pickerPanel.append(pageTabs, lettersGrid, namesRow);
-  layout.append(pickerPanel, mainPanel);
+  bar.append(meterWrap, watchBtn, againBtn);
+  mainPanel.append(mountFrame, wordLine, bar);
+  workspace.append(rail, mainPanel);
+  layout.append(alphaBar, workspace);
   stage.appendChild(layout);
 
   let mode: 'letter' | 'word' = 'letter';
   let curLetter = 'a';
-  let letterPage: 0 | 1 = 0;
   let curWord = '';
   let wordIdx = 0;
   const tracedMap: Record<string, boolean> = {};
@@ -1098,43 +1108,18 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
 
   const taught = storage.getPhonics().taught;
   const letterBtns: HTMLButtonElement[] = [];
-  const pageTabBtns: HTMLButtonElement[] = [];
 
-  const syncLetterPage = () => {
-    pageTabBtns.forEach((tb, idx) => tb.classList.toggle('is-active', idx === letterPage));
-    letterBtns.forEach((btn, idx) => {
-      const onPage = letterPage === 0 ? idx < 13 : idx >= 13;
-      btn.hidden = !onPage;
-    });
-  };
-
-  (['A–M', 'N–Z'] as const).forEach((label, pIdx) => {
-    const tb = document.createElement('button');
-    tb.type = 'button';
-    tb.className = `toy-pill toy-pill--${pIdx === 0 ? 'sky' : 'grape'} toy-pill--sm trace-page-tab`;
-    tb.textContent = label;
-    tb.addEventListener('click', () => {
-      letterPage = pIdx as 0 | 1;
-      popElement(tb);
-      audio.happyChime();
-      syncLetterPage();
-    }, { signal });
-    pageTabs.appendChild(tb);
-    pageTabBtns.push(tb);
-  });
-
-  ALPHABET_ORDER.forEach((ch, idx) => {
+  ALPHABET_ORDER.forEach((ch) => {
     const b = document.createElement('button');
     b.type = 'button';
     b.className = `trace-letter-btn${ch === curLetter ? ' is-active' : ''}${taught.includes(ch) ? ' is-learned' : ''}`;
     b.textContent = `${ch.toUpperCase()}${ch}`;
+    b.setAttribute('aria-label', `Trace letter ${ch.toUpperCase()}`);
     b.addEventListener(
       'click',
       () => {
         mode = 'letter';
         curLetter = ch;
-        letterPage = idx >= 13 ? 1 : 0;
-        syncLetterPage();
         Object.keys(tracedMap).forEach((k) => delete tracedMap[k]);
         popElement(b);
         audio.happyChime();
@@ -1151,7 +1136,6 @@ function renderTrace(stage: HTMLElement, signal: AbortSignal): void {
     lettersGrid.appendChild(b);
     letterBtns.push(b);
   });
-  syncLetterPage();
 
   // Privacy-safe built-in words + optional custom local-only child name from Grown-Ups
   const custom = storage.getCustomTraceName();
