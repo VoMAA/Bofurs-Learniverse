@@ -539,7 +539,6 @@ function renderPeekMode(stage: HTMLElement, signal: AbortSignal): void {
             window.clearTimeout(timer);
             void audio.sayText(`Yes, ${n}!`, 'happy', {
               id: `cnt-win-${n}`,
-              bubbleText: `Awesome space eyes! It was ${n}!`,
             }).then((completed) => {
               if (!completed || rSig.aborted) return;
               timer = window.setTimeout(() => { if (!rSig.aborted) startRound(); }, prefersReducedMotion() ? 350 : 600);

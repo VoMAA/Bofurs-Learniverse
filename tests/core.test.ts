@@ -823,14 +823,14 @@ describe('Bofur Voice & Clarity (Pass 2)', () => {
   });
 
   it('keeps every BOFUR_LINES entry warm, non-punitive, legacy-free, and Canadian-spelled', () => {
-    const banned = /\b(anya|wrong|incorrect|fail|failed|bad|error|todo|coming soon|color|colors|favorite|cozy|gray|woof-hoo|silly|good look|twinkle)\b/i;
+    const banned = /\b(anya|wrong|incorrect|fail|failed|bad|error|todo|coming soon|color|colors|favorite|cozy|gray|woof-hoo|silly|good look|twinkle|space eyes)\b/i;
     for (const [id, entry] of Object.entries(BOFUR_LINES)) {
       expect(banned.test(entry.text), `banned/legacy word in ${id}: "${entry.text}"`).toBe(false);
       if (entry.spoken) {
         expect(banned.test(entry.spoken), `banned/legacy word in spoken ${id}: "${entry.spoken}"`).toBe(false);
       }
     }
-    const wave1Banned = /\b(woof-hoo|silly|good look|twinkle)\b/i;
+    const wave1Banned = /\b(woof-hoo|silly|good look|twinkle|space eyes)\b/i;
     for (const clip of PUCK_CLIPS) {
       expect(wave1Banned.test(clip.spoken), `banned phrase in Puck clip ${clip.id}: "${clip.spoken}"`).toBe(false);
     }
